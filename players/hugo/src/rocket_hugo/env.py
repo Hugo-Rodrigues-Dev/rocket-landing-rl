@@ -32,7 +32,7 @@ class RocketLandingEnv(gym.Env):
     # Charge la scène, crée l'état physique et mémorise les identifiants des objets suivis.
     def __init__(self):
         # MjModel porte la configuration de la scène. MjData contient l'état de ce vol.
-        self.model = mujoco.MjModel.from_xml_path(str(SCENE))
+        self.model = self._make_model()
         self.data = mujoco.MjData(self.model)
         self.substeps = round(CONTROL_DT_S / self.model.opt.timestep)
         self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(3,), dtype=np.float32)
@@ -46,6 +46,18 @@ class RocketLandingEnv(gym.Env):
         self._deck_center = self.model.site("deck_center").id
         self._feet = {self.model.geom(name).id: i for i, name in enumerate(FEET)}
         self._episode_done = True
+
+    # Charge la scène fixe. Une phase peut spécialiser la scène sans dupliquer le simulateur.
+    def _make_model(self):
+        return mujoco.MjModel.from_xml_path(str(SCENE))
+
+    # Point d'entrée des perturbations mises à jour une fois par décision.
+    def _begin_decision(self):
+        pass
+
+    # Résout les contacts et intègre la physique après l'inspection du sous-pas.
+    def _advance_physics(self):
+        mujoco.mj_step2(self.model, self.data)
 
     # Réinitialise la physique, les compteurs et l'historique des contacts.
     #
@@ -113,6 +125,7 @@ class RocketLandingEnv(gym.Env):
         local_force = thrust_newtons(action[0]) * np.array(
             (sin(angle_y) * cos(angle_x), -sin(angle_x), cos(angle_y) * cos(angle_x))
         )
+        self._begin_decision()
         outcome = "flying"
         for _ in range(self.substeps):
             # mj_step1 met à jour les positions et contacts avant leur résolution par mj_step2.
@@ -121,7 +134,7 @@ class RocketLandingEnv(gym.Env):
             if outcome != "flying":
                 break
             self._apply_force(local_force)
-            mujoco.mj_step2(self.model, self.data)
+            self._advance_physics()
         else:
             # Observe l'état effectivement atteint après le dernier sous-pas.
             mujoco.mj_step1(self.model, self.data)
@@ -177,7 +190,7 @@ class RocketLandingEnv(gym.Env):
         hard = False
         if new_feet:
             # La vitesse inclut la rotation : deux pieds peuvent toucher à des vitesses différentes.
-            speeds = [self._velocity_at(feet[i])[2] for i in sorted(new_feet)]
+            speeds = [self._velocity_over_deck(feet[i])[2] for i in sorted(new_feet)]
             if self._impact_speed is None:
                 self._impact_speed = float(min(speeds))
                 self._impact_tilt = self._tilt_deg()
@@ -191,7 +204,7 @@ class RocketLandingEnv(gym.Env):
         # Une pose exige les quatre pieds et un mouvement presque nul, en translation et en rotation.
         if (
             len(feet) == 4
-            and np.linalg.norm(self._velocity_at(self.data.site_xpos[self._base])) < 0.2
+            and np.linalg.norm(self._velocity_over_deck(self.data.site_xpos[self._base])) < 0.2
             and np.linalg.norm(self.data.qvel[3:6]) < 0.1
         ):
             return feet, "landed"
@@ -211,6 +224,10 @@ class RocketLandingEnv(gym.Env):
         angular_world = self.data.xmat[self._rocket].reshape(3, 3) @ self.data.qvel[3:6]
         return self.data.qvel[:3] + np.cross(angular_world, point - self.data.xpos[self._rocket])
 
+    # En phase 0 le pont est fixe, donc sa vitesse relative est la vitesse monde de la fusée.
+    def _velocity_over_deck(self, point):
+        return self._velocity_at(point)
+
     # Mesure l'angle en degrés entre l'axe de la fusée et la verticale.
     def _tilt_deg(self):
         return float(np.degrees(np.arccos(np.clip(self.data.xmat[self._rocket, 8], -1.0, 1.0))))
@@ -226,7 +243,7 @@ class RocketLandingEnv(gym.Env):
         return np.array(
             (
                 *(self._relative_position() / 100),
-                *(self._velocity_at(self.data.site_xpos[self._base]) / 20),
+                *(self._velocity_over_deck(self.data.site_xpos[self._base]) / 20),
                 *rotation[:, 0],
                 *rotation[:, 2],
                 *(self.data.qvel[3:6] / 2),

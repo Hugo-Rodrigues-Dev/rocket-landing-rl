@@ -7,7 +7,7 @@ se distinguent par leur configuration et leur méthode de collecte et de mise à
 | Phase | Scénario | Fiche |
 |---|---|---|
 | 0 | Barge fixe | [Comparaison et commandes de reproduction](phase-0.md) |
-| 1 | Barge mobile | À mesurer |
+| 1 | Barge mobile | [Premier essai et comparaisons](phase-1.md) |
 | 2 | Carburant | À mesurer |
 | 3 | Vagues | À mesurer |
 | 4 | Vent et RCS | À mesurer |

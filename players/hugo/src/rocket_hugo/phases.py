@@ -1,0 +1,23 @@
+"""Table des phases disponibles, partagée par les commandes de Hugo."""
+
+from dataclasses import dataclass
+
+from rocket_hugo.env import RocketLandingEnv
+from rocket_hugo.phase1_env import MovingBargeEnv
+
+OFFICIAL_SEEDS = range(10_000, 10_100)
+
+
+# Chaque phase garde son simulateur et ses départs de développement.
+@dataclass(frozen=True)
+class Phase:
+    label: str
+    environment: type[RocketLandingEnv]
+    development_seeds: range
+    success_threshold: int
+
+
+PHASES = {
+    0: Phase("Barge fixe", RocketLandingEnv, range(7200, 7220), 95),
+    1: Phase("Barge mobile", MovingBargeEnv, range(7300, 7320), 90),
+}

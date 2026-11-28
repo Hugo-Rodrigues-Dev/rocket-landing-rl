@@ -6,7 +6,31 @@ Le [guide pas à pas](GUIDE.md) explique le code actuel, les outils, la boucle d
 
 Pour l'expérience sur les départs complets, voir la [comparaison PPO/SAC par phase](comparaisons/README.md).
 Les réglages des deux algorithmes vivent dans `algorithms.py`. Ils partagent le simulateur `env.py`,
-le protocole `phase0.py`, l'entraînement `train_phase0.py` et l'évaluation `evaluate_phase0.py`.
+le protocole `landing_experiment.py`, l'entraînement `train_landing.py` et l'évaluation `evaluate_landing.py`.
+Le registre `phases.py` choisit le simulateur, les graines de développement et le seuil de la phase.
+
+## Voir la phase 1, barge mobile
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path players/hugo/src).Path
+.\.venv\Scripts\python.exe -m rocket_hugo.demo_3d --mode compare --phase 1 --seed 7300
+```
+
+**F** passe de la phase 0 à la phase 1 (et inversement) dans le visualiseur. Chaque changement
+ouvre la scène de la phase sélectionnée et recommence le vol. **P** lance le vol ; **D** alterne
+les deux départs de démonstration si tu veux comparer un autre scénario. En phase 1, l'affichage
+ajoute la dérive et la vitesse du pont. La vitesse horizontale de la fusée y est relative au pont.
+
+Dans le mode comparaison, le **panneau à la souris** s'ouvre à côté de MuJoCo. Fais glisser le
+curseur pour choisir les décisions apprises. La fusée revient au même état initial, en pause.
+Sélectionne PPO ou SAC avec `2` ou `3`, puis lance le vol avec `P` ou le bouton **Lecture / pause**.
+`V` / `B` déplacent aussi le curseur d'une sauvegarde à l'autre dans la phase courante.
+`F` change le scénario physique et recharge les modèles de l'autre phase.
+Utilise `--keyboard-only` pour afficher uniquement la fenêtre MuJoCo.
+
+La phase 1 étend la scène avec deux glissières dans `assets/barge.xml`. `phase1_env.py` leur
+donne une vitesse réelle dans MuJoCo. Ainsi, les pieds frottent contre une surface en mouvement.
+Voir la [fiche de phase 1](comparaisons/phase-1.md) pour les limites physiques et les résultats.
 
 ## Phase 0 complète, pilotage assisté
 
@@ -62,13 +86,18 @@ recréer l'historique dans les dossiers attendus par le visualiseur :
 .\.venv\Scripts\python.exe -m rocket_hugo.train_phase0 --algo sac --seed 1 --snapshot-every 2048 --out players/hugo/runs/phase0-history-sac
 ```
 
+Les historiques de phase 1 se recréent de la même façon avec les graines des deux candidats :
+
+```powershell
+.\.venv\Scripts\python.exe -m rocket_hugo.train_landing --phase 1 --algo ppo --seed 2 --snapshot-every 2048 --out players/hugo/runs/phase1-history-ppo
+.\.venv\Scripts\python.exe -m rocket_hugo.train_landing --phase 1 --algo sac --seed 1 --snapshot-every 2048 --out players/hugo/runs/phase1-history-sac
+```
+
 Le visualiseur indique les versions effectivement disponibles. Sans les dossiers d'historique,
 il reste possible de comparer les deux modèles finaux dans `models/`.
 
-Le mode `compare` est la vue **phase 0**, avec barge fixe et modèles propres à cette phase.
-Quand on ajoutera la phase 1, on pourra réutiliser la même fenêtre avec un choix de phase :
-la scène, les modèles et les mesures viendront alors de la phase choisie. La vue phase 0
-restera accessible avec ses propres départs et versions.
+Le mode `compare` démarre en **phase 0** par défaut. Ses modèles et ses versions restent
+distincts de ceux de la phase 1. Tu peux spécifier `--phase 0` ou y revenir avec **F**.
 
 ## Rejouer le premier apprentissage PPO
 

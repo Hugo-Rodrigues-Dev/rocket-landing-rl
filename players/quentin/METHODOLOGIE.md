@@ -1,6 +1,9 @@
 # Comment nous avons entraîné l’agent d’atterrissage
 
-Le projet compare **SAC et PPO en commande directe**, ainsi que le **pilotage résiduel** de la phase 0. Le simulateur couvre les cinq phases du contrat. [Commandes et résultats](README.md)
+Le comparatif principal oppose le **pilote seul**, **SAC résiduel** et
+**PPO résiduel**. Pour chaque algorithme, on compare le modèle de phase 0
+à un modèle entraîné directement en phase 4. Les essais en commande
+directe restent dans l’historique. [Commandes et résultats](README.md#comparatif-des-agents-résiduels)
 
 ## Pourquoi l’expérience résiduelle relève du RL
 
@@ -38,6 +41,12 @@ de 0,235 m à 0,187 m et celle du candidat SAC de 0,235 m à 0,202 m.
 Les deux candidats réussissent déjà 20/20 avant apprentissage avec le
 pilote actif. Ces mesures rendent visible l’effet de l’entraînement sur
 la correction, avec un taux de pose déjà au plafond.
+
+En phase 4, on applique le même principe avec six corrections. Les trois
+sorties supplémentaires concernent le RCS. Les modèles partent de poids
+aléatoires et apprennent sur les départs de phase 4, avec vent, vagues et
+carburant limité. Les deux algorithmes partagent la récompense, les mêmes
+budgets de décisions et les mêmes règles de sélection. [Protocole de phase 4](README.md#entraîner-sac-et-ppo-résiduels-directement-en-phase-4)
 
 ## Essais SAC en commande directe
 

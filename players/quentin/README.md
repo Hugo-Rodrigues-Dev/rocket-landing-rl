@@ -4,6 +4,51 @@ Environnement et agents de Quentin. Voir le [contrat](../../CONTRACT.md) pour le
 
 La [méthodologie](METHODOLOGIE.md) explique les essais SAC et PPO, en commande directe et résiduelle.
 
+## Comparatif des agents résiduels
+
+Le pilote seul sert de référence commune à SAC et PPO. Pour chaque
+algorithme, on compare le modèle initial de phase 0 au modèle entraîné
+directement en phase 4. Les modèles de phase 0 corrigent le moteur et
+la tuyère dans les cinq phases. En phase 4, les modèles entraînés sur
+cette phase corrigent aussi les trois axes du RCS. La commande de base
+vient du pilote dans chaque cas.
+
+| Politique de référence | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
+|---|---:|---:|---:|---:|---:|
+| Pilote seul | 100/100 | 100/100 | 100/100 | 95/100 | 98/100 |
+| SAC résiduel initial, entraîné en phase 0 | 100/100 | 99/100 | 100/100 | 96/100 | 98/100 |
+| PPO résiduel initial, entraîné en phase 0 | 100/100 | 100/100 | 100/100 | 95/100 | 98/100 |
+
+### Résultats officiels de phase 4
+
+| Politique | Poses | Distance médiane | Vitesse verticale moyenne au contact | Inclinaison moyenne au contact | Carburant restant moyen | Échecs |
+|---|---:|---:|---:|---:|---:|---|
+| Pilote seul | 98/100 | 0,724 m | 0,804 m/s | 3,015° | 40,39 kg | 2 hors zone |
+| SAC résiduel initial (phase 0) | 98/100 | 0,719 m | 0,789 m/s | 3,006° | 40,23 kg | 2 hors zone |
+| SAC résiduel (phase 4, graine 0) | 97/100 | 0,672 m | 0,952 m/s | 3,033° | 40,79 kg | 3 hors zone |
+| PPO résiduel initial (phase 0) | 98/100 | 0,683 m | 0,835 m/s | 3,017° | 40,34 kg | 2 hors zone |
+| PPO résiduel (phase 4, graine 2) | 98/100 | 0,700 m | 0,906 m/s | 2,947° | 40,61 kg | 2 hors zone |
+
+Les deux modèles de phase 4 retenus ont appris pendant 32 768 décisions.
+PPO égale le pilote en nombre de poses et gagne 2,4 cm en précision
+médiane. SAC gagne 5,2 cm et compte un échec de plus. Les deux modèles
+touchent le pont plus vite que le pilote. Les corrections de couple RCS
+sont mesurées à 36,7, 36,7 et 4,9 N·m en valeur absolue moyenne pour SAC,
+et à 24,7, 9,7 et 5,7 N·m pour PPO.
+
+Les poids retenus sont dans [`models/`](models/). Les commandes suivantes
+rejouent les 100 départs du contrat depuis la racine du dépôt.
+
+```powershell
+uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo pilot --phase 4 --split official
+foreach ($algo in 'sac', 'ppo') {
+    foreach ($phase in 0..4) {
+        uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --phase $phase --policy-phase 0 --model "players/quentin/models/$algo-residual-p0.zip" --split official
+    }
+    uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --phase 4 --policy-phase 4 --model "players/quentin/models/$algo-residual-p4.zip" --split official
+}
+```
+
 ## Reproduire le RL résiduel d’Hugo
 
 L’expérience reprend le protocole de phase 0 d’Hugo au commit `e8d302e`.
@@ -57,6 +102,189 @@ Pour évaluer un poids d’Hugo sans l’entraîner, utilise `evaluate --algo pp
 ou `evaluate --algo sac` avec `--model <fichier.zip> --split official`.
 Le [document de méthodologie](METHODOLOGIE.md#pourquoi-lexpérience-résiduelle-relève-du-rl)
 explique le signal d’apprentissage et le rôle du pilote.
+
+<details>
+<summary>Historique des essais d’affinage et d’autonomie avec SAC</summary>
+
+### Transférer 10 % de la commande à SAC
+
+On reprend le checkpoint SAC résiduel de la graine 0. La commande appliquée
+est composée à 90 % de l’action résiduelle habituelle et à 10 % de l’action
+directe du réseau. Lorsque le pilote coupe le moteur, la part directe peut
+encore demander de la poussée. Chaque graine repart du même checkpoint et
+collecte ses nouvelles expériences dans un tampon de rejeu vide. La scène,
+les départs et la récompense suivent le protocole résiduel ci-dessus.
+
+Les rapports locaux comparent le pilote, le réseau résiduel, les poids
+résiduels gelés dans le nouveau mélange et trois affinages de 8 192 pas.
+L’évaluation `transfer` utilise les 100 graines 24800 à 24899, différentes
+des graines du test officiel.
+
+| Politique | Poses | Distance médiane au centre | Vitesse verticale moyenne au premier contact |
+|---|---:|---:|---:|
+| Pilote seul | 100/100 | 0,108 m | 0,762 m/s |
+| SAC résiduel initial | 100/100 | 0,122 m | 0,694 m/s |
+| 10 % de commande directe, poids gelés | 100/100 | 0,169 m | 0,670 m/s |
+| 10 % réentraîné, graine 0 | 99/100 | 0,262 m | 1,111 m/s |
+| 10 % réentraîné, graine 1 | 100/100 | 0,383 m | 0,706 m/s |
+| 10 % réentraîné, graine 2 | 100/100 | 0,350 m | 0,576 m/s |
+
+L’unique échec est une sortie de zone avec la graine 0. Les trois
+affinages ont une distance médiane plus élevée que le modèle gelé.
+La graine 2 améliore en revanche la vitesse au premier contact.
+Les rapports par départ se trouvent dans `players/quentin/runs/rt10/`.
+
+```powershell
+$initial = 'players/quentin/runs/rh0/sac-s0/model.zip'
+$out = 'players/quentin/runs/rt10-repro'
+foreach ($seed in 0, 1, 2) {
+    uv run --locked python -m rocket_quentin.residual.experiment train --algo sac --seed $seed --direct-share 0.1 --resume $initial --out "$out/sac-s$seed"
+    uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo sac --direct-share 0.1 --split transfer --model "$out/sac-s$seed/model.zip" --out "$out/sac-s$seed-transfer.json"
+}
+```
+
+### Affiner SAC avec un taux d’apprentissage réduit
+
+On repart du même checkpoint SAC résiduel et on réduit le taux
+d’apprentissage de `0.0003` à `0.0001`, avec la même récompense. Trois
+graines sont entraînées dans chaque mode, résiduel et 10 % de commande
+directe, pendant 8 192 décisions. À chaque mode, on choisit parmi les
+snapshots de 0, 2 048, 4 096 et 8 192 décisions sur les graines 7200 à 7219,
+d’abord par nombre de poses, puis par distance médiane au centre.
+Le lot `refinement` de 24900 à 24999 sert à comparer les modèles retenus
+aux poids gelés et au pilote seul. Les graines officielles restent à part.
+
+| Politique | Poses | Écart médian au centre | Vitesse verticale moyenne au premier contact |
+|---|---:|---:|---:|
+| Pilote seul | 100/100 | 0,081 m | 0,772 m/s |
+| SAC résiduel initial | 100/100 | 0,125 m | 0,708 m/s |
+| SAC résiduel affiné, graine 2 | 100/100 | 0,151 m | 0,749 m/s |
+| 10 % de commande directe, poids gelés | 100/100 | 0,184 m | 0,704 m/s |
+| 10 % de commande directe, SAC affiné, graine 1 | 100/100 | 0,135 m | 0,917 m/s |
+
+Les deux candidats viennent du checkpoint à 8 192 décisions. L’affinage à
+10 % améliore le centrage sur le nouveau lot, avec un contact plus rapide.
+Les résultats et les classements de développement sont dans `runs/rlr1/`.
+
+```powershell
+$initial = 'players/quentin/runs/rh0/sac-s0/model.zip'
+$out = 'players/quentin/runs/rlr-repro'
+foreach ($level in 0, 10) {
+    $share = if ($level -eq 0) { '0' } else { '0.1' }
+    foreach ($seed in 0, 1, 2) {
+        uv run --locked python -m rocket_quentin.residual.experiment train --algo sac --seed $seed --direct-share $share --learning-rate 0.0001 --resume $initial --out "$out/a$level-s$seed"
+    }
+    uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo sac --direct-share $share --candidates "$out/a$level-s0" "$out/a$level-s1" "$out/a$level-s2" --checkpoint-steps 0 2048 4096 8192 --split refinement --out "$out/selected-a$level.json"
+}
+```
+
+### Rejouer les cinq politiques sur les phases 0 à 4
+
+Le pilote seul et les quatre politiques SAC de la comparaison précédente
+sont joués en mode déterministe sur les graines officielles 10000 à 10099
+de chaque phase. Les poids sont gelés. Dans les phases 1 à 4, le pilote
+reçoit les observations natives de sa phase. Le réseau retrouve ses 19
+entrées de phase 0 avec des mesures relatives au pont courant. En phase 4,
+le pilote commande les trois axes du RCS. Le réseau agit sur la poussée et
+les deux angles de tuyère uniquement, comme en phase 0.
+
+| Politique | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| Pilote seul | 100/100 | 100/100 | 100/100 | 95/100 | 98/100 | 493/500 |
+| SAC résiduel initial | 100/100 | 99/100 | 100/100 | 96/100 | 98/100 | 493/500 |
+| SAC résiduel affiné | 100/100 | 99/100 | 100/100 | 92/100 | 97/100 | 488/500 |
+| 10 % de commande directe, poids gelés | 100/100 | 99/100 | 100/100 | 95/100 | 97/100 | 491/500 |
+| 10 % de commande directe, SAC affiné | 100/100 | 98/100 | 99/100 | 91/100 | 90/100 | 478/500 |
+
+Les cinq politiques dépassent les seuils du contrat. À 10 %, les poids
+gelés réussissent autant de poses en phase 0 et davantage en phases 1 à 4.
+Leur vitesse moyenne au contact est plus faible dans les cinq phases.
+L’écart de réussite est le plus grand en phase 4, où le modèle affiné
+compte neuf sorties de zone et un atterrissage dur. Les 25 rapports par
+départ et le tableau des mesures sont dans `players/quentin/runs/rp-all/`.
+
+Pour rejouer un modèle, choisis son ZIP et sa part de commande directe.
+Le pilote seul utilise `--algo pilot` sans fichier de modèle.
+
+```powershell
+$checkpoint = 'players/quentin/runs/rlr1/a10-s1/model.zip'
+foreach ($phase in 0..4) {
+    uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo sac --phase $phase --direct-share 0.1 --model $checkpoint --split official
+}
+```
+
+</details>
+
+### Entraîner SAC et PPO résiduels directement en phase 4
+
+Le réseau de phase 4 observe 31 valeurs, dont la vitesse de la barge, le
+carburant, l’orientation et le mouvement du pont, et le vent courant. Il
+donne six corrections. Les trois premières suivent les coefficients
+`0.12, 0.22, 0.22` de la phase 0. Pour le RCS, le coefficient `0.22`
+autorise jusqu’à 220, 220 et 22 N·m de correction sur les trois axes
+avant saturation. Quand le pilote coupe le moteur principal, le réseau
+peut toujours corriger le RCS.
+
+Pour chaque algorithme, trois graines apprennent 8 192 décisions à partir
+de poids aléatoires. La récompense et les réglages de l’expérience
+résiduelle de phase 0 sont repris. On sélectionne le candidat sur 20
+départs de développement de phase 4, puis on le rejoue sur les 100 départs
+officiels de cette phase.
+
+```powershell
+foreach ($algo in 'sac', 'ppo') {
+    $out = "players/quentin/runs/r4-$algo-repro"
+    foreach ($seed in 0, 1, 2) {
+        uv run --locked python -m rocket_quentin.residual.experiment train --algo $algo --phase 4 --seed $seed --out "$out/s$seed"
+    }
+    uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --phase 4 --policy-phase 4 --candidates "$out/s0" "$out/s1" "$out/s2" --split official --out "$out/selected.json"
+}
+```
+
+Les six candidats ont réussi 20 essais de développement sur 20. La
+distance médiane au centre a départagé les graines.
+
+| Algorithme | Graine 0 | Graine 1 | Graine 2 | Graine retenue |
+|---|---:|---:|---:|---:|
+| SAC | 0,796 m | 0,814 m | 0,811 m | 0 |
+| PPO | 0,848 m | 0,756 m | 0,808 m | 1 |
+
+Sur les 100 départs officiels, SAC obtient 95 poses, avec une distance
+médiane de 0,767 m et un contact à 1,127 m/s en moyenne. PPO obtient
+98 poses, avec une distance médiane de 0,763 m et un contact à 0,928 m/s.
+Couper uniquement les corrections RCS de ce premier SAC laisse les mêmes
+95 départs réussir et augmente de 4,2 cm la distance médiane au centre.
+Les poids et les rapports sont conservés dans `runs/r4/` et `runs/r4-ppo/`.
+
+#### Vérifier si un entraînement plus long améliore la phase 4
+
+On garde la même récompense, le même pilote et les mêmes limites de
+correction. On entraîne trois nouveaux modèles par algorithme pendant
+32 768 décisions. On compare leurs checkpoints finaux au modèle déjà
+retenu à 8 192 décisions sur 100 départs distincts (graines 24 800 à
+24 899, option `--split transfer`). Le nombre de poses puis la distance
+médiane au centre départagent ces quatre candidats par algorithme. Les
+départs officiels restent réservés à la mesure finale.
+
+```powershell
+$out = 'players/quentin/runs/r4-long-repro'
+foreach ($algo in 'sac', 'ppo') {
+    foreach ($seed in 0, 1, 2) {
+        $run = "$out/$algo-s$seed"
+        uv run --locked python -m rocket_quentin.residual.experiment train --algo $algo --phase 4 --seed $seed --steps 32768 --out $run
+        uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --phase 4 --policy-phase 4 --model "$run/model.zip" --split transfer --out "$run/selection.json"
+    }
+}
+```
+
+| Algorithme | Candidat à 8 192 décisions | Graine 0 à 32 768 | Graine 1 à 32 768 | Graine 2 à 32 768 | Modèle retenu |
+|---|---:|---:|---:|---:|---|
+| SAC | 94/100 | 97/100 | 96/100 | 95/100 | Graine 0 |
+| PPO | 95/100 | 98/100 | 97/100 | 98/100 | Graine 2 |
+
+Le pilote seul réussit 97/100 sur ce lot. À égalité de réussite entre les
+deux PPO, la graine 2 est plus précise (0,795 m de distance médiane contre
+0,880 m). Les rapports et le classement sont dans `runs/r4-long/`.
 
 ## Comparer PPO à SAC en phase 0
 

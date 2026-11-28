@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from stable_baselines3 import SAC
+from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from rocket_quentin.common.env import ACTION_SIZES, OBSERVATION_SIZES, RocketLandingEnv
@@ -16,7 +16,7 @@ from rocket_quentin.common.evaluation import (
     COMPARISON_SEEDS,
     CONTRACT_SEEDS,
     evaluate_policy,
-    sac_policy,
+    normalized_policy,
 )
 from rocket_quentin.common.evaluation import (
     DEVELOPMENT_SEEDS as DEVELOPMENT_SEEDS,
@@ -27,7 +27,8 @@ def main() -> None:
     parser = ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--run-dir", type=Path, help="dossier du modèle et de sa normalisation")
-    source.add_argument("--model", type=Path, help="réseau .pt ou modèle .zip avec sa normalisation .pkl")
+    source.add_argument("--model", type=Path, help="modèle .zip avec sa normalisation .pkl")
+    parser.add_argument("--algorithm", choices=("sac", "ppo"), default="sac", help="type de modèle .zip")
     parser.add_argument(
         "--phase",
         type=int,
@@ -39,9 +40,6 @@ def main() -> None:
         "--pulse-throttle", action="store_true", help="adapte la poussée au moteur de phase 2"
     )
     parser.add_argument("--wave-approach", action="store_true", help="aligne la fusée sur le pont au toucher")
-    parser.add_argument(
-        "--entropy-comparison", action="store_true", help="compare sur les graines 6200 à 6239"
-    )
     parser.add_argument(
         "--development",
         action="store_true",
@@ -60,8 +58,6 @@ def main() -> None:
         parser.error("--development-level doit être compris entre 0 et 1.")
     if args.altitude_only and not (args.development or args.development_level is not None):
         parser.error("--altitude-only est réservé aux mesures de développement.")
-    if args.entropy_comparison and (args.phase or args.development or args.development_level is not None):
-        parser.error("--entropy-comparison utilise les départs complets de phase 0.")
     if args.pulse_throttle and args.phase not in (2, 3):
         parser.error("--pulse-throttle est réservé aux pilotes historiques des phases 2 et 3.")
     if args.wave_approach and (args.phase < 3 or not args.pulse_throttle):
@@ -75,10 +71,6 @@ def main() -> None:
             "phase": args.phase,
             "reset_policy": reset_policy,
         }
-        if args.entropy_comparison:
-            from rocket_quentin.dagger.demonstrations import ENTROPY_COMPARISON_SEEDS
-
-            return evaluate_policy(policy, ENTROPY_COMPARISON_SEEDS)
         if args.development_level is not None:
             return evaluate_policy(policy, COMPARISON_SEEDS, args.development_level, **options)
         if args.development:
@@ -89,10 +81,10 @@ def main() -> None:
         return evaluate_policy(policy, CONTRACT_SEEDS, **options)
 
     if args.run_dir is None and args.model is None:
-        from rocket_quentin.dagger.pilot_lateral import lateral_action
-        from rocket_quentin.dagger.pulse_throttle import PulseThrottle
-        from rocket_quentin.dagger.reference import reference_action
-        from rocket_quentin.dagger.wave_approach import wave_reference
+        from rocket_quentin.pilot.pilot_lateral import lateral_action
+        from rocket_quentin.pilot.pulse_throttle import PulseThrottle
+        from rocket_quentin.pilot.reference import reference_action
+        from rocket_quentin.pilot.wave_approach import wave_reference
 
         if args.wave_approach:
             policy = wave_reference
@@ -109,21 +101,14 @@ def main() -> None:
         return
 
     torch.set_num_threads(1)
-    if args.model and args.model.suffix == ".pt":
-        from rocket_quentin.dagger.learned_landing import LandingPolicy
-
-        policy = LandingPolicy.load(args.model)
-        if policy.phase != args.phase:
-            parser.error("Le réseau doit être évalué dans sa phase d'entraînement.")
-        print(dumps(report(policy.action), indent=2))
-        return
     if args.model:
         model_path = args.model
         normalizer_path = model_path.with_suffix(".pkl")
     else:
         model_path = args.run_dir / "model.zip"
         normalizer_path = args.run_dir / "vec_normalize.pkl"
-    model = SAC.load(model_path, device="cpu")
+    algorithm = PPO if args.algorithm == "ppo" else SAC
+    model = algorithm.load(model_path, device="cpu")
     if model.action_space.shape != (ACTION_SIZES[args.phase],):
         parser.error("Le modèle doit produire toutes les commandes de la phase demandée.")
     observation_size = model.observation_space.shape[0]
@@ -135,7 +120,7 @@ def main() -> None:
     )
     normalizer.training = False
     try:
-        policy = sac_policy(model, normalizer)
+        policy = normalized_policy(model, normalizer)
         if normalizer_phase != args.phase:
             # Les nouvelles mesures sont insérées avant les quatre contacts.
             prefix = observation_size - 4

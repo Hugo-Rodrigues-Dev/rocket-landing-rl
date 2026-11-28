@@ -36,6 +36,17 @@ class ProgressReward(gym.Wrapper):
         return observation, shaped_reward, terminated, truncated, info
 
 
+class DecisionCost(gym.RewardWrapper):
+    """Déduit un coût à chaque décision, y compris la dernière de l'épisode."""
+
+    def __init__(self, env: gym.Env, cost: float):
+        super().__init__(env)
+        self.cost = cost
+
+    def reward(self, reward: float) -> float:
+        return reward - self.cost
+
+
 def approach_potential(observation: np.ndarray) -> float:
     """Valorise à proximité du pont les états compatibles avec une pose douce."""
     height = max(0.0, float(observation[2]))

@@ -2,7 +2,168 @@
 
 Environnement et agents de Quentin. Voir le [contrat](../../CONTRACT.md) pour le problème et les critères.
 
-La [méthodologie](METHODOLOGIE.md) explique le rôle de SAC, de l’imitation et de DAgger dans le projet.
+La [méthodologie](METHODOLOGIE.md) explique les essais SAC et PPO, en commande directe et résiduelle.
+
+## Reproduire le RL résiduel d’Hugo
+
+L’expérience reprend le protocole de phase 0 d’Hugo au commit `e8d302e`.
+Elle utilise la scène MuJoCo et le pilote latéral de Quentin. Le réseau
+voit les 19 mesures dans l’ordre et aux échelles d’Hugo. On mesure la
+position et la vitesse à un point central situé à hauteur des pieds de
+notre fusée. Le pilote continue à lire les observations de Quentin.
+
+La correction est multipliée par `0.12`, `0.22`, `0.22`, ajoutée aux
+commandes du pilote et bornée à `[-1, 1]`. La coupure moteur du pilote a
+priorité. La récompense d’Hugo donne +100 à la pose, −100 aux autres
+fins physiques, −25 au délai, puis déduit à chaque décision
+`0.015 + 0.001 × min(distance, 30)`. Une pose ajoute
+`10 × exp(−distance) − 2 × |vitesse verticale au premier contact|`.
+
+### Évaluation à 100 départs officiels
+
+| Politique dans la scène de Quentin | Poses | Écart médian au centre | Vitesse verticale moyenne à l’impact | Inclinaison moyenne à l’impact |
+|---|---:|---:|---:|---:|
+| Pilote seul | 100/100 | 0,163 m | 0,766 m/s | 0,652° |
+| Pilote + poids PPO d’Hugo, transfert sans entraînement | 100/100 | 0,173 m | 0,764 m/s | 0,663° |
+| Pilote + poids SAC d’Hugo, transfert sans entraînement | 100/100 | 0,201 m | 0,749 m/s | 0,615° |
+| Pilote + PPO réentraîné, graine 2 | 100/100 | 0,142 m | 0,749 m/s | 0,629° |
+| Pilote + SAC réentraîné, graine 0 | 100/100 | 0,163 m | 0,703 m/s | 0,598° |
+
+Les six réentraînements ont obtenu 20/20 sur les graines de développement
+7200 à 7219. La distance médiane départage les candidats avant l’évaluation
+déterministe sur les graines 10000 à 10099. Le pilote seul étant déjà à
+100/100, le taux de réussite est au plafond. Les gains observés concernent
+la précision pour PPO et la vitesse au contact pour SAC. Le pilote est actif
+pendant chaque évaluation de cette série.
+
+### Commandes
+
+On garde les réglages d’Hugo et 8 192 décisions par graine, sans curriculum.
+Les journaux W&B hors ligne, les snapshots à partir de la décision zéro et
+les rapports par départ sont conservés dans le dossier du run.
+
+```powershell
+$out = 'players/quentin/runs/rh-repro'
+foreach ($algo in 'ppo', 'sac') {
+    foreach ($seed in 0, 1, 2) {
+        uv run --locked python -m rocket_quentin.residual.experiment train --algo $algo --seed $seed --out "$out/$algo-s$seed"
+    }
+    uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --candidates "$out/$algo-s0" "$out/$algo-s1" "$out/$algo-s2" --split official --out "$out/retrained-$algo.json"
+}
+uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo pilot --split official --out "$out/pilot.json"
+```
+
+Pour évaluer un poids d’Hugo sans l’entraîner, utilise `evaluate --algo ppo`
+ou `evaluate --algo sac` avec `--model <fichier.zip> --split official`.
+Le [document de méthodologie](METHODOLOGIE.md#pourquoi-lexpérience-résiduelle-relève-du-rl)
+explique le signal d’apprentissage et le rôle du pilote.
+
+## Comparer PPO à SAC en phase 0
+
+PPO collecte 2 000 décisions par mise à jour, puis optimise sa politique sur
+ces trajectoires pendant dix époques. Cette expérience reprend les conditions
+du lot SAC de nuit avec la récompense `progress`, le curriculum `intermediate`,
+20 % de départs du palier précédent et trois graines de 750 000 pas chacune.
+
+```powershell
+foreach ($seed in 0, 1, 2) {
+    uv run --locked python -m rocket_quentin.ppo.train_ppo --phase 0 --seed $seed --steps 750000 --reward progress --curriculum intermediate --previous-level-share 0.2 --eval-every 10000 --probe-every 50000 --probe-levels 0.2 0.5 1.0
+}
+```
+
+Pour évaluer un checkpoint PPO sur les départs complets de développement,
+remplace `$checkpoint` par le dossier contenant les deux fichiers du modèle.
+
+```powershell
+uv run --locked python -m rocket_quentin.evaluate --algorithm ppo --phase 0 --development-level 1 --run-dir "$checkpoint"
+```
+
+Les deux algorithmes sont évalués sur les graines 5100 à 5119 aux difficultés
+fixes 0,20, 0,50 et 1,00, tous les 50 000 pas. Le lot SAC de référence utilise
+les mêmes trois graines d’entraînement, la même récompense `progress` et le
+même curriculum. Avec SAC, le meilleur score est de 19/20 au niveau 0,50
+et de 1/20 aux départs complets. Chaque score correspond au meilleur
+checkpoint observé au niveau indiqué, tous runs confondus.
+
+Sur le jeu de comparaison au niveau 0,20, PPO obtient 20/20 pour les
+trois graines aux checkpoints de 50 000 et 100 000 pas. SAC obtient
+17/20, 12/20 et 16/20 à 50 000 pas, puis 20/20, 18/20 et 19/20 à
+100 000 pas. Aux niveaux 0,50 et 1,00, les deux lots sont à 0/20 pour
+ces deux checkpoints sur toutes les graines.
+
+### PPO avec un coût du temps
+
+L’option `--step-cost 0.05` retranche 0,05 à chaque récompense reçue pendant
+l’entraînement, y compris à la dernière décision de chaque épisode.
+Pour reproduire cet essai, ajoute l’option à la commande PPO ci-dessus.
+Les départs, les critères de réussite et la procédure d’évaluation restent
+ceux du lot témoin. On compare les poses, les délais dépassés et les
+échecs physiques sur les mêmes graines.
+
+| Graine | Poses au palier 0,50 sans coût | Poses au palier 0,50 avec coût | Délais sans coût | Délais avec coût |
+|---|---:|---:|---:|---:|
+| 0 | 0/20 | 0/20 | 13/20 | 8/20 |
+| 1 | 6/20 | 15/20 | 1/20 | 0/20 |
+| 2 | 0/20 | 0/20 | 4/20 | 13/20 |
+
+À 750 000 pas, le coût améliore le total des poses de 6/60 à 15/60.
+Le gain final vient de la graine 1, dont le meilleur checkpoint à ce
+palier atteint 18/20 à 700 000 pas. À 300 000 pas, la même graine réussit
+25/40 avec le coût et 0/40 sans coût sur les graines 24600 à 24639.
+Sur les départs complets, le meilleur checkpoint avec coût obtient 1/20
+et tous les modèles finaux des deux lots obtiennent 0/20.
+
+### SAC avec le même coût du temps
+
+On reteste `--step-cost 0.05` avec SAC, à 750 000 pas, avec la récompense
+`progress`, le curriculum `intermediate` et les mêmes graines que le lot SAC
+témoin. Les scores au palier 0,50 sont mesurés sur les mêmes 20 départs.
+
+| Graine | Poses finales sans coût | Poses finales avec coût | Meilleur checkpoint sans coût | Meilleur checkpoint avec coût |
+|---|---:|---:|---:|---:|
+| 0 | 4/20 | 15/20 | 19/20 | 17/20 |
+| 1 | 16/20 | 20/20 | 18/20 | 20/20 |
+| 2 | 0/20 | 0/20 | 17/20 | 6/20 |
+
+Sur ces 60 départs, les délais dépassés passent de 24 à 11 et les
+atterrissages durs ou crashs de 1 à 6. Sur les départs complets, tous les
+modèles finaux donnent 0/20 et aucun checkpoint avec coût ne réussit de pose.
+
+### Diagnostic des départs difficiles en phase 0
+
+Deux checkpoints choisis pour leurs résultats au palier 0,50 ont été
+rejoués sur 30 nouvelles graines, de 24700 à 24729. Pour chaque graine,
+on utilise le même départ intermédiaire et on remplace les mesures
+initiales indiquées par celles du départ complet correspondant.
+
+| Condition de départ | SAC sans coût, graine 0 à 500 000 pas | PPO avec coût, graine 1 à 700 000 pas |
+|---|---:|---:|
+| Palier 0,50 | 27/30 | 29/30 |
+| Altitude complète seule | 0/30 | 0/30 |
+| Vitesse verticale complète seule | 21/30 | 26/30 |
+| Décalage horizontal complet seul | 1/30 | 2/30 |
+| Vitesse horizontale complète seule | 2/30 | 6/30 |
+| Inclinaison complète seule | 13/30 | 15/30 |
+| Départ complet | 0/30 | 0/30 |
+
+Avec l’altitude seule, les 30 vols SAC finissent en atterrissage dur.
+Sur les mêmes départs, PPO finit 22 fois à l’eau et 8 fois hors zone.
+Ces mesures concernent les deux checkpoints sélectionnés. Elles motivent
+des essais d’entraînement qui diversifient l’altitude et les conditions
+horizontales séparément, puis les combinent.
+
+Le modèle SAC avec coût de la graine 1, à 750 000 pas, a été rejoué sur les
+mêmes 30 graines. Il obtient 30/30 au palier 0,50, 0/30 en changeant
+seulement l’altitude, 3/30 en changeant seulement le décalage et 0/30 en
+départ complet. Dans le test de l’altitude, 25 vols finissent en
+atterrissage dur et 5 en sortie de zone pour inclinaison excessive.
+
+On a aussi échangé les statistiques de normalisation entre deux
+checkpoints de la même graine, sur les départs du jeu de comparaison.
+Avec la normalisation du premier checkpoint, le réseau SAC tardif
+remonte de 0/20 à 1/20 au palier 0,50. Le réseau PPO tardif remonte
+également de 0/20 à 1/20 au palier 0,20. La perte de performance de ces
+deux réseaux persiste donc avec les anciennes statistiques à l’évaluation.
 
 ## Apprentissage par renforcement avec SAC
 
@@ -10,7 +171,7 @@ Le parcours actif entraîne SAC à partir de poids aléatoires. L’agent choisi
 
 - `src/rocket_quentin/common/` contient le simulateur des phases 0 à 4, la scène MuJoCo, le rendu et les fonctions de récompense.
 - `src/rocket_quentin/sac/` contient l’entraînement par renforcement. Les runs locaux et leurs checkpoints sont enregistrés dans `runs/sac/`.
-- `src/rocket_quentin/dagger/` et `models/dagger/` conservent les scripts et modèles d’imitation pour les comparaisons.
+- `src/rocket_quentin/pilot/` contient le pilote de référence utilisé pour les comparaisons et le RL résiduel.
 
 Depuis la racine du dépôt, cette commande reproduit l’essai de phase 4, avec les vagues, le vent et le RCS actifs dès le premier palier. La récompense `approach` ajoute un signal de progression vers le pont et de stabilité à proximité du contact.
 
@@ -21,6 +182,28 @@ foreach ($trainingSeed in 0, 1, 2) {
 ```
 
 Voir les [commandes d’évaluation SAC](models/sac/README.md) pour tester un checkpoint.
+
+### Comparer le curriculum à des départs de difficulté fixe
+
+En phase 0, on entraîne trois graines au niveau `0.50` et trois aux départs
+complets `1.00`. Chaque essai garde les réglages SAC, la récompense `progress`
+et le budget des essais historiques avec curriculum. Les checkpoints sont
+comparés toutes les 50 000 décisions sur les mêmes graines de développement.
+
+```powershell
+foreach ($level in '0.50', '1.00') {
+    foreach ($seed in 0, 1, 2) {
+        uv run --locked python -m rocket_quentin.sac.train_sac --phase 0 --seed $seed --steps 750000 --reward progress --fixed-difficulty $level --eval-every 10000 --probe-every 50000 --probe-levels 0.2 0.5 1.0
+    }
+}
+```
+
+Les six essais sont allés jusqu’au bout. Les checkpoints ont obtenu 0/20
+aux trois difficultés de comparaison, et les journaux ne comptent aucune
+pose réussie pendant l’entraînement. Le lot SAC avec curriculum a appris
+des poses à difficulté intermédiaire. La comparaison renseigne donc sur
+l’acquisition initiale du comportement. L’étude de sa conservation aurait
+nécessité que les essais à difficulté fixe apprennent eux aussi à se poser.
 
 ### Résultats de l’essai SAC en phase 4
 
@@ -35,21 +218,6 @@ les promotions. Aucun run n’a atteint le seuil de 16/20 sur ce jeu pendant
 l’entraînement. Les mesures de comparaison utilisent les graines 5100 à 5119.
 Les trois checkpoints sont conservés localement dans `runs/sac/`. Les graines
 officielles restent réservées à un candidat qui réussit les départs complets.
-
-## Résultats historiques de l’imitation supervisée
-
-| Phase | Seuil du contrat atteint | Taux de réussite | Précision (médiane) | Vitesse au contact | Carburant restant (moyenne) | Algorithme |
-|---|---|---|---|---|---|---|
-| 0 | Oui | 96/100 | 0,21 m | 0,85 m/s | — | Imitation supervisée, DAgger |
-| 1 | Oui | 93/100 | 0,84 m | 1,02 m/s | — | Transfert du modèle DAgger de phase 0 |
-| 2 | Oui | 96/100 | 0,81 m | 0,68 m/s | 37,33 kg | Imitation et DAgger, réseau de phase 2 |
-| 3 | Oui | 88/100 | 0,76 m | 0,80 m/s | 37,99 kg | Imitation et DAgger, réseau de phase 3 |
-| 4 | Oui | 89/100 | 1,10 m | 0,73 m/s | 40,28 kg | Imitation et DAgger, réseau de phase 4 |
-
-Pilote programmé à la main, utilisé comme référence en phase 0 sur les 100
-graines 10 000 à 10 099. Il a réussi les 100 atterrissages, avec un écart
-médian de 0,16 m au centre, une vitesse verticale moyenne de 0,77 m/s vers
-le bas et une inclinaison moyenne de 0,65° au premier contact.
 
 ## Simulateur et comparaisons par phase
 
@@ -70,33 +238,11 @@ modélisés alimentent le moteur principal.
 
 Le pilote de référence utilise le vent mesuré pour corriger sa
 trajectoire latérale. Il utilise le RCS pour amortir les rotations et
-s'aligner avec le pont à l'approche du contact. Cette adaptation produit
-les démonstrations de phase 4. En évaluation, un réseau prend chacune
-des six décisions de commande.
-
-| Politique sur les graines 5100 à 5119 | Poses | Distance médiane au centre |
-|---|---:|---:|
-| Agent de phase 3 transféré avec RCS à zéro | 19/20 | 0,77 m |
-| Pilote de phase 3 avec RCS à zéro | 20/20 | 0,78 m |
-| Pilote adapté au vent et au RCS | 20/20 | 0,79 m |
-
-Sur les 100 départs officiels, le réseau de phase 3 transféré atteint
-87 poses, avec 12 sorties de zone et un dépassement de temps. Ce transfert
-conserve ses 29 entrées et laisse les trois commandes du RCS à zéro. Le
-pilote adapté réussit 151 des 160 vols de collecte en phase 4.
-
-Le réseau de phase 4 obtient **89 poses sur 100** au test officiel,
-pour un seuil de 75. La distance médiane au centre est de 1,10 m,
-la vitesse verticale relative moyenne au premier contact de 0,73 m/s
-et l'inclinaison moyenne de 3,05°. Il reste en moyenne 40,28 kg sur
-les poses réussies. Les échecs sont dix sorties de zone dues à
-l'inclinaison et une chute à l'eau.
+s’aligner avec le pont à l’approche du contact.
 
 ```powershell
 uv run --locked python -m rocket_quentin.common.demo_episode --phase 4 --mode pilot --seed 12
-uv run --locked python -m rocket_quentin.common.demo_episode --model players/quentin/models/dagger/phase4-autonomous.pt --seed 12
 uv run --locked python -m rocket_quentin.evaluate --phase 4 --development-level 1
-uv run --locked python -m rocket_quentin.evaluate --phase 4 --model players/quentin/models/dagger/phase4-autonomous.pt
 ```
 
 Dans la démo 3D, les mesures du vent et de la barge s'affichent à gauche.
@@ -120,14 +266,11 @@ verticale relative à ce point du pont, qui varie avec sa translation et
 sa rotation. L'observation ajoute la normale du pont, sa vitesse de
 rotation et sa vitesse verticale actuelles aux mesures de phase 2.
 
-Pour la collecte, le pilote de référence vise la normale du pont sous
-1,5 m, tient compte de sa vitesse de rotation et ralentit au toucher.
-Ce comportement fournit des exemples de commande au réseau.
-L'évaluation de l'agent utilise le réseau seul pendant tout le vol.
+Le pilote de référence vise la normale du pont sous 1,5 m, tient
+compte de sa vitesse de rotation et ralentit au toucher.
 
 ```powershell
 uv run --locked python -m rocket_quentin.evaluate --phase 3 --development-level 1
-uv run --locked python -m rocket_quentin.evaluate --phase 3 --model players/quentin/models/dagger/phase3-autonomous.pt
 ```
 
 ### Phase 2 avec carburant
@@ -142,82 +285,11 @@ L'observation ajoute le carburant restant en kilogrammes avant les quatre
 indicateurs de contact.
 
 Le pilote de référence combine la vitesse verticale observée, la hauteur et
-la masse de la fusée pour choisir quand allumer le moteur. Les essais
-historiques avec adaptation des commandes ont obtenu 94/100 en phase 2
-et 92/100 en phase 3. Le bilan de validation retient les essais où le
-réseau produit toutes les commandes du début à la fin de l'épisode.
+la masse de la fusée pour choisir quand allumer le moteur.
 
 ```powershell
 uv run --locked python -m rocket_quentin.evaluate --phase 2 --development-level 1
-uv run --locked python -m rocket_quentin.evaluate --phase 2 --model players/quentin/models/dagger/phase2-autonomous.pt
 ```
-
-### Historique de l’imitation à partir de la phase 2
-
-Le pilote de référence fournit les commandes sur 160 départs de collecte
-(graines 4000 à 4159). On conserve les vols réussis pour l'imitation
-initiale. Ensuite, DAgger laisse le réseau piloter sur de nouveaux départs
-et ajoute les commandes que le pilote aurait choisies dans les états
-rencontrés par le réseau. Chaque phase possède son propre réseau. À chaque
-pas, jusqu'à la fin du vol, le modèle choisit l'allumage, la poussée et
-les deux angles. Sur les 160 vols, le pilote en réussit 157 en phase 2
-et 147 en phase 3. Il atteint aussi 20/20 dans chaque phase sur les
-départs de développement 5100 à 5119.
-
-```powershell
-foreach ($phase in 2, 3, 4) {
-    uv run --locked python -m rocket_quentin.dagger.phase_demonstrations --phase $phase
-    foreach ($trainingSeed in 0, 1, 2) {
-        uv run --locked python -m rocket_quentin.dagger.train_landing --phase $phase --seed $trainingSeed
-    }
-}
-```
-
-Le réseau utilise trois couches de 128 neurones et enregistre sa
-normalisation avec les poids dans un fichier `.pt`. On effectue 35
-époques d'imitation, puis trois tours de 15 époques, chacun avec
-32 départs de correction. Les trois validations intermédiaires et
-la validation initiale utilisent les graines 6700 à 6719.
-
-| Phase | Graine d'entraînement | Imitation | DAgger 1 | DAgger 2 | DAgger 3 |
-|---|---:|---:|---:|---:|---:|
-| 2 | 0 | 18/20 | 20/20 | 20/20 | 20/20 |
-| 2 | 1 | 18/20 | 20/20 | 20/20 | 20/20 |
-| 2 | 2 | 14/20 | 20/20 | 20/20 | 20/20 |
-| 3 | 0 | 7/20 | 15/20 | 18/20 | 20/20 |
-| 3 | 1 | 11/20 | 12/20 | 19/20 | 20/20 |
-| 3 | 2 | 8/20 | 11/20 | 17/20 | 19/20 |
-| 4 | 0 | 10/20 | 15/20 | 20/20 | 20/20 |
-| 4 | 1 | 11/20 | 17/20 | 19/20 | 20/20 |
-| 4 | 2 | 14/20 | 18/20 | 20/20 | 19/20 |
-
-En phase 2, les trois graines atteignent 20/20 dès le premier tour.
-Le test officiel utilise la plus petite distance médiane à ce tour
-(graine 1). Il donne 96/100, avec deux sorties de zone dues à
-l'inclinaison et deux délais dépassés. L'inclinaison moyenne au
-premier contact est de 3,08°.
-
-En phase 3, les trois graines dépassent le seuil de développement de
-16/20 au deuxième tour. Les trois modèles de ce tour ont ensuite été
-comparés sur les graines 6800 à 6839. Les graines d'entraînement 0, 1
-et 2 obtiennent respectivement 38/40, 35/40 et 37/40. Le test officiel
-utilise donc la graine 0 et le checkpoint du deuxième tour.
-Il donne 88/100, avec douze sorties de zone dues à l'inclinaison.
-L'inclinaison moyenne au premier contact est de 2,83°.
-
-En phase 4, on compare les trois modèles du deuxième tour sur les
-graines 6900 à 6939. Les graines d'entraînement 0, 1 et 2 obtiennent
-37/40, 37/40 et 36/40. Le test officiel utilise la graine 1,
-dont la distance médiane au centre est de 0,99 m contre 1,21 m pour
-l'autre modèle à 37/40.
-
-Sur ces 40 départs, le même réseau obtient 35/40 lorsque ses sorties RCS
-sont forcées à zéro, contre 37/40 avec ses propres commandes. Il sollicite
-les trois axes du RCS. Ce comparatif porte sur ce réseau et ces départs.
-
-Après l'ajout de la phase 4, les réseaux des phases 0 à 3 ont été
-réévalués sur les 100 graines officielles. Ils reproduisent leurs
-scores de 96, 93, 96 et 88 poses.
 
 ### Phase 1 sur barge mobile
 
@@ -235,233 +307,15 @@ La condition de pose utilise aussi la vitesse relative au pont. Les trois
 commandes restent la poussée et les deux angles de tuyère. Voir la
 [fiche MDP](../../docs/mdp-etape-1.pdf) et le [contrat](../../CONTRACT.md).
 
-Depuis la racine du dépôt, ces commandes ouvrent la scène animée et comparent
-le pilote de référence au modèle DAgger sur les 20 départs de développement
-complets (graines 5100 à 5119).
+Depuis la racine du dépôt, ces commandes ouvrent la scène animée et évaluent
+le pilote sur les 20 départs de développement complets.
 
 ```powershell
 uv run --locked python -m rocket_quentin.common.demo_episode --phase 1 --mode pilot --seed 12
 uv run --locked python -m rocket_quentin.evaluate --phase 1 --development-level 1
-uv run --locked python -m rocket_quentin.evaluate --phase 1 --development-level 1 --model players/quentin/models/dagger/phase0-dagger.zip
 ```
 
-| Politique | Poses | Distance médiane au centre |
-|---|---:|---:|
-| Pilote de référence | 20/20 | 0,59 m |
-| DAgger transféré de la phase 0 | 20/20 | 0,94 m |
-
-Le transfert réutilise les poids et la normalisation appris en phase 0,
-sans entraînement supplémentaire. Il transmet
-au réseau les mesures relatives et les quatre contacts, en retirant les
-deux nouvelles composantes de vitesse absolue de la barge.
-
-Sur les graines officielles 10 000 à 10 099, le transfert obtient **93 poses
-sur 100**, au-dessus du seuil de 90. La distance médiane au centre est de
-0,84 m. Au premier contact, la vitesse verticale relative moyenne est de
-1,02 m/s et l'inclinaison moyenne de 3,33°. Les sept échecs se répartissent
-entre trois atterrissages durs, deux sorties de zone liées à l'inclinaison
-et deux chutes à l'eau. La commande suivante reproduit ce test.
-
-```powershell
-uv run --locked python -m rocket_quentin.evaluate --phase 1 --model players/quentin/models/dagger/phase0-dagger.zip
-```
-
-### Préentraîner SAC par imitation
-
-Dans les essais précédents, SAC devait découvrir par exploration des poses
-réussies à des hauteurs bien inférieures aux 80 à 120 m de la phase 0.
-Le pilote de référence sait déjà effectuer un vol complet. On enregistre ses
-observations et ses commandes pour donner au réseau une politique de départ.
-Cette approche s'appelle le *behavior cloning*. En robotique, des travaux ont
-aussi utilisé des démonstrations pour faciliter l'exploration et préentraîner
-une politique avant de l'affiner par renforcement. [Nair et al., ICRA 2018](https://arxiv.org/abs/1709.10089)
-[Rajeswaran et al., RSS 2018](https://arxiv.org/abs/1709.10087)
-
-1. **Collecte.** On joue 256 départs complets sur les graines 2000 à 2255.
-   Le pilote réussit 255 vols. On utilise les 67 054 décisions de ces vols
-   réussis pour apprendre à prédire ses trois commandes par erreur quadratique.
-2. **Affinage.** On initialise l'acteur SAC avec les poids appris et son
-   tampon de rejeu avec les 67 347 transitions de collecte, y compris celles
-   du vol raté. SAC joue ensuite ses propres épisodes à difficulté complète.
-   Il ajuste sa politique à partir des récompenses `progress`.
-3. **Mesure.** Les graines 6000 à 6019 servent à sélectionner le checkpoint
-   d'imitation au meilleur taux de pose, avec priorité au premier en cas
-   d'égalité, puis à suivre SAC. Les graines 6100 à 6139 servent à comparer
-   ce checkpoint à la fin de l'affinage. Les graines officielles 10 000 à
-   10 099 sont réservées à l'évaluation officielle.
-
-Le pilote transmet ses commandes pendant la collecte. En évaluation,
-le réseau reçoit les 19 valeurs d'observation et produit seul les trois
-commandes en mode déterministe. Le scénario, la physique et le critère
-de réussite suivent le [contrat commun](../../CONTRACT.md).
-
-Depuis la racine du dépôt, collecte une seule fois, puis entraîne les trois
-modèles. Si le fichier de démonstrations existe déjà, réutilise-le.
-
-```powershell
-uv run --locked python -m rocket_quentin.dagger.demonstrations
-foreach ($trainingSeed in 0, 1, 2) {
-    uv run --locked python -m rocket_quentin.dagger.train_imitation --epochs 30 --sac-steps 6000 --seed $trainingSeed
-}
-```
-
-Chaque run utilise le CPU et deux couches de 128 neurones. L'imitation
-utilise des lots de 256 et un taux d'apprentissage de 0,001. L'affinage
-utilise des lots de 128, un taux de 0,0001, un facteur d'actualisation de
-0,995 et le réglage automatique de l'entropie de SAC.
-Avec `--sac-steps 0`, on s'arrête après l'imitation. Le dossier du run
-contient `config.json`, `report.json`, le modèle d'imitation dans `imitation/`
-et, si l'affinage est activé, les checkpoints dans `checkpoints/` et le modèle
-de fin de run dans `sac/`.
-
-### Affiner SAC en limitant l'écart à la politique initiale
-
-Dans cette variante, chaque mise à jour de l'acteur SAC ajoute à sa perte
-une pénalité égale à 100 fois l'erreur quadratique entre ses commandes
-actuelles et celles du réseau d'imitation sauvegardé. On mesure cet écart
-sur un lot de 256 observations tiré parmi les démonstrations réussies.
-SAC conserve sa récompense et ajuste toujours sa politique sur ses
-propres expériences et les transitions de collecte. En évaluation, seul
-l'acteur final produit les commandes.
-
-Pour reprendre exactement les mêmes poids qu'un essai précédent, remplace
-`imitation-s0-EXEMPLE` par le nom du run d'origine et utilise sa graine.
-
-```powershell
-uv run --locked python -m rocket_quentin.dagger.train_imitation --imitation-dir "players/quentin/runs/imitation-s0-EXEMPLE/imitation" --seed 0 --sac-steps 6000 --sac-anchor 100
-```
-
-Les trois variantes sont évaluées en déterministe sur les mêmes 40 départs de
-comparaison. À titre de référence, le pilote programmé y pose la fusée 40
-fois. Les deux colonnes SAC donnent le score en fin de budget.
-
-| Graine d'entraînement | Imitation seule | SAC à 6 000 décisions | SAC avec pénalité à 6 000 décisions |
-|---:|---:|---:|---:|
-| 0 | 34/40 | 0/40 | 35/40 |
-| 1 | 33/40 | 0/40 | 28/40 |
-| 2 | 30/40 | 0/40 | 26/40 |
-| Total | 97/120 | 0/120 | 89/120 |
-
-L'imitation seule produit 12 contacts trop rapides, 9 sorties de zone liées
-à l'inclinaison et 2 chutes à l'eau. Avec SAC sans pénalité, les 120 vols de
-comparaison finissent hors zone. La pénalité préserve une partie du pilotage
-appris. En fin de budget, son effet par rapport à l'imitation varie selon la
-graine et le total de réussites baisse. Les expériences de curriculum ci-dessous
-utilisent d'autres départs et budgets. Elles donnent le contexte du choix de
-l'imitation. Le tableau ci-dessus compare l'effet de l'affinage à partir des
-mêmes poids.
-
-Pour le test officiel, le candidat est choisi parmi les checkpoints SAC avec
-pénalité selon le nombre de poses en validation, avec priorité au checkpoint
-le plus tôt en cas d'égalité, puis à la plus petite graine. Cette règle a
-retenu la graine 0 à 4 000 décisions avec 20/20 en validation. Ce checkpoint
-obtient 38/40 en comparaison, avec une sortie de zone et un crash.
-
-Sur les 100 graines officielles, il obtient **91 poses**, pour un seuil de
-95. La distance médiane au centre est de 0,81 m. La vitesse verticale
-moyenne au premier contact est de 0,67 m/s et l'inclinaison moyenne de 1,51°.
-Les neuf échecs sont cinq sorties de zone liées à l'inclinaison, deux
-atterrissages durs et deux chutes à l'eau. Cet essai SAC reste sous le
-seuil de la phase 0.
-
-Pour rejouer ce checkpoint local, utilise la commande ci-dessous. Après un
-nouvel entraînement, remplace `imitation-s0-xk5eiozj` par le dossier affiché
-par le run avec `--seed 0 --sac-anchor 100`.
-
-```powershell
-uv run --locked python -m rocket_quentin.evaluate --run-dir "players/quentin/runs/imitation-s0-xk5eiozj/checkpoints/sac-04000"
-```
-
-### Comparer le coefficient d'entropie initial de SAC
-
-On reprend les trois checkpoints d'imitation des essais précédents. Les deux
-conditions utilisent la même pénalité de poids 100, le même tampon de rejeu,
-la même récompense `progress` et 6 000 décisions par graine. Le coefficient
-d'entropie démarre à 1 dans le contrôle et à 0,1 dans la variante. SAC continue
-de l'ajuster automatiquement, avec la même entropie cible dans les deux cas.
-
-On suit les checkpoints à 2 000, 4 000 et 6 000 décisions sur les graines
-de validation 6000 à 6019. On compare les modèles finaux et l'imitation de
-départ sur 40 nouveaux départs, avec les graines 6200 à 6239. Le critère
-retenu est d'améliorer l'imitation à la fin sur au moins deux graines
-d'entraînement sur trois. Pour ces graines, le score final de validation
-doit être à deux poses ou moins du meilleur checkpoint du run.
-
-Depuis la racine du dépôt, remplace `$imitationRun` par le chemin du run
-d'imitation à reprendre et utilise sa graine pour `$trainingSeed`.
-
-```powershell
-foreach ($initialEntropy in @("1", "0.1")) {
-    uv run --locked python -m rocket_quentin.dagger.train_imitation --imitation-dir "$imitationRun/imitation" --seed $trainingSeed --sac-steps 6000 --sac-anchor 100 --sac-initial-entropy $initialEntropy --entropy-comparison
-}
-```
-
-Pour comparer un checkpoint intermédiaire, passe son dossier à
-`rocket_quentin.evaluate --entropy-comparison --run-dir`.
-
-| Graine | Imitation seule | SAC à 6 000, coef. 1 | SAC à 6 000, coef. 0,1 | Validation coef. 1 (2k / 4k / 6k) | Validation coef. 0,1 (2k / 4k / 6k) |
-|---:|---:|---:|---:|---:|---:|
-| 0 | 34/40 | 36/40 | 29/40 | 18 / 20 / 18 sur 20 | 18 / 17 / 15 sur 20 |
-| 1 | 38/40 | 33/40 | 30/40 | 16 / 18 / 15 sur 20 | 17 / 16 / 14 sur 20 |
-| 2 | 28/40 | 29/40 | 30/40 | 18 / 18 / 19 sur 20 | 19 / 19 / 17 sur 20 |
-| Total | 100/120 | 98/120 | 89/120 | — | — |
-
-Le coefficient 0,1 améliore l'imitation sur une seule graine. Les trois
-scores finaux de validation baissent par rapport à leur meilleur checkpoint.
-Le réglage 0,1 échoue au critère de régularité. Après 2 000 décisions, sur
-un échantillon des observations de démonstration, ses actions déterministes
-s'écartent en moyenne d'environ 0,007 des actions imitées, contre 0,020
-avec le coefficient 1, sur l'échelle des commandes de −1 à +1.
-Le checkpoint de référence
-au coefficient 1 et à 4 000 décisions obtient 38/40 sur ces nouveaux
-départs. Aucun nouveau modèle de cet essai n'a été testé sur les graines
-officielles.
-
-### Apprendre à corriger ses propres trajectoires avec DAgger
-
-Les démonstrations initiales contiennent surtout les situations rencontrées
-par le pilote de référence. Avec DAgger, le réseau commande la fusée et le
-pilote indique en parallèle quelle commande il aurait choisie dans chaque
-situation. On ajoute ces paires observation–commande aux démonstrations
-pour entraîner le réseau aussi sur les écarts qu'il crée lui-même.
-[Ross et al., 2011](https://proceedings.mlr.press/v15/ross11a.html)
-
-Pour chaque modèle d'imitation, on fait deux tours de 32 départs complets
-(graines 3000 à 3063) et 10 époques supervisées par tour. Les exemples
-des deux tours s'accumulent avec les démonstrations réussies d'origine.
-On choisit le checkpoint sur les graines 6000 à 6019, avec priorité au
-premier en cas d'égalité. On compare ce checkpoint à l'imitation seule
-sur les 40 départs 6300 à 6339.
-
-```powershell
-uv run --locked python -m rocket_quentin.dagger.train_dagger --imitation-dir "$imitationRun/imitation"
-```
-
-| Graine | Imitation seule | Après DAgger | Corrections ajoutées |
-|---:|---:|---:|---:|
-| 0 | 34/40 | 38/40 | 17 574 |
-| 1 | 36/40 | 38/40 | 18 785 |
-| 2 | 36/40 | 38/40 | 18 518 |
-| Total | 106/120 | 114/120 | 54 877 |
-
-Sur les mêmes départs, les atterrissages durs passent de huit à quatre et
-les sorties de zone de quatre à deux. Les trois graines progressent.
-Cette comparaison mesure l'ensemble de l'étape DAgger, qui ajoute des
-corrections et de l'entraînement supervisé.
-Pour l'évaluation officielle, on retient la graine 1. Son checkpoint est
-le premier à obtenir 20/20 en validation, à la cinquième époque du
-deuxième tour. Ce modèle d'imitation supervisée obtient **96/100**, au-dessus
-du seuil de phase 0 de 95 poses. La distance médiane au centre est de
-0,21 m. Au premier contact, la vitesse verticale moyenne est de 0,85 m/s
-et l'inclinaison moyenne de 1,42°. Les quatre échecs sont trois sorties
-de zone liées à l'inclinaison et un atterrissage dur.
-
-Pour reproduire les 100 vols officiels avec le modèle sauvegardé et son
-fichier de normalisation, lance cette commande depuis la racine du dépôt.
-
-```powershell
-uv run --locked python -m rocket_quentin.evaluate --model players/quentin/models/dagger/phase0-dagger.zip
-```
+Le pilote de référence obtient 20/20, avec un écart médian de 0,59 m au centre.
 
 ## Essais SAC historiques en phase 0
 

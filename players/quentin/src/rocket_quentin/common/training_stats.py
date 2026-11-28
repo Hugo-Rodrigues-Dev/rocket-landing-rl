@@ -1,9 +1,10 @@
-"""Compte les issues réellement collectées par SAC pendant l'entraînement."""
+"""Compte les issues réellement collectées pendant l'entraînement."""
 
 from collections import defaultdict
 from json import dumps
 from pathlib import Path
 
+from stable_baselines3 import SAC
 from stable_baselines3.common.callbacks import BaseCallback
 
 
@@ -39,15 +40,13 @@ class TrainingStatsCallback(BaseCallback):
         self._write_window()
 
     def _write_window(self) -> None:
-        coeff = self.model.log_ent_coef.detach().exp().item()
-        self.history.append(
-            {
-                "steps": self.num_timesteps,
-                "entropy_coefficient": coeff,
-                "target_entropy": self.model.target_entropy,
-                "replay_buffer_size": self.model.replay_buffer.size(),
-                "by_start_difficulty": dict(self.levels),
-            }
-        )
+        entry = {"steps": self.num_timesteps, "by_start_difficulty": dict(self.levels)}
+        if isinstance(self.model, SAC):
+            entry.update(
+                entropy_coefficient=self.model.log_ent_coef.detach().exp().item(),
+                target_entropy=self.model.target_entropy,
+                replay_buffer_size=self.model.replay_buffer.size(),
+            )
+        self.history.append(entry)
         self.levels.clear()
         self.report_path.write_text(dumps(self.history, indent=2), encoding="utf-8")

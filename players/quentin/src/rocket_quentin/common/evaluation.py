@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Callable
 
 import numpy as np
-from stable_baselines3 import SAC
+from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.vec_env import VecNormalize
 
 from rocket_quentin.common.env import RocketLandingEnv
@@ -67,7 +67,7 @@ def evaluate_policy(
     return result
 
 
-def sac_policy(model: SAC, normalizer: VecNormalize) -> Callable:
+def normalized_policy(model: BaseAlgorithm, normalizer: VecNormalize) -> Callable:
     def action(observation: np.ndarray) -> np.ndarray:
         normalized = normalizer.normalize_obs(observation)
         return model.predict(normalized, deterministic=True)[0]

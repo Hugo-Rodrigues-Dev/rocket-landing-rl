@@ -13,7 +13,7 @@ Le registre `phases.py` choisit le simulateur, les graines de développement et 
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path players/hugo/src).Path
-.\.venv\Scripts\python.exe -m rocket_hugo.demo_3d --mode compare --phase 1 --seed 7300
+& .\players\hugo\run.ps1 demo_3d --mode compare --phase 1 --seed 7300
 ```
 
 **F** passe de la phase 0 à la phase 1 (et inversement) dans le visualiseur. Chaque changement
@@ -38,30 +38,52 @@ PPO et SAC franchissent le seuil du contrat avec **98 poses sur 100 chacun**. Le
 apprennent des corrections sur les trois commandes d'un pilote manuel. Le pilote seul obtient
 97 poses et la meilleure précision. Les modèles évalués sont dans `models/`. Voir la
 [fiche de phase 0](comparaisons/phase-0.md) pour les métriques, les résultats par graine et les
-commandes pour évaluer ou rejouer PPO et SAC. Le mode réseau seul reste à mesurer.
+commandes pour évaluer ou rejouer PPO et SAC. Les premiers résultats et les commandes MuJoCo
+pour les agents en commande directe figurent dans la [section Curriculum 3D](comparaisons/phase-0.md#curriculum-3d-sans-pilote).
 
-Pour comparer les **trois pilotes dans une seule fenêtre**, depuis la racine avec la `.venv` locale :
+Pour comparer les **vols avec et sans pilote dans une seule fenêtre**, lance depuis la racine :
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path players/hugo/src).Path
-.\.venv\Scripts\python.exe -m rocket_hugo.demo_3d --mode compare --seed 10046
+& .\players\hugo\run.ps1 demo_3d --mode compare --seed 10046
 ```
 
 La comparaison démarre en pause. Les touches affichées en bas contrôlent le rejeu :
 
 | Touche | Effet |
 |---|---|
-| `1` / `2` / `3` | Pilote seul / pilote + PPO / pilote + SAC. Les trois repartent du même état. |
-| `D` | Alterne entre les départs 10 046 et 7 200. Réinitialise les trois résultats affichés. |
-| `V` / `B` | Recule / avance parmi les versions d'entraînement enregistrées et recharge le vol en pause. |
+| `1` / `2` / `3` | Pilote seul / pilote + PPO / pilote + SAC. |
+| `4` / `5` | PPO seul / SAC seul, à partir des modèles directs locaux de phase 0. Le panneau propose aussi deux boutons. |
+| `D` | Alterne entre les départs 10 046 et 7 200. Réinitialise les résultats et recadre la fusée et le pont. |
+| `V` / `B` | Recule / avance parmi les versions d'entraînement des modèles assistés. |
 | `P` / `N` / `R` | Lecture ou pause / un pas de simulation / rejouer le vol courant. |
 
 La **graine de départ** fixe la position, la vitesse et l'orientation de la fusée au début du
 vol. `--seed` permet de choisir d'autres départs. Le **nombre de décisions apprises** sélectionne
 une version de PPO ou SAC. Il ne modifie pas le pilote seul ni l'état initial du vol.
-Le visualiseur joue les commandes de façon déterministe : rejouer le même pilote, le même départ
-et la même version donne le même vol. Le tableau à droite compare les résultats au point
-d'entraînement sélectionné.
+Chaque choix de pilote repart en pause du même état. Appuie sur `P` pour lancer le vol.
+Le tableau à droite conserve les résultats des vols terminés sur ce départ. Les modes autonomes
+utilisent les fichiers `runs/direct-full-ppo/final.zip` et `runs/direct-full-sac/final.zip`.
+Si ces fichiers locaux manquent, recrée-les avec les commandes de la
+[fiche de phase 0](comparaisons/phase-0.md#curriculum-3d-sans-pilote).
+Pour rejouer une autre sauvegarde autonome avec les touches `4` ou `5`, ajoute
+`--direct-ppo chemin/vers/le-modele.zip` ou `--direct-sac chemin/vers/le-modele.zip`.
+
+### Entraîner environ 100 000 décisions
+
+Les 8 192 décisions du curseur correspondent aux sauvegardes assistées déjà produites.
+L'entraîneur direct accepte un budget plus long. Une décision correspond à une commande
+toutes les 50 ms de temps simulé. Les épisodes se succèdent pendant l'entraînement.
+
+```powershell
+$run = "players/hugo/runs/ppo-braking-$(Get-Date -Format yyyyMMdd-HHmmss)"
+& .\players\hugo\run.ps1 train_direct --algo ppo --braking --steps 100352 --block 8192 --out $run
+& .\players\hugo\run.ps1 train_direct --algo ppo --development --model "$run/best.zip"
+```
+
+`100352` est le multiple de 1 024 le plus proche de 100 000. `--block 8192` fixe
+l'intervalle des évaluations et des sauvegardes pendant l'entraînement. `--development`
+rejoue le modèle sur 20 départs complets de 80–120 m.
 
 Les versions intermédiaires sont des sauvegardes à **0, 2 048, 4 096 et 6 144 décisions**.
 La version finale des deux modèles de phase 0 correspond à **8 192 décisions**. Même à zéro,
@@ -72,11 +94,12 @@ que le réseau a appris quoi que ce soit.
 Pour choisir une version et un départ depuis le terminal :
 
 ```powershell
-.\.venv\Scripts\python.exe -m rocket_hugo.demo_3d --mode compare --seed 7200 --checkpoint 2048
+& .\players\hugo\run.ps1 demo_3d --mode compare --seed 7200 --checkpoint 2048
 ```
 
 Sur le départ 10 046, à 8 192 décisions, seul le pilote de référence échoue. Le départ 7 200
-permet de comparer trois poses. Ajoute `--headless` pour jouer les trois vols dans le terminal.
+permet de comparer trois poses assistées ou manuelles. Ajoute `--headless` pour jouer les modes
+disponibles dans le terminal.
 
 Les sauvegardes intermédiaires restent dans `runs/`. Sur une autre copie du dépôt, on peut
 recréer l'historique dans les dossiers attendus par le visualiseur :
@@ -147,9 +170,9 @@ et compare les touches `4` et `5` sur le même départ. Les tests du contrat res
 Depuis la racine, après `uv sync --all-packages --locked` :
 
 ```powershell
-uv run --locked python -m rocket_hugo.demo_3d --mode brake
-uv run --locked python -m rocket_hugo.demo_3d --mode freefall
-uv run --locked python -m rocket_hugo.demo_3d --mode gimbal
+uv run --locked & .\players\hugo\run.ps1 demo_3d --mode brake
+uv run --locked & .\players\hugo\run.ps1 demo_3d --mode freefall
+uv run --locked & .\players\hugo\run.ps1 demo_3d --mode gimbal
 ```
 
 La fenêtre suit la descente et affiche la hauteur, la vitesse verticale, l'inclinaison,
@@ -177,7 +200,7 @@ nécessaires. Cette commande utilise les versions de MuJoCo et Gymnasium du verr
 ```powershell
 Push-Location players/hugo/src
 try {
-    uv run --no-project --python 3.12 --with mujoco==4.0.1 --with gymnasium==1.4.0 python -m rocket_hugo.demo_3d --mode brake
+    uv run --no-project --python 3.12 --with mujoco==4.0.1 --with gymnasium==1.4.0 & .\players\hugo\run.ps1 demo_3d --mode brake
 } finally {
     Pop-Location
 }

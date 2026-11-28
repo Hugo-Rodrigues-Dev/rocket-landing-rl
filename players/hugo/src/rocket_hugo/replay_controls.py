@@ -7,7 +7,7 @@ from tkinter import ttk
 # Présente un curseur discret : chaque cran correspond à un réseau sauvegardé.
 class ReplayControls:
     # Construit le panneau et publie ses actions dans la même file que le clavier MuJoCo.
-    def __init__(self, phase, stages, stage, seed, publish):
+    def __init__(self, phase, stages, stage, seed, publish, direct_paths):
         self.stages, self.stage, self.publish = stages, stage, publish
         self.root = tk.Tk()
         self.root.title(f"Rejeu Hugo · Phase {phase}")
@@ -42,6 +42,15 @@ class ReplayControls:
 
         ttk.Button(content, text="Lecture / pause", command=lambda: publish(ord("P"))).grid(row=3, column=0)
         ttk.Button(content, text="Autre phase", command=lambda: publish(ord("F"))).grid(row=3, column=1)
+        if phase == 0:
+            # Partage les raccourcis de MuJoCo pour redémarrer sur le même départ.
+            for column, (label, mode, key) in enumerate(
+                (("PPO sans pilote", "ppo-direct", "4"), ("SAC sans pilote", "sac-direct", "5"))
+            ):
+                button = ttk.Button(content, text=label, command=lambda key=key: publish(ord(key)))
+                button.grid(row=4, column=column, pady=(6, 0))
+                if mode not in direct_paths:
+                    button.state(["disabled"])
         self.root.bind("<KeyPress>", self._on_key)
         self.root.update_idletasks()
         x = max(0, self.root.winfo_screenwidth() - self.root.winfo_reqwidth() - 36)
@@ -84,5 +93,5 @@ class ReplayControls:
 
     # Les raccourcis de rejeu fonctionnent aussi quand le panneau a le focus.
     def _on_key(self, event):
-        if event.keysym.upper() in {"1", "2", "3", "D", "F", "P", "N", "R", "V", "B"}:
+        if event.keysym.upper() in {"1", "2", "3", "4", "5", "D", "F", "P", "N", "R", "V", "B"}:
             self.publish(ord(event.keysym.upper()))

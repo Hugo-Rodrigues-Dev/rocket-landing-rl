@@ -3,7 +3,7 @@
 import argparse
 import json
 from contextlib import ExitStack, nullcontext
-from math import acos, atan2, degrees
+from math import acos, atan2, degrees, hypot
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from time import perf_counter, sleep
@@ -12,6 +12,15 @@ import mujoco
 import numpy as np
 
 from rocket_hugo.demo_vertical import braking_action
+from rocket_hugo.direct_curriculum import (
+    APPROACH_LEVELS,
+    BRAKING_LEVELS,
+    LEVELS,
+    REFERENCE_LEVELS,
+    direct_command,
+    direct_observation,
+    interpolate_start,
+)
 from rocket_hugo.env import GIMBAL_LIMIT_RAD
 from rocket_hugo.landing_experiment import CONTROL_MODES, apply_residual
 from rocket_hugo.phase0_pilot import pilot_action
@@ -20,13 +29,14 @@ from rocket_hugo.vertical import CONTROL_DT_S, MAX_THRUST_N, VerticalState, thru
 
 MODES = ("freefall", "weight", "brake", "tilt-open", "tilt-stabilize", "gimbal", "random", "pilot", "learned")
 COMPARISON_MODES = ("pilot", "ppo", "sac")
-COMPARISON_LABELS = {"pilot": "Pilote seul", "ppo": "Pilote + PPO", "sac": "Pilote + SAC"}
-COMPARISON_CONTROLS = (
-    "1 = Pilote seul | 2 = Pilote + PPO | 3 = Pilote + SAC\n"
-    "D Changer le depart | V / B Moins / plus de decisions apprises\n"
-    "P Lecture / pause | N Un pas | R Rejouer | F Changer de phase (0 / 1)",
-    "",
-)
+DIRECT_MODES = {"ppo-direct": "ppo", "sac-direct": "sac"}
+COMPARISON_LABELS = {
+    "pilot": "Pilote seul",
+    "ppo": "Pilote + PPO",
+    "sac": "Pilote + SAC",
+    "ppo-direct": "PPO sans pilote",
+    "sac-direct": "SAC sans pilote",
+}
 COMPARISON_SEEDS = (10046, 7200)
 FINAL_TRAINING_STEPS = 8192
 MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
@@ -44,16 +54,19 @@ OUTCOMES = {
 
 # Ajuste le cadrage pour garder la fusée et la barge visibles durant la descente.
 def _frame_descent(camera, observation, info=None):
-    # Les trois premières observations sont des distances divisées par 100 m.
-    # Viser à mi-chemin du pont et de la fusée laisse les deux dans le champ.
-    height_m = max(0.0, float(observation[2]) * 100)
+    # Cadre à la fois le pont et le corps entier, même après une forte dérive latérale.
+    x, y, height = (float(value) * 100 for value in observation[:3])
+    rocket_top = max(0.0, height) + 11
     deck_x, deck_y = (info or {}).get("barge_xy_m", (0, 0))
-    camera.lookat[:] = (
-        deck_x + float(observation[0]) * 50,
-        deck_y + float(observation[1]) * 50,
-        0.5 * height_m + 6,
-    )
-    camera.distance = 25 + 1.35 * height_m
+    camera.lookat[:] = (deck_x + x / 2, deck_y + y / 2, 1 + rocket_top / 2)
+    camera.distance = 25 + 1.65 * hypot(x, y, rocket_top)
+
+
+# Le changement de départ retrouve une vue d'ensemble, même après rotation manuelle.
+def _reset_camera(camera, observation, info):
+    camera.type = mujoco.mjtCamera.mjCAMERA_FREE
+    camera.azimuth, camera.elevation = 125, -38
+    _frame_descent(camera, observation, info)
 
 
 # Choisit la commande du scénario, fixe, aléatoire ou calculée par une règle manuelle.
@@ -64,7 +77,7 @@ def _action(mode, observation, rng, policy=None, control="residual"):
         return rng.uniform(-1, 1, size=3)
     if mode == "pilot":
         return pilot_action(observation)
-    if mode in ("learned", "ppo", "sac"):
+    if mode in ("learned", "ppo", "sac", *DIRECT_MODES):
         command = policy(observation)
         return apply_residual(observation, command)[0] if control == "residual" else command
 
@@ -89,6 +102,8 @@ def _draw_hud(window, mode, obs, action, info, paused, controls=None, comparison
         status = "Pause"
     # obs[11] est le cosinus de l'inclinaison. Le bornage protège arccos des arrondis.
     tilt = degrees(acos(float(np.clip(obs[11], -1, 1))))
+    if info["outcome"] == "out_of_bounds" and tilt >= 60:
+        status = "Hors zone : inclinaison > 60 deg"
     thrust = 0.0 if action is None else thrust_newtons(action[0]) / MAX_THRUST_N * 100
     gimbal = "-" if action is None else f"{action[1] * 10:+.1f} / {action[2] * 10:+.1f} deg"
     telemetry = [
@@ -130,21 +145,34 @@ def _draw_hud(window, mode, obs, action, info, paused, controls=None, comparison
         (mujoco.mjtFontScale.mjFONTSCALE_100, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, *controls),
     ]
     if comparison is not None:
-        phase, seed, results, stage, stages = comparison
+        phase, seed, results, stage, stages, direct_paths, start_label = comparison
         # Le repère se déplace entre les versions effectivement disponibles sur disque.
         indicator = "-".join("[o]" if step == stage else " o " for step in stages)
         # Conserve les résultats terminés lorsque l'utilisateur change de pilote ou rejoue un vol.
+        rows = tuple(COMPARISON_LABELS)
         overlays.append(
             (
                 mujoco.mjtFontScale.mjFONTSCALE_100,
                 mujoco.mjtGridPos.mjGRID_TOPRIGHT,
-                "\n".join((f"Phase {phase}", "Depart", "Apprentissage PPO/SAC", *COMPARISON_LABELS.values())),
                 "\n".join(
                     (
-                        PHASES[phase].label,
+                        f"Phase {phase}",
+                        "Depart",
+                        "Apprentissage avec pilote",
+                        *(COMPARISON_LABELS[m] for m in rows),
+                    )
+                ),
+                "\n".join(
+                    (
+                        start_label,
                         f"{seed}",
                         f"{stage} decisions {indicator}" if stage is not None else "Modeles indisponibles",
-                        *(_result_line(results.get(m)) for m in COMPARISON_MODES),
+                        *(
+                            f"Modele phase {phase} indisponible"
+                            if m in DIRECT_MODES and m not in direct_paths
+                            else _result_line(results.get(m))
+                            for m in rows
+                        ),
                     )
                 ),
             )
@@ -178,6 +206,15 @@ def _load_policy(algo, path):
     return predict
 
 
+# Rejoue le réseau du curriculum avec exactement le même encodage et les mêmes bornes.
+def _direct_replay_policy(policy):
+    # Adapte l'observation de la scène vers l'agent puis sa commande vers la scène.
+    def predict(observation):
+        return direct_command(policy(direct_observation(observation)))
+
+    return predict
+
+
 # Recense les versions locales communes aux deux algorithmes et ajoute les modèles évalués.
 def _comparison_models(phase=0):
     learned_modes = COMPARISON_MODES[1:]
@@ -207,7 +244,7 @@ def _comparison_models(phase=0):
 
 
 # Ouvre le panneau à la souris si Tk est disponible sur la machine.
-def _open_replay_controls(phase, stages, stage, seed, publish):
+def _open_replay_controls(phase, stages, stage, seed, publish, direct_paths):
     try:
         from tkinter import TclError
 
@@ -216,7 +253,7 @@ def _open_replay_controls(phase, stages, stage, seed, publish):
         print("Tk indisponible : V/B permettent de choisir les décisions apprises.")
         return None
     try:
-        return ReplayControls(phase, stages, stage, seed, publish)
+        return ReplayControls(phase, stages, stage, seed, publish, direct_paths)
     except TclError as error:
         print(f"Curseur indisponible ({error}). Utilise V/B dans MuJoCo.")
         return None
@@ -227,7 +264,7 @@ def _reset(env, mode, seed):
     start = "vertical"
     if mode.startswith("tilt-"):
         start = "tilted"
-    elif mode in ("random", "pilot", "learned", "ppo", "sac"):
+    elif mode in ("random", "learned", *COMPARISON_LABELS):
         start = "contract"
     obs, info = env.reset(seed=seed, options={"start": start})
     return obs, info, np.random.default_rng(seed)
@@ -252,6 +289,35 @@ def main():
     parser.add_argument("--algo", choices=("ppo", "sac"))
     parser.add_argument("--model", type=Path)
     parser.add_argument("--control", choices=CONTROL_MODES, default="residual")
+    parser.add_argument(
+        "--direct-level", type=int, choices=range(len(LEVELS)), help="Palier du rejeu direct."
+    )
+    parser.add_argument(
+        "--direct-bridge", action="store_true", help="Rejoue le départ intermédiaire du palier direct."
+    )
+    curriculum = parser.add_mutually_exclusive_group()
+    curriculum.add_argument(
+        "--approach-level",
+        type=int,
+        choices=range(len(APPROACH_LEVELS)),
+        help="Rejoue le palier du curriculum de recentrage dans le comparateur de phase 0.",
+    )
+    curriculum.add_argument(
+        "--braking-level",
+        type=int,
+        choices=range(len(BRAKING_LEVELS)),
+        help="Rejoue le palier du curriculum de freinage dans le comparateur de phase 0.",
+    )
+    curriculum.add_argument(
+        "--reference-level",
+        type=int,
+        choices=range(len(REFERENCE_LEVELS)),
+        help="Rejoue le palier du curriculum inspiré de Mathis dans le comparateur de phase 0.",
+    )
+    for algo in DIRECT_MODES.values():
+        parser.add_argument(
+            f"--direct-{algo}", type=Path, help=f"Sauvegarde directe {algo.upper()} à rejouer en comparaison."
+        )
     args = parser.parse_args()
     while True:
         next_phase = _run_phase(parser, args)
@@ -269,23 +335,87 @@ def _run_phase(parser, args):
     seed = args.seed if args.seed is not None else (presets[0] if compare else 12)
     policies = {}
     results = {}
+    if args.direct_level is not None and (
+        args.phase != 0 or args.mode != "learned" or args.control != "direct"
+    ):
+        parser.error("--direct-level exige --phase 0 --mode learned --control direct.")
+    if args.direct_bridge and not args.direct_level:
+        parser.error("--direct-bridge exige un --direct-level supérieur à 0.")
     if not compare and args.checkpoint is not None:
         parser.error("--checkpoint s'utilise avec --mode compare.")
+    if not compare and any(
+        level is not None for level in (args.approach_level, args.braking_level, args.reference_level)
+    ):
+        parser.error("Les paliers de comparaison s'utilisent avec --mode compare.")
+    approach_level = args.approach_level if args.phase == 0 else None
+    braking_level = args.braking_level if args.phase == 0 else None
+    reference_level = args.reference_level if args.phase == 0 else None
+    direct_overrides = {mode: getattr(args, f"direct_{algo}") for mode, algo in DIRECT_MODES.items()}
+    if not compare and any(direct_overrides.values()):
+        parser.error("--direct-ppo et --direct-sac s'utilisent avec --mode compare.")
     if compare:
         if args.algo or args.model or args.control != "residual":
-            parser.error(
-                "La comparaison utilise les modèles résiduels enregistrés pour la phase sélectionnée."
-            )
+            parser.error("La comparaison sélectionne les modèles enregistrés pour la phase demandée.")
         paths, stages = _comparison_models(args.phase)
         stage = args.checkpoint if args.checkpoint is not None else (stages[-1] if stages else None)
         if stage is not None and stage not in stages:
             parser.error(f"Version introuvable. Décisions disponibles : {', '.join(map(str, stages))}.")
+        # Les réseaux directs expérimentaux ont appris les commandes complètes de la phase 0.
+        direct_paths = {}
+        if args.phase == 0:
+            for mode, algo in DIRECT_MODES.items():
+                override = direct_overrides[mode]
+                path = override or MODELS_DIR.parent / "runs" / f"direct-full-{algo}" / "final.zip"
+                if path.is_file():
+                    direct_paths[mode] = path
+                elif override:
+                    parser.error(f"Sauvegarde directe introuvable : {override}")
+        shortcuts = {
+            ord(str(index)): mode
+            for index, mode in enumerate(COMPARISON_LABELS, start=1)
+            if mode == "pilot" or (stages and mode in paths) or mode in direct_paths
+        }
+        control_lines = [
+            " | ".join(
+                f"{chr(key)} {COMPARISON_LABELS[mode]}"
+                for key, mode in shortcuts.items()
+                if mode not in DIRECT_MODES
+            ),
+            "D Changer le depart | V / B Apprentissage avec pilote",
+            "P Lecture / pause | N Un pas | R Rejouer | F Changer de phase (0 / 1)",
+        ]
+        if direct_paths:
+            control_lines.insert(
+                1,
+                " | ".join(
+                    f"{chr(key)} {COMPARISON_LABELS[mode]}"
+                    for key, mode in shortcuts.items()
+                    if mode in direct_paths
+                ),
+            )
+        comparison_controls = ("\n".join(control_lines), "")
+    else:
+        shortcuts = {ord(str(index)): mode for index, mode in enumerate(MODES[:5], start=1)}
     if args.mode == "learned":
         if args.model is None or args.algo is None:
             parser.error("--mode learned nécessite --algo et --model.")
         policies["learned"] = _load_policy(args.algo, args.model)
+        if args.direct_level is not None:
+            policies["learned"] = _direct_replay_policy(policies["learned"])
 
     env, mode, keys = phase.environment(), ("pilot" if compare else args.mode), SimpleQueue()
+    start_label = phase.label
+    if approach_level is not None:
+        env.start_ranges = APPROACH_LEVELS[approach_level]
+        start_label = f"Approche palier {approach_level}"
+    if braking_level is not None:
+        env.start_ranges = BRAKING_LEVELS[braking_level]
+        start_label = f"Freinage palier {braking_level}"
+    if reference_level is not None:
+        env.start_ranges = REFERENCE_LEVELS[reference_level]
+        start_label = f"Reference palier {reference_level}"
+    if args.direct_level is not None:
+        env.start_ranges = interpolate_start(args.direct_level, 0.5 if args.direct_bridge else 1.0)
     obs, info, rng = _reset(env, mode, seed)
     paused, done = compare and not args.headless, False
     action = None
@@ -302,14 +432,13 @@ def _run_phase(parser, args):
     with viewer_context as window, ExitStack() as cleanup:
         panel = None
         if window:
-            window.cam.azimuth, window.cam.elevation = 125, -22
-            _frame_descent(window.cam, obs, info)
+            _reset_camera(window.cam, obs, info)
             if compare:
                 if not args.keyboard_only:
-                    panel = _open_replay_controls(args.phase, stages, stage, seed, keys.put)
+                    panel = _open_replay_controls(args.phase, stages, stage, seed, keys.put, direct_paths)
                     if panel is not None:
                         cleanup.callback(panel.close)
-                print(f"Phase {args.phase} · {phase.label} · Départ {seed}\n{COMPARISON_CONTROLS[0]}")
+                print(f"Phase {args.phase} · {phase.label} · Départ {seed}\n{comparison_controls[0]}")
                 if len(stages) == 1:
                     print(
                         "Seule la version finale est disponible ici. Voir le README pour recréer les autres."
@@ -317,7 +446,6 @@ def _run_phase(parser, args):
             else:
                 print("1 chute, 2 poids, 3 freinage, 4 angle libre, 5 redressement.")
                 print("R rejoue, P pause, N avance.")
-        shortcuts = (COMPARISON_MODES if stages else ("pilot",)) if compare else MODES[:5]
         while window is None or window.is_running():
             frame_start = perf_counter()
             single_step = False
@@ -341,7 +469,7 @@ def _run_phase(parser, args):
                     paused = single_step = True
                 elif (
                     key == ord("R")
-                    or 0 <= key - ord("1") < len(shortcuts)
+                    or key in shortcuts
                     or (compare and (requested_stage is not None or key in (ord("D"), ord("V"), ord("B"))))
                 ):
                     if compare and key == ord("D"):
@@ -361,13 +489,23 @@ def _run_phase(parser, args):
                         # Le pilote seul ne dépend pas du nombre de décisions apprises.
                         results.pop("ppo", None)
                         results.pop("sac", None)
+                        if mode in direct_paths:
+                            continue  # Le réseau direct utilise sa propre sauvegarde.
                         paused, single_step = True, False
                     elif key != ord("R"):
-                        mode = shortcuts[key - ord("1")]
+                        mode = shortcuts[key]
+                        if compare:
+                            paused, single_step = True, False
+                    elif mode in DIRECT_MODES:
+                        # Reprend le dernier fichier publié lorsqu'un entraînement tourne à côté.
+                        policies.pop(mode, None)
                     obs, info, rng = _reset(env, mode, seed)
                     done, action, total_reward = False, None, 0.0
                     if window:
-                        _frame_descent(window.cam, obs, info)
+                        if compare and key == ord("D"):
+                            _reset_camera(window.cam, obs, info)
+                        else:
+                            _frame_descent(window.cam, obs, info)
 
             if not done and (not paused or single_step):
                 policy = policies.get(mode)
@@ -376,7 +514,14 @@ def _run_phase(parser, args):
                     if key not in policies:
                         policies[key] = _load_policy(mode, paths[mode][stage])
                     policy = policies[key]
-                action = _action(mode, obs, rng, policy, args.control)
+                control = args.control
+                if compare and mode in direct_paths:
+                    if mode not in policies:
+                        policies[mode] = _direct_replay_policy(
+                            _load_policy(DIRECT_MODES[mode], direct_paths[mode])
+                        )
+                    policy, control = policies[mode], "direct"
+                action = _action(mode, obs, rng, policy, control)
                 obs, reward, terminated, truncated, info = env.step(action)
                 total_reward += reward
                 done = terminated or truncated
@@ -386,7 +531,7 @@ def _run_phase(parser, args):
                     if compare:
                         results[mode] = info
                         label = COMPARISON_LABELS[mode]
-                        if mode != "pilot":
+                        if mode in paths:
                             label += f" ({stage} décisions)"
                         print(f"{label} : {_result_line(info)}")
                     else:
@@ -398,7 +543,7 @@ def _run_phase(parser, args):
                     if window is None:
                         if not compare or len(results) == len(shortcuts):
                             break
-                        mode = shortcuts[len(results)]
+                        mode = tuple(shortcuts.values())[len(results)]
                         obs, info, rng = _reset(env, mode, seed)
                         done = False
             if window:
@@ -409,8 +554,10 @@ def _run_phase(parser, args):
                     action,
                     info,
                     paused,
-                    controls=COMPARISON_CONTROLS if compare else None,
-                    comparison=(args.phase, seed, results, stage, stages) if compare else None,
+                    controls=comparison_controls if compare else None,
+                    comparison=(args.phase, seed, results, stage, stages, direct_paths, start_label)
+                    if compare
+                    else None,
                 )
                 # Cadence le rendu en temps réel et retire le temps passé à calculer l'image.
                 sleep(max(0, CONTROL_DT_S - (perf_counter() - frame_start)))

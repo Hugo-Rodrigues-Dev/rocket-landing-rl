@@ -6,6 +6,7 @@ from statistics import mean, median
 import gymnasium as gym
 import numpy as np
 
+from rocket_hugo.direct_starts import DIRECT_STARTS, NearDeckEnv
 from rocket_hugo.phase0_pilot import pilot_action
 from rocket_hugo.phases import PHASES
 
@@ -26,10 +27,12 @@ def apply_residual(observation, action):
 # En mode résiduel, le réseau corrige un pilote manuel aux trois commandes.
 class LandingExperiment(gym.Wrapper):
     # Crée un simulateur indépendant et fixe la façon d'interpréter les actions.
-    def __init__(self, control, *, phase=0):
+    def __init__(self, control, *, phase=0, starts="contract"):
         if control not in CONTROL_MODES:
             raise ValueError(f"Mode de pilotage inconnu : {control!r}")
-        super().__init__(PHASES[phase].environment())
+        if starts not in DIRECT_STARTS or (starts == "near-deck" and (control != "direct" or phase != 0)):
+            raise ValueError("Le départ proche du pont est réservé au pilotage direct en phase 0.")
+        super().__init__(NearDeckEnv() if starts == "near-deck" else PHASES[phase].environment())
         self.control = control
 
     # Mémorise l'observation de départ pour composer la première commande.

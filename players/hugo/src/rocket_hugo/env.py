@@ -1,5 +1,6 @@
 """Environnement Gymnasium de phase 0 et simulation des vols libres dans MuJoCo."""
 
+from dataclasses import dataclass
 from math import cos, hypot, pi, radians, sin, sqrt
 from pathlib import Path
 
@@ -17,6 +18,16 @@ FEET = ("foot_ne", "foot_nw", "foot_se", "foot_sw")
 OUTCOME_REWARDS = {"landed": 100.0, "timeout": -25.0, "flying": 0.0}
 
 
+# Décrit seulement la distribution de départ ; dynamique et critères de pose restent communs.
+@dataclass(frozen=True)
+class StartRanges:
+    height_m: tuple[float, float]
+    offset_m: float
+    vertical_m_s: tuple[float, float]
+    lateral_m_s: float
+    tilt_deg: float
+
+
 # Tire un point uniforme dans un disque, pour la position ou la vitesse.
 def _disk(rng, radius):
     angle = rng.uniform(0.0, 2 * pi)
@@ -29,6 +40,8 @@ def _disk(rng, radius):
 # Une instance possède son propre état MuJoCo. Elle expose des mesures
 # normalisées et applique les critères de fin de vol de la phase 0.
 class RocketLandingEnv(gym.Env):
+    start_ranges = StartRanges((80, 120), 30, (-15, -5), 3, 10)
+
     # Charge la scène, crée l'état physique et mémorise les identifiants des objets suivis.
     def __init__(self):
         # MjModel porte la configuration de la scène. MjData contient l'état de ce vol.
@@ -94,7 +107,8 @@ class RocketLandingEnv(gym.Env):
     # Tire les conditions du contrat et positionne la base dans le repère du pont.
     def _sample_start(self):
         rng = self.np_random
-        tilt = radians(rng.uniform(0.0, 10.0))
+        ranges = self.start_ranges
+        tilt = radians(rng.uniform(0.0, ranges.tilt_deg))
         heading, roll = rng.uniform(0.0, 2 * pi, size=2)
         q_tilt = np.array((cos(tilt / 2), cos(heading) * sin(tilt / 2), sin(heading) * sin(tilt / 2), 0))
         q_roll = np.array((cos(roll / 2), 0, 0, sin(roll / 2)))
@@ -102,10 +116,12 @@ class RocketLandingEnv(gym.Env):
         # Compose le roulis local de la fusée avec son inclinaison dans le monde.
         mujoco.mju_mulQuat(quaternion, q_tilt, q_roll)
         mujoco.mju_quat2Mat(rotation, quaternion)
-        base = self.model.site_pos[self._deck_center] + np.array((*_disk(rng, 30), rng.uniform(80, 120)))
+        base = self.model.site_pos[self._deck_center] + np.array(
+            (*_disk(rng, ranges.offset_m), rng.uniform(*ranges.height_m))
+        )
         self.data.qpos[:3] = base - rotation.reshape(3, 3) @ self.model.site_pos[self._base]
         self.data.qpos[3:7] = quaternion
-        self.data.qvel[:3] = (*_disk(rng, 3), rng.uniform(-15, -5))
+        self.data.qvel[:3] = (*_disk(rng, ranges.lateral_m_s), rng.uniform(*ranges.vertical_m_s))
 
     # Applique la poussée et les deux angles de tuyère pendant une décision.
     #

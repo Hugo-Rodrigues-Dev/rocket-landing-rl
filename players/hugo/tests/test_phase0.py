@@ -3,6 +3,8 @@
 import numpy as np
 import pytest
 
+import rocket_hugo.landing_experiment as experiments
+from rocket_hugo.direct_starts import NEAR_DECK_SEEDS
 from rocket_hugo.env import RocketLandingEnv
 from rocket_hugo.phase0 import DEVELOPMENT_SEEDS, OFFICIAL_SEEDS, Phase0Experiment
 from rocket_hugo.phase0_pilot import pilot_action
@@ -29,6 +31,25 @@ def test_direct_actions_are_forwarded(action):
     raw.reset(seed=7200)
     experiment.reset(seed=7200)
     np.testing.assert_array_equal(raw.step(action)[0], experiment.step(action)[0])
+
+
+# Les départs proches ne remplacent jamais les conditions complètes dans l'évaluation standard.
+def test_near_deck_training_is_separate_from_contract(monkeypatch):
+    # Échoue immédiatement si un pilote manuel intervient sur l'exercice en commande directe.
+    def forbidden_pilot(_):
+        pytest.fail("Le pilotage direct ne doit pas appeler le pilote manuel.")
+
+    monkeypatch.setattr(experiments, "pilot_action", forbidden_pilot)
+    exercise = experiments.LandingExperiment("direct", starts="near-deck")
+    contract = experiments.LandingExperiment("direct")
+    seed = next(iter(NEAR_DECK_SEEDS))
+    start, _ = exercise.reset(seed=seed)
+    full_start, _ = contract.reset(seed=seed)
+    assert 0.04 <= start[2] * 100 <= 0.10
+    assert 80 <= full_start[2] * 100 <= 120
+    _, _, _, _, info = exercise.step((-1, 0, 0))
+    assert info["correction_norm"] == 0
+    assert set(NEAR_DECK_SEEDS).isdisjoint(OFFICIAL_SEEDS)
 
 
 # Le développement ne doit pas réutiliser les graines réservées au contrat.

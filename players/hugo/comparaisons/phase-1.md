@@ -52,13 +52,21 @@ développement. Les rapports JSON locaux contiennent les issues détaillées par
 $env:PYTHONPATH = (Resolve-Path players/hugo/src).Path
 foreach ($algorithm in 'ppo', 'sac') {
     foreach ($trainingSeed in 0, 1, 2) {
-        .\.venv\Scripts\python.exe -m rocket_hugo.train_landing --phase 1 --algo $algorithm --seed $trainingSeed --out "players/hugo/runs/phase1-$algorithm-s$trainingSeed"
+        & .\players\hugo\run.ps1 train_landing --phase 1 --algo $algorithm --seed $trainingSeed --out "players/hugo/runs/phase1-$algorithm-s$trainingSeed"
     }
     $candidates = @(0..2 | ForEach-Object { "players/hugo/runs/phase1-$algorithm-s$_" })
-    .\.venv\Scripts\python.exe -m rocket_hugo.evaluate_landing --phase 1 --algo $algorithm --candidates @candidates --split official --out "players/hugo/runs/phase1-$algorithm-official.json"
+    & .\players\hugo\run.ps1 evaluate_landing --phase 1 --algo $algorithm --candidates @candidates --split official --out "players/hugo/runs/phase1-$algorithm-official.json"
 }
-.\.venv\Scripts\python.exe -m rocket_hugo.evaluate_landing --phase 1 --algo pilot --split official
-.\.venv\Scripts\python.exe -m rocket_hugo.demo_3d --phase 1 --mode compare --seed 10011
+& .\players\hugo\run.ps1 evaluate_landing --phase 1 --algo pilot --split official
+& .\players\hugo\run.ps1 demo_3d --phase 1 --mode compare --seed 10011
+```
+
+Pour tester un budget plus long avec pilote, utilise un nouveau dossier d'essai.
+Le script évalue le modèle sur les 20 départs de développement après l'entraînement.
+
+```powershell
+$run = "players/hugo/runs/phase1-ppo-$(Get-Date -Format yyyyMMdd-HHmmss)"
+& .\players\hugo\run.ps1 train_landing --phase 1 --algo ppo --steps 100352 --out $run
 ```
 
 Dans la fenêtre, **F** revient à la phase 0 et permet ensuite de rouvrir la phase 1.

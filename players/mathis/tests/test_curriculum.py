@@ -1,0 +1,84 @@
+"""Vérifications du curriculum : la difficulté ne change que le départ, entre facile et contrat."""
+
+import numpy as np
+import pytest
+
+from rocket_mathis.config import EASY_START, EnvConfig
+from rocket_mathis.env import RocketLandingEnv
+
+
+def test_difficulty_bounds():
+    full = EnvConfig()
+    assert full.at_difficulty(1.0) == full
+    easy = full.at_difficulty(0.0)
+    for key, value in EASY_START.items():
+        assert getattr(easy, key) == pytest.approx(value)
+    assert full.at_difficulty(-1) == easy and full.at_difficulty(2) == full
+
+
+def test_difficulty_only_changes_the_start():
+    full, half = EnvConfig(phase=1), EnvConfig(phase=1).at_difficulty(0.5)
+    changed = {k for k in full.__dataclass_fields__ if getattr(full, k) != getattr(half, k)}
+    assert changed <= set(EASY_START)
+    assert half.altitude == pytest.approx(((2 + 80) / 2, (6 + 120) / 2))
+
+
+def test_env_applies_difficulty_at_next_reset():
+    env = RocketLandingEnv()
+    env.set_difficulty(0.0)
+    altitudes = [env.reset(seed=s)[0][2] * 100 for s in range(30)]
+    assert max(altitudes) <= 6.0 + 1e-3
+    env.set_difficulty(1.0)
+    altitudes = [env.reset(seed=s)[0][2] * 100 for s in range(30)]
+    assert min(altitudes) >= 80.0 - 1e-3
+    assert np.mean(altitudes) > 90
+
+
+def test_mixed_difficulty_keeps_easy_starts_and_trains_at_the_top():
+    """Curriculum mélangé : la moitié des départs dans la tranche haute, l'autre entre 0 et d."""
+    env = RocketLandingEnv()
+    env.set_difficulty(1.0, mixed_band=0.1)
+    starts = []
+    for s in range(400):
+        obs, _ = env.reset(seed=s)
+        starts.append((env._start_difficulty, obs[2] * 100))
+    difficulties, altitudes = np.array(starts).T
+    assert 0.45 <= np.mean(difficulties >= 0.9) <= 0.65  # ≈ 0,5 + 0,5 × 0,1
+    assert altitudes.min() < 20 and altitudes.max() > 80
+    env.set_difficulty(1.0)  # sans mélange : départs du contrat
+    assert min(env.reset(seed=s)[0][2] * 100 for s in range(30)) >= 80.0 - 1e-3
+
+
+def test_curriculum_ignores_easy_successes():
+    """Le seuil se juge sur la tranche haute : réussir les départs faciles ne fait pas monter."""
+    from rocket_mathis.train import CurriculumCallback
+
+    class Fake:  # tient lieu du modèle SB3, de son environnement et de son journal
+        num_timesteps = 0
+
+        def get_env(self):
+            return self
+
+        def env_method(self, *args, **kwargs):
+            pass
+
+        def record(self, *args, **kwargs):
+            pass
+
+        @property
+        def logger(self):
+            return self
+
+    cb = CurriculumCallback(window=10)
+    cb.init_callback(Fake())
+    cb.difficulty = 0.5
+    easy = {"outcome": "landed", "start_difficulty": 0.1}
+    hard = {"outcome": "crash", "start_difficulty": 0.45}
+    for info in [easy] * 50 + [hard] * 10:
+        cb.locals = {"dones": [True], "infos": [info]}
+        cb._on_step()
+    assert cb.difficulty == 0.5
+    for _ in range(10):
+        cb.locals = {"dones": [True], "infos": [{"outcome": "landed", "start_difficulty": 0.48}]}
+        cb._on_step()
+    assert cb.difficulty == 0.6

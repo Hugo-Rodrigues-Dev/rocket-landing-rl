@@ -8,6 +8,8 @@ dependencies = [
     "gymnasium[mujoco]>=1.0",
     "mujoco>=3.2",
     "numpy>=2.0",
+    "pillow>=10",
+    "rocket-common",
     "stable-baselines3>=2.4",
     "torch>=2.5",
     "wandb>=0.18",
@@ -19,3 +21,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rocket_mathis"]
+
+[tool.uv.sources]
+rocket-common = { workspace = true }

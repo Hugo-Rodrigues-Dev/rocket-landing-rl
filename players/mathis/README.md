@@ -10,6 +10,7 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
+| 2 | ❌ (seuil 85 %) | 82 % (80 kg) · 55 % (50 kg) | 2,05 m | −1,29 m/s | PPO + `grouped`, RCS, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -17,7 +18,8 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 |---|---|---|---|---|---|
 | 0 | 100 % | 0,28 m | −0,64 m/s | 1,8° | — |
 | 1 | 100 % | 1,02 m | −0,60 m/s | 2,3° | — |
-| 2 | 100 % | 1,53 m | −0,80 m/s | 2,1° | 30,5 kg |
+| 2 (RCS, 80 kg) | 100 % | 1,52 m | −0,76 m/s | 2,0° | 32,8 kg |
+| 2, un seul allumage | 95 % | 1,67 m | −1,05 m/s | 2,6° | 41,4 kg |
 
 ## Avancement de l'environnement
 
@@ -29,6 +31,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 4 | Récompense, vérifiée avec un contrôleur PD de référence | ✅ |
 | 5 | Premiers apprentissages : cinq versions, cinq échecs instructifs | ✅ |
 | 6 | Refonte de la récompense et de l'observation, sans versions héritées | ✅ phases 0 et 1 validées par PPO |
+| 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | 🟡 PPO à 82 %, seuil 85 % |
 
 ## Journal visuel
 
@@ -109,6 +112,8 @@ uv run python -m rocket_mathis.train --algo ppo --arch grouped   # notre réseau
 uv run python -m rocket_mathis.networks --full   # couches et nombre de paramètres de chaque réseau
 MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///runs/mlflow.db   # suivi local des runs
 uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
+uv run mjpython -m rocket_mathis.watch players/mathis/models/ppo-grouped-phase2.zip --phase 2   # en direct (macOS : mjpython)
+uv run python -m rocket_mathis.evaluate burn --phase 2   # pd, burn (PD à un seul allumage), random ou modèle .zip
 ```
 
 ## Phase 2 : carburant et poussée minimale
@@ -130,7 +135,7 @@ Le PD module le moteur par impulsions à 60 % quand il voudrait moins (sigma-del
 | Freinage a = 2,5 m/s², PD avec anticipation | **100 %** | 0 % | **30,5 kg** |
 | Linéaire, PD avec anticipation | 58 % | 42 % | 3 kg |
 
-PPO (`grouped`) avec le profil linéaire plafonne au niveau 0,4 du curriculum (45 % d'atterrissages durs) ; arrêté à 1,36 M pas : **51 %** au contrat de phase 2 (20 durs, 25 à l'eau). Entraînement avec le profil de freinage en cours.
+PPO (`grouped`) avec le profil linéaire plafonne au niveau 0,4 du curriculum (45 % d'atterrissages durs) ; arrêté à 1,36 M pas : **51 %** au contrat de phase 2 (20 durs, 25 à l'eau). Avec le profil de freinage : bloqué au niveau 0,2 jusqu'à 3 M pas, **49 %** au contrat (27 durs).
 
 **Un seul allumage** ([`SingleBurnController`](src/rocket_mathis/baseline_pd.py), `evaluate burn --phase 2`). Le PD ci-dessus pulse : il suit un champ de vitesses et rallume dès qu'il voudrait moins de 60 %. Un vrai booster, lui, tombe librement puis allume une fois. Ce second PD fait pareil :
 
@@ -160,6 +165,27 @@ Ce que ça montre :
 
 - Avec 50 kg, le carburant départage les stratégies : le PD économe valide la phase (≥ 85 %), le PD qui rallume sans cesse échoue (80 %).
 - Les modèles de phase 2 entraînés avant les RCS commandent 3 actions au lieu de 6 : ils se rejouent avec `--set rcs_phase=4`.
+
+**Curriculum jugé sans bruit** ([`train.py`](src/rocket_mathis/train.py)). Pourquoi PPO restait bloqué au niveau 0,2 : à ce niveau, la politique déterministe (l'action moyenne) se posait 9 fois sur 10, mais seulement 6 à 7 fois sur 10 avec le bruit d'exploration. Ce bruit fait clignoter le moteur allumé / éteint autour du seuil de l'action. Or le curriculum jugeait les épisodes d'entraînement, bruités. Il juge maintenant 20 vols déterministes au niveau atteint, tous les 20 000 pas, comme le fait l'évaluation du contrat.
+
+**PPO en phase 2** (`grouped`, RCS, entraîné avec `--set fuel_mass=50`, 3 M pas, 65 min) :
+
+| Avant (bruit, sans RCS) | Après (sans bruit, RCS) |
+|---|---|
+| bloqué au niveau 0,2 | départs du contrat atteints en **400 000 pas** |
+| 49 % au contrat (80 kg) | **82 %** à 80 kg · **55 %** à 50 kg |
+
+| PPO | PD un seul allumage |
+|---|---|
+| ![PPO phase 2](docs/captures/phase-2/ppo-phase2.gif) | ![PD un seul allumage](docs/captures/phase-2/pd-un-allumage.gif) |
+
+Ce qui reste :
+
+- **PPO a appris à pulser** : environ 9 allumages par vol, comme le PD à impulsions. Rien dans la récompense ne pousse à n'allumer qu'une fois. Le carburant ne coûte qu'à travers l'échec quand le réservoir se vide, un signal trop tardif pour être appris. D'où les 55 % à 50 kg, où il faut économiser.
+- **Une erreur au lancement.** Les évaluations périodiques, qui choisissent le meilleur modèle, passent par `config.contract()`. Cette fonction remet les champs de la tâche à leurs valeurs par défaut, donc 80 kg. C'est voulu pour les ablations de récompense, jugées sur la vraie tâche. Mais ici le modèle s'entraînait à 50 kg et a été choisi à 80 kg. Pour viser le contrat v2, il faut que 50 kg soit la valeur par défaut, pas un `--set`.
+- La courbe du contrat oscille entre 35 et 95 % d'une évaluation à l'autre, sur 20 vols : la politique reste instable après le dernier niveau.
+
+Prochaines pistes : sélectionner à 50 kg, puis une petite pénalité sur le carburant consommé (une ressource du contrat), qui devrait pousser vers le brûlage unique.
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

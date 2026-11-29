@@ -120,9 +120,18 @@ def load_policy(path: str, config: EnvConfig | None = None):
     return lambda obs: model.predict(obs, deterministic=True)[0]
 
 
+def make_policy(name: str, config: EnvConfig):
+    """« pd » (impulsions), « burn » (un seul allumage), ou chemin d'un modèle SB3 (.zip)."""
+    if name in ("pd", "burn"):
+        from rocket_mathis.baseline_pd import PDController, SingleBurnController
+
+        return (PDController if name == "pd" else SingleBurnController)(config)
+    return load_policy(name, config)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Filmer un agent en GIF")
-    parser.add_argument("model", help="chemin du .zip SB3, ou « pd »")
+    parser.add_argument("model", help="chemin du .zip SB3, « pd » ou « burn »")
     add_config_args(parser)
     parser.add_argument("--difficulty", type=float, default=1.0)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
@@ -133,12 +142,7 @@ def main():
 
     env = RocketLandingEnv(config_from_args(args))
     env.set_difficulty(args.difficulty)
-    if args.model == "pd":
-        from rocket_mathis.baseline_pd import PDController
-
-        policy = PDController(env.config)
-    else:
-        policy = load_policy(args.model, env.config)
+    policy = make_policy(args.model, env.config)
     frames, durations, outcomes = record(env, policy, args.seeds, args.title, speed=args.speed)
     path = save_gif(frames, durations, Path(args.out))
     print(f"{path} : {len(frames)} images, {path.stat().st_size / 1e6:.1f} Mo, issues {outcomes}")

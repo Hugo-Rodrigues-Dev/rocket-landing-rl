@@ -68,20 +68,12 @@ def main():
     add_config_args(parser)
     args = parser.parse_args()
     config = config_from_args(args)
-    if args.policy == "pd":
-        from rocket_mathis.baseline_pd import PDController
-
-        policy = PDController(config)
-    elif args.policy == "burn":
-        from rocket_mathis.baseline_pd import SingleBurnController
-
-        policy = SingleBurnController(config)
-    elif args.policy == "random":
+    if args.policy == "random":
         policy = random_policy(size=action_size(config))
     else:
-        from rocket_mathis.video import load_policy
+        from rocket_mathis.video import make_policy
 
-        policy = load_policy(args.policy, config)
+        policy = make_policy(args.policy, config)
     print(json.dumps(evaluate(policy, config), indent=2, ensure_ascii=False))
 
 

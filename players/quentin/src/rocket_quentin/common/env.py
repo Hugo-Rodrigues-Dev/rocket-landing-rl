@@ -34,9 +34,17 @@ EASY_START = {
 class RocketLandingEnv(gym.Env):
     """Observations en unités SI et commandes continues dans [-1, 1]."""
 
-    def __init__(self, start_difficulty: float = 1.0, *, altitude_only: bool = False, phase: int = 0):
+    easy_start = EASY_START
+    curriculum_power = CURRICULUM_POWER
+
+    def __init__(
+        self, start_difficulty: float = 1.0, *, altitude_only: bool = False,
+        phase: int = 0, decision_interval: float = DECISION_INTERVAL,
+    ):
         if phase not in range(len(OBSERVATION_SIZES)):
             raise ValueError("Les phases disponibles vont de 0 à 4.")
+        if decision_interval not in (DECISION_INTERVAL, 0.1):
+            raise ValueError("L'intervalle de décision doit être 0,05 ou 0,1 s.")
         self.set_start_difficulty(start_difficulty)
         self.altitude_only = altitude_only
         scene = (SCENE_PATH, MOVING_SCENE_PATH, MOVING_SCENE_PATH, WAVES_SCENE_PATH, WAVES_SCENE_PATH)[phase]
@@ -54,7 +62,9 @@ class RocketLandingEnv(gym.Env):
             -np.inf, np.inf, shape=(OBSERVATION_SIZES[phase],), dtype=np.float32
         )
         self._physics_interval = self.model.opt.timestep
-        self._substeps = round(DECISION_INTERVAL / self._physics_interval)
+        self._substeps = round(decision_interval / self._physics_interval)
+        self._max_decisions = round(MAX_DECISIONS * DECISION_INTERVAL / decision_interval)
+        self.decision_interval = decision_interval
         self._joint = self.data.joint("rocket_free")
         self._rocket = self.data.body("rocket")
         self._hull_id = self.model.geom("hull").id
@@ -123,21 +133,23 @@ class RocketLandingEnv(gym.Env):
         self._previous_level_share = previous_level_share
         self.start_difficulty = difficulty
 
+    def _choose_difficulty(self):
+        if self._previous_level_share and self.np_random.random() < self._previous_level_share:
+            return self._previous_start_difficulty
+        return self.start_difficulty
+
     def _sample_start(self):
         """Tire un départ du curriculum et renvoie l'altitude visée."""
-        # Les premiers niveaux restent proches du pont.
-        difficulty = self.start_difficulty
-        if self._previous_level_share and self.np_random.random() < self._previous_level_share:
-            difficulty = self._previous_start_difficulty
+        difficulty = self._choose_difficulty()
         self._episode_start_difficulty = difficulty
-        altitude_blend = difficulty**CURRICULUM_POWER
+        altitude_blend = difficulty**self.curriculum_power
         other_blend = 0.0 if self.altitude_only else altitude_blend
 
         def mix(easy, full, blend=other_blend):
             return full if blend == 1.0 else easy + blend * (full - easy)
 
         direction = self.np_random.uniform(0, tau)
-        tilt = radians(self.np_random.uniform(0, mix(EASY_START["max_tilt_deg"], 10)))
+        tilt = radians(self.np_random.uniform(0, mix(self.easy_start["max_tilt_deg"], 10)))
         roll = self.np_random.uniform(0, tau)
         inclination = np.empty(4)
         spin = np.empty(4)
@@ -145,13 +157,13 @@ class RocketLandingEnv(gym.Env):
         mujoco.mju_axisAngle2Quat(spin, [0, 0, 1], roll)
         mujoco.mju_mulQuat(self._joint.qpos[3:], inclination, spin)
 
-        self._joint.qpos[:2] = self._sample_disk(mix(EASY_START["offset_radius_m"], 30))
-        easy_low_altitude, easy_high_altitude = EASY_START["altitude_m"]
+        self._joint.qpos[:2] = self._sample_disk(mix(self.easy_start["offset_radius_m"], 30))
+        easy_low_altitude, easy_high_altitude = self.easy_start["altitude_m"]
         altitude = self.np_random.uniform(
             mix(easy_low_altitude, 80, altitude_blend), mix(easy_high_altitude, 120, altitude_blend)
         )
-        self._joint.qvel[:2] = self._sample_disk(mix(EASY_START["horizontal_speed_m_s"], 3))
-        easy_min_speed, easy_max_speed = EASY_START["vertical_speed_m_s"]
+        self._joint.qvel[:2] = self._sample_disk(mix(self.easy_start["horizontal_speed_m_s"], 3))
+        easy_min_speed, easy_max_speed = self.easy_start["vertical_speed_m_s"]
         self._joint.qvel[2] = self.np_random.uniform(mix(easy_min_speed, -15), mix(easy_max_speed, -5))
         return altitude
 
@@ -170,17 +182,17 @@ class RocketLandingEnv(gym.Env):
         thrust = (throttle + 1) * MAX_THRUST_N / 2
         self._decisions += 1
         if self._barge is not None:
-            self._barge.choose_target(self.np_random, DECISION_INTERVAL)
+            self._barge.choose_target(self.np_random, self.decision_interval)
 
         for _ in range(self._substeps):
             contacts, outcome = self._physics_step(thrust, tilt_x * MAX_GIMBAL_DEG, tilt_y * MAX_GIMBAL_DEG)
             if outcome is not None:
                 break
         if self._wind is not None:
-            self._wind.advance(DECISION_INTERVAL)
+            self._wind.advance(self.decision_interval)
 
         terminated = outcome is not None
-        truncated = not terminated and self._decisions >= MAX_DECISIONS
+        truncated = not terminated and self._decisions >= self._max_decisions
         self._needs_reset = terminated or truncated
         info = {"outcome": "timeout" if truncated else outcome}
         if self._fuel is not None:

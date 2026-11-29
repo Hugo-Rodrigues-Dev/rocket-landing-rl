@@ -516,6 +516,74 @@ au premier contact est de 5,13 m/s, au-delà du seuil de 2 m/s pour une
 pose dure. Les cinq résultats officiels et les trajectoires d’apprentissage
 sont dans `runs/lpcmp/`.
 
+#### PPO direct avec cône d’approche et repère de cap
+
+Ce profil garde la scène et les critères de pose de Quentin. Le réseau
+commande la poussée et les deux angles de tuyère à 10 Hz, y compris après
+le premier contact. Le cône d’approche définit une vitesse cible qui
+favorise le recentrage avant de descendre lorsque la fusée est décalée.
+Le score dépend de l’écart à cette vitesse, de la position, de l’attitude,
+de la rotation et des contacts. L’effort moteur après le premier contact
+coûte des points. Le temps écoulé coûte 100 points et garde son statut de
+troncature dans Gymnasium. PPO et la récompense de progression utilisent
+un facteur d’actualisation de 0,998 par décision, pour conserver du poids
+à la pose à la fin des 30 secondes simulées.
+
+Les observations horizontales sont tournées selon le cap de la fusée.
+Le réseau reçoit aussi la hauteur en échelle logarithmique, le temps
+restant et l’écart à la vitesse cible. Le départ facile se situe à 2–6 m.
+En entraînement, une moitié des épisodes est tirée sur toute la plage
+déjà accessible et l’autre sur sa tranche supérieure de largeur 0,1.
+La promotion demande 80 poses sur les 100 derniers épisodes de la tranche
+haute. Une fois au dernier palier, la moitié des départs est tirée
+exactement aux conditions complètes du contrat.
+
+```powershell
+foreach ($seed in 31, 41) {
+    uv run --locked python -m rocket_quentin.ppo.train_approach train --seed $seed --envs 4 --out "players/quentin/runs/ap0/s$seed"
+}
+uv run --locked python -m rocket_quentin.ppo.train_approach evaluate 'players/quentin/runs/ap0/s31/best.zip' --split development
+```
+
+Les mesures de développement comptent séparément les premiers contacts
+à 2 m/s ou moins et les poses complètes. Le checkpoint `best.zip` est
+choisi d’abord sur le nombre de poses, puis sur les contacts doux et la
+précision. Le dossier de chaque graine garde aussi `final.zip` et les
+scores sur les départs complets de développement.
+
+Une variante expérimentale de la graine 31 part aussi de poids aléatoires
+avec un écart-type initial d’environ 0,17 par commande au lieu de 0,61.
+Les deux courbes sont comparables jusqu’à 819 200 décisions.
+
+```powershell
+uv run --locked python -m rocket_quentin.ppo.train_approach train --seed 31 --envs 4 --steps 819200 --initial-log-std -1.8 --out 'players/quentin/runs/ap0/s31-low'
+```
+
+Résultats des poids finaux avec les commandes déterministes de PPO.
+
+| Entraînement | Décisions | Poses sur les départs faciles | Poses sur les 100 scénarios du contrat |
+| --- | ---: | ---: | ---: |
+| Graine 31 | 1 499 136 | 20/20 | 0/100 |
+| Graine 41 | 1 499 136 | 20/20 | 0/100 |
+| Graine 31, exploration initiale réduite | 819 200 | 0/20 | 0/100 |
+
+Aucun essai n’a quitté le premier palier. Sur le lot facile, les deux
+modèles principaux touchent le pont à 0,77 et 0,64 m/s en moyenne.
+La variante touche le pont dans les 20 épisodes, chaque fois au-dessus
+de la limite de 2 m/s. Sur les départs complets, la graine 31 termine au
+temps limite dans les 100 épisodes et la graine 41 sort du domaine de vol
+dans les 100 épisodes. Le checkpoint de la graine 41 sélectionné sur les
+graines de développement à 1 433 600 décisions obtient trois contacts
+doux et aucune pose complète sur les scénarios du contrat.
+
+Pour vérifier le seuil de promotion, les poids finaux des deux modèles
+principaux ont été évalués sur les mêmes 100 départs faciles (graines
+34 500 à 34 599). Les deux réussissent 100 poses en mode déterministe.
+En tirant chaque commande dans la distribution de PPO, comme pendant
+la collecte, les taux tombent à 56/100 et 54/100. Ce contrôle mesure
+l’effet de l’exploration à poids identiques et éclaire l’écart avec le
+seuil de 80 % utilisé pour changer de palier pendant l’entraînement.
+
 ## Apprentissage par renforcement avec SAC
 
 Le parcours actif entraîne SAC à partir de poids aléatoires. L’agent choisit ses actions, observe leurs conséquences dans Gymnasium et apprend à partir des récompenses. Le curriculum adapte la difficulté des départs aux performances mesurées sur des graines de développement. Les graines du contrat sont réservées au test final.

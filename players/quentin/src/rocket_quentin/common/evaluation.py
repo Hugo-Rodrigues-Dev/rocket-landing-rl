@@ -23,8 +23,13 @@ def evaluate_policy(
     altitude_only=False,
     phase: int = 0,
     reset_policy: Callable[[], None] | None = None,
+    env_factory: Callable | None = None,
 ) -> dict:
-    env = RocketLandingEnv(start_difficulty=difficulty, altitude_only=altitude_only, phase=phase)
+    env = (
+        RocketLandingEnv(start_difficulty=difficulty, altitude_only=altitude_only, phase=phase)
+        if env_factory is None
+        else env_factory()
+    )
     outcomes = Counter()
     out_of_bounds_tilt = 0
     distances = []
@@ -44,7 +49,7 @@ def evaluate_policy(
             outcomes[outcome] += 1
             out_of_bounds_tilt += int(info.get("out_of_bounds_tilt", False))
             if outcome == "landed":
-                distances.append(np.linalg.norm(observation[:2]))
+                distances.append(info.get("distance_to_center_m", np.linalg.norm(observation[:2])))
                 if "fuel_remaining_kg" in info:
                     fuel.append(info["fuel_remaining_kg"])
             if "impact_speed_m_s" in info:
@@ -64,6 +69,9 @@ def evaluate_policy(
     }
     if phase >= 2:
         result["fuel_remaining_mean_kg"] = float(np.mean(fuel)) if fuel else None
+    if env_factory is not None:
+        result["contacts"] = len(speeds)
+        result["soft_contacts"] = sum(speed <= 2.0 for speed in speeds)
     return result
 
 

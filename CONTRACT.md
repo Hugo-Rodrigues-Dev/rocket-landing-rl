@@ -86,14 +86,14 @@ Chaque phase **ajoute** quelque chose à la précédente.
 |---|---|---|
 | **0** | Barge **immobile** | ≥ 95 % posées |
 | **1** | Barge mobile : vitesse visée horizontale aléatoire (Ornstein-Uhlenbeck, θ = 0,5 s⁻¹, σ = 1 m·s⁻¹ᐟ², bornée à 3 m/s, tirée à chaque décision), que la barge rejoint avec une **accélération ≤ 0,5 m/s²**. La barge a une vraie vitesse : une fusée posée est entraînée par le frottement | ≥ 90 % |
-| **2** | **Carburant** : 60 kg au départ, consommation `ṁ = T / (300 s × g)`, la masse diminue. **Poussée minimale 60 %** quand le moteur tourne (moteur éteint en dessous), donc le vol stationnaire devient impossible. Réservoir vide = moteur éteint. **RCS** : couples de ± 1 000 N·m en tangage et en lacet, ± 100 N·m en roulis, sans consommer le carburant du moteur | ≥ 85 % |
+| **2** | **Carburant** : 50 kg au départ, consommation `ṁ = T / (300 s × g)`, la masse diminue. **Poussée minimale 60 %** quand le moteur tourne (moteur éteint en dessous), donc le vol stationnaire devient impossible. Réservoir vide = moteur éteint. **RCS** : couples de ± 1 000 N·m en tangage et en lacet, ± 100 N·m en roulis, sans consommer le carburant du moteur | ≥ 85 % |
 | **3** | **Vagues** : le pont monte et descend (± 0,5 m, période 8 s) et bascule (± 3° en tangage et en roulis, périodes de 6 à 10 s, phases au hasard) | ≥ 80 % |
 | **4** | **Vent** : vent moyen de 0 à 8 m/s dans une direction au hasard, rafales de ± 3 m/s, traînée `½ ρ C_d A v²` avec ρ = 1,225, C_d = 1, A = 10 m² | ≥ 75 % |
 | **Bonus** | Bruit sur les capteurs, départ de 200 à 300 m, ou toute autre difficulté proposée par PR | — |
 
 Pourquoi ces choix en phase 2 :
 
-- **60 kg de carburant.** Un PD qui n'allume qu'une fois consomme environ 38 kg : le freinage vertical seul coûterait 27 kg, mais corriger l'écart horizontal (seul le moteur déplace la fusée sur le côté) demande un brûlage plus long. 60 kg est la plus petite valeur ronde où les deux PD de référence valident la phase (87 % et 91 %), tout en faisant payer le gaspillage : le PD qui rallume sans cesse passe de 100 % avec 80 kg à 91 %. À 50 kg, aucun des deux n'atteint 85 %.
+- **50 kg de carburant.** Un PD qui n'allume qu'une fois consomme environ 38 kg : le freinage vertical seul coûterait 27 kg, mais corriger l'écart horizontal (seul le moteur déplace la fusée sur le côté) demande un brûlage plus long. Avec 50 kg et les RCS, ce PD économe valide la phase (87 %) alors qu'un PD qui rallume sans cesse échoue (80 %) : le carburant départage les stratégies. Avec 80 kg, les deux passaient sans difficulté.
 - **RCS dès la phase 2.** La tuyère n'agit que si le moteur pousse. Dès que le moteur peut être éteint, la fusée doit garder un moyen de contrôler son orientation.
 - **Pas de limite au nombre d'allumages.** Un vrai booster n'allume son moteur qu'une fois pour se poser, surtout parce que freiner tard et fort coûte le moins de carburant. Avec un budget serré, ce comportement doit émerger seul ; on le mesure au lieu de l'imposer.
 - **Pas de grid fins.** Leur force vaut `½ ρ v² C A` : à nos 5 à 15 m/s, quelques centaines de newtons sur une fusée d'une tonne, presque rien. Elles n'ont de sens qu'à des centaines de m/s, donc avec un départ de plusieurs kilomètres : une phase bonus possible, pas la phase 2.

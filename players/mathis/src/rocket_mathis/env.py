@@ -2,7 +2,7 @@
 
     env = gymnasium.make("rocket_mathis/RocketLanding-v0", config=EnvConfig(phase=0))
 
-Observation (21 valeurs, float32) :
+Observation (26 valeurs, float32) :
     [0:3]   position du bas des pieds par rapport au centre du pont      ÷ 100 m
     [3:6]   vitesse de ce point par rapport à la barge                    ÷ 20 m/s
     [6:9]   axe x de la fusée dans le monde (colonne de la matrice de rotation)
@@ -10,16 +10,21 @@ Observation (21 valeurs, float32) :
     [12:15] vitesse angulaire, repère de la fusée                         ÷ 2 rad/s
     [15:17] vitesse horizontale de la barge                               ÷ 3 m/s
     [17:21] contact de chaque pied avec le pont (0 / 1)
+    [21:24] écart de la vitesse [3:6] à la vitesse de référence v_ref     ÷ 10 m/s
+    [24]    altitude en échelle log : lisible au mètre près, à 1 m comme à 100 m
+    [25]    temps restant (1 → 0) : le temps écoulé est un échec, l'agent doit le voir
 
 Action (3 valeurs dans [-1, 1]) :
     [0]   poussée     -1 → 0, +1 → T_MAX
     [1:3] tuyère      ± GIMBAL_MAX autour des axes x et y de la fusée
 
-Récompense : R = γ·Φ(s') − Φ(s) − coût par pas + R_fin (voir EnvConfig). Φ guide vers le pont
-à chaque pas ; R_fin vaut +100 (+50 au centre) si posée, −100 si échec.
+Récompense : R = γ·Φ(s') − Φ(s) + R_fin (voir EnvConfig). Φ guide à chaque pas vers le champ
+de vitesse de référence ; R_fin vaut +100 (+50 au centre) si posée, de −50 à −100 si atterrissage
+dur selon la vitesse, −100 pour les autres échecs (temps écoulé compris).
 """
 
 import math
+from dataclasses import dataclass
 
 import mujoco
 import numpy as np
@@ -32,9 +37,40 @@ from rocket_mathis.scene import DECK_TOP_Z, FEET, SCENE_XML
 
 DECK_HALF = 7.5  # demi-côté du pont (m)
 BASE_DEPTH = 6.1  # distance de l'origine de la fusée au bas des pieds (m)
-OBS_SCALES = np.array([100] * 3 + [20] * 3 + [1] * 6 + [2] * 3 + [3] * 2 + [1] * 4, dtype=np.float64)
 
-FAILURES = ("crash", "water", "hard_landing", "out_of_bounds")
+# Disposition de l'observation : nom → (tranche, échelle). `decode` rend les unités physiques.
+OBS_LAYOUT = {
+    "position": (slice(0, 3), 100.0),
+    "velocity": (slice(3, 6), 20.0),
+    "x_axis": (slice(6, 9), 1.0),
+    "z_axis": (slice(9, 12), 1.0),
+    "angular_velocity": (slice(12, 15), 2.0),
+    "barge_velocity": (slice(15, 17), 3.0),
+    "feet": (slice(17, 21), 1.0),
+    "velocity_error": (slice(21, 24), 10.0),
+    "log_altitude": (slice(24, 25), 1.0),
+    "time_left": (slice(25, 26), 1.0),
+}
+OBS_SCALES = np.ones(26)
+for _slice, _scale in OBS_LAYOUT.values():
+    OBS_SCALES[_slice] = _scale
+LOG_ALTITUDE_SCALE = math.log1p(100.0)
+
+
+def decode(obs: np.ndarray) -> dict[str, np.ndarray]:
+    """Observation → valeurs physiques nommées (m, m/s, rad/s…)."""
+    return {name: obs[sl] * scale for name, (sl, scale) in OBS_LAYOUT.items()}
+
+
+@dataclass
+class _State:
+    """Grandeurs dérivées de l'état MuJoCo, calculées une fois par décision."""
+
+    rel_pos: np.ndarray  # bas des pieds − centre du pont (m)
+    rel_vel: np.ndarray  # vitesse de ce point par rapport à la barge (m/s)
+    v_ref: np.ndarray  # vitesse de référence en ce point (m/s)
+    feet: np.ndarray  # pieds posés sur le pont [4]
+    tilt: float  # inclinaison (rad)
 
 
 class RocketLandingEnv(MujocoEnv):
@@ -61,7 +97,7 @@ class RocketLandingEnv(MujocoEnv):
             height=height,
             camera_name=camera_name,
         )
-        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(21,), dtype=np.float32)
+        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(len(OBS_SCALES),), dtype=np.float32)
         self.action_space = spaces.Box(-1.0, 1.0, shape=(3,), dtype=np.float32)
 
         m = self.model
@@ -77,23 +113,33 @@ class RocketLandingEnv(MujocoEnv):
         rocket_geoms = np.flatnonzero((m.geom_bodyid == self._body) & (m.geom_contype > 0))
         self._hull = np.setdiff1d(rocket_geoms, self._feet)  # tout sauf les pieds
         self._barge_vel = np.zeros(2)
+        self._max_steps = round(self.config.max_time / self.config.control_dt)
+        self._buf = np.zeros((3, 3))  # tampons de _relative_velocity
         self._full_config = self.config
-        self._mixed_max: float | None = None
+        self._difficulty = 1.0
+        self._mixed_band: float | None = None
+        self._start_difficulty = 1.0
 
-    def set_difficulty(self, difficulty: float, mixed: bool = False) -> None:
+    def set_difficulty(self, difficulty: float, mixed_band: float | None = None) -> None:
         """Curriculum : 0 = départ facile, 1 = départ du contrat. Pris en compte au prochain reset.
 
-        mixed=True : chaque départ tire sa difficulté entre 0 et `difficulty`. L'agent revoit
-        toujours des cas faciles, ce qui évite d'oublier ce qu'il savait (v4, PPO).
+        mixed_band : la moitié des départs tire sa difficulté dans la tranche haute
+        [difficulty − mixed_band, difficulty], l'autre moitié entre 0 et difficulty. L'agent revoit
+        des cas faciles sans oublier ce qu'il savait (étape 5, v4), et s'entraîne surtout au niveau
+        atteint. `info["start_difficulty"]` permet de juger la tranche haute seule.
         """
-        self._mixed_max = difficulty if mixed else None
+        self._difficulty, self._mixed_band = difficulty, mixed_band
         self.config = self._full_config.at_difficulty(difficulty)
 
     # ------------------------------------------------------------------ reset
 
     def reset_model(self):
-        if self._mixed_max is not None:
-            self.config = self._full_config.at_difficulty(self.np_random.uniform(0, self._mixed_max))
+        d = self._difficulty
+        if self._mixed_band is not None:
+            low = max(0.0, d - self._mixed_band) if self.np_random.uniform() < 0.5 else 0.0
+            d = self.np_random.uniform(low, d)
+            self.config = self._full_config.at_difficulty(d)
+        self._start_difficulty = d
         c, rng = self.config, self.np_random
 
         tilt = np.radians(rng.uniform(0, c.max_tilt_deg))
@@ -128,10 +174,12 @@ class RocketLandingEnv(MujocoEnv):
 
         self._touched = False
         self._impact = {}
+        self._steps = 0
         self.engine.apply(self.data, 0.0, np.zeros(2))  # éteint, flamme cachée
         mujoco.mj_forward(self.model, self.data)
-        self._phi = self._potential()
-        return self._get_obs()
+        state = self._measure()
+        self._phi = self._potential(state)
+        return self._get_obs(state)
 
     # ------------------------------------------------------------------ step
 
@@ -141,14 +189,18 @@ class RocketLandingEnv(MujocoEnv):
         gimbal = a[1:] * GIMBAL_MAX
 
         events = {"crash": False, "water": False}
-        if self._touched and self.config.engine_cutoff_on_touchdown:
+        if self._touched:
             thrust = 0.0  # moteur coupé depuis le contact, comme le Falcon 9
         self.engine.command(thrust, gimbal)
         self._update_barge_target(self.config.control_dt)
+        vz_before = 0.0
         for _ in range(self.frame_skip):
             self._move_barge(self.model.opt.timestep)
             self.engine.push(self.data)
-            vz_before = self.data.qvel[2] if not self._touched else 0.0
+            # vitesse d'impact : celle du bas des pieds par rapport à la barge, pas du centre de
+            # masse (une fusée qui tourne touche plus ou moins vite). Calculée près du pont seulement.
+            if not self._touched and self.data.site_xpos[self._base, 2] < DECK_TOP_Z + 1.0:
+                vz_before = self._relative_velocity()[2]
             mujoco.mj_step(self.model, self.data)
             if self.data.ncon == 0:
                 continue
@@ -159,74 +211,86 @@ class RocketLandingEnv(MujocoEnv):
             if feet_on_deck.any() and not self._touched:
                 self._touched = True
                 self._impact = {"impact_speed": vz_before, "impact_tilt_deg": self._tilt_deg()}
-                if self.config.engine_cutoff_on_touchdown:
-                    self.engine.command(0.0, gimbal)
+                self.engine.command(0.0, gimbal)
 
-        outcome = self._outcome(events)
-        terminated = outcome is not None
-        truncated = not terminated and self.data.time >= self.config.max_time
-        if truncated:
-            outcome = "timeout"
-
-        obs = self._get_obs()
-        shaping, final = self._reward(outcome, terminated)
-        step_cost = -self.config.step_cost
-        distance = float(np.linalg.norm(self._relative_position()[:2]))
+        self._steps += 1
+        state = self._measure()
+        outcome = self._outcome(events, state)
+        shaping, final = self._reward(outcome, state)
         info = {
             "outcome": outcome or "flying",
             "is_success": outcome == "landed",
-            "distance_to_center": distance,
-            "reward_terms": {"shaping": shaping, "step": step_cost, "final": final},
+            "distance_to_center": math.hypot(*state.rel_pos[:2]),
+            "reward_terms": {"shaping": shaping, "final": final},
+            "start_difficulty": self._start_difficulty,
             **self._impact,
         }
         if self.render_mode == "human":
             self.render()
-        return obs, shaping + step_cost + final, terminated, truncated, info
+        # Le temps limite fait partie de la tâche (contrat) : c'est un échec, visible dans
+        # l'observation, jamais une troncature (Pardo et al. 2018, « Time Limits in RL »).
+        return self._get_obs(state), shaping + final, outcome is not None, False, info
 
     # ------------------------------------------------------------------ récompense
 
-    def _potential(self) -> float:
+    def _potential(self, s: _State) -> float:
         c = self.config
         return (
             -(
-                c.w_pos * np.linalg.norm(self._relative_position())
-                + c.w_vel * np.linalg.norm(self._relative_velocity())
-                + c.w_tilt * np.radians(self._tilt_deg())
+                c.w_vel * np.linalg.norm(s.rel_vel - s.v_ref)
+                + c.w_pos * np.linalg.norm(s.rel_pos)
+                + c.w_tilt * s.tilt
                 + c.w_omega * np.linalg.norm(self.data.qvel[3:6])
             )
-            + c.w_feet * self._feet_on_deck().sum()
+            + c.w_feet * s.feet.sum()
         )
 
-    def _reward(self, outcome: str | None, terminated: bool) -> tuple[float, float]:
+    def _reward(self, outcome: str | None, s: _State) -> tuple[float, float]:
         """(guidage γ·Φ(s') − Φ(s), récompense de fin)."""
         c = self.config
         # Φ calculé aussi en fin d'épisode : finir loin ou de travers coûte, finir posé rapporte.
         # (Avec Φ = 0 imposé à la fin, sortir de la zone loin du pont « encaissait » +|Φ| d'un coup.)
-        phi_next = 0.0 if (terminated and c.shaping_zero_at_end) else self._potential()
+        phi_next = self._potential(s)
         shaping = c.gamma * phi_next - self._phi
         self._phi = phi_next
         final = 0.0
         if outcome == "landed":
-            distance = np.linalg.norm(self._relative_position()[:2])
+            distance = math.hypot(*s.rel_pos[:2])
             final = c.landed_reward + c.precision_bonus * max(0.0, 1.0 - distance / DECK_HALF)
-        elif outcome in FAILURES:
+        elif outcome == "hard_landing":
+            excess = -self._impact["impact_speed"] - c.hard_landing_speed
+            final = max(c.failure_reward, c.hard_landing_reward + c.hard_landing_slope * excess)
+        elif outcome is not None:
             final = c.failure_reward
         return float(shaping), float(final)
 
     # ------------------------------------------------------------------ état
 
-    def _get_obs(self) -> np.ndarray:
+    def _measure(self) -> _State:
+        rel_pos = self._relative_position()
+        return _State(
+            rel_pos=rel_pos,
+            rel_vel=self._relative_velocity(),
+            v_ref=self.config.reference_velocity(rel_pos),
+            feet=self._feet_on_deck(),
+            tilt=math.radians(self._tilt_deg()),
+        )
+
+    def _get_obs(self, s: _State) -> np.ndarray:
         rot = self.data.xmat[self._body].reshape(3, 3)
-        feet_on_deck = self._feet_on_deck()
+        altitude = s.rel_pos[2]
         obs = np.concatenate(
             [
-                self._relative_position(),
-                self._relative_velocity(),
+                s.rel_pos,
+                s.rel_vel,
                 rot[:, 0],
                 rot[:, 2],
                 self.data.qvel[3:6],
                 self._barge_vel,
-                feet_on_deck.astype(np.float64),
+                s.feet,
+                s.rel_vel - s.v_ref,
+                (math.copysign(math.log1p(abs(altitude)), altitude) / LOG_ALTITUDE_SCALE,),
+                (max(0.0, 1.0 - self._steps / self._max_steps),),
             ]
         )
         return (obs / OBS_SCALES).astype(np.float32)
@@ -239,12 +303,14 @@ class RocketLandingEnv(MujocoEnv):
         return self.data.site_xpos[self._base] - self._target()
 
     def _relative_velocity(self) -> np.ndarray:
-        """Vitesse du bas des pieds par rapport à la barge."""
-        rot = self.data.xmat[self._body].reshape(3, 3)
-        omega_world = rot @ self.data.qvel[3:6]
-        lever = self.data.site_xpos[self._base] - self.data.xpos[self._body]
-        v_base = self.data.qvel[:3] + np.cross(omega_world, lever)
-        return v_base - np.append(self.data.qvel[self._barge_dofs], 0.0)
+        """Vitesse du bas des pieds par rapport à la barge (fonctions C de MuJoCo : np.cross est lent)."""
+        omega_world, lever, spin = self._buf
+        mujoco.mju_mulMatVec(omega_world, self.data.xmat[self._body].reshape(3, 3), self.data.qvel[3:6])
+        mujoco.mju_sub3(lever, self.data.site_xpos[self._base], self.data.xpos[self._body])
+        mujoco.mju_cross(spin, omega_world, lever)
+        v = self.data.qvel[:3] + spin
+        v[:2] -= self.data.qvel[self._barge_dofs]
+        return v
 
     def _tilt_deg(self) -> float:
         return float(np.degrees(np.arccos(np.clip(self.data.xmat[self._body][8], -1.0, 1.0))))
@@ -276,28 +342,32 @@ class RocketLandingEnv(MujocoEnv):
                 crash = True
         return feet_on_deck, crash, water
 
-    def _outcome(self, events) -> str | None:
+    def _outcome(self, events, s: _State) -> str | None:
         c = self.config
         if events["crash"]:
             return "crash"
-        rel = self._relative_position()
+        rel = s.rel_pos
         below_deck = rel[2] < -0.5 and np.abs(rel[:2]).max() > DECK_HALF
         if events["water"] or below_deck:
             return "water"
         if self._touched and self._impact["impact_speed"] < -c.hard_landing_speed:
             return "hard_landing"
         if (
-            self._feet_on_deck().all()
-            and np.linalg.norm(self._relative_velocity()) < c.landed_speed
+            s.feet.all()
+            and np.linalg.norm(s.rel_vel) < c.landed_speed
             and np.linalg.norm(self.data.qvel[3:6]) < c.landed_angular_speed
         ):
             return "landed"
         if (
             np.linalg.norm(rel[:2]) > c.max_distance
             or rel[2] > c.max_altitude
-            or self._tilt_deg() > c.max_flight_tilt_deg
+            or s.tilt > math.radians(c.max_flight_tilt_deg)
         ):
             return "out_of_bounds"
+        # Posée juste avant la limite : on laisse 2 s à la fusée pour se stabiliser.
+        settle = round(2.0 / c.control_dt) if self._touched else 0
+        if self._steps >= self._max_steps + settle:
+            return "timeout"
         return None
 
     # ------------------------------------------------------------------ barge

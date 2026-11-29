@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from rocket_mathis.config import EnvConfig
+from rocket_mathis.config import EnvConfig, add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
 
 EVAL_SEEDS = range(10_000, 10_100)  # réservées à l'évaluation : ne jamais entraîner dessus
@@ -57,15 +57,16 @@ def random_policy(seed: int = 0) -> Policy:
 def main():
     parser = argparse.ArgumentParser(description="Évaluation selon le contrat")
     parser.add_argument("policy", choices=["pd", "random"])
-    parser.add_argument("--phase", type=int, default=0)
+    add_config_args(parser)
     args = parser.parse_args()
+    config = config_from_args(args)
     if args.policy == "pd":
         from rocket_mathis.baseline_pd import PDController
 
-        policy = PDController()
+        policy = PDController(config)
     else:
         policy = random_policy()
-    print(json.dumps(evaluate(policy, EnvConfig(phase=args.phase)), indent=2, ensure_ascii=False))
+    print(json.dumps(evaluate(policy, config), indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

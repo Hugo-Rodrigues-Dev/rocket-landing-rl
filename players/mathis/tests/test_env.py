@@ -10,7 +10,7 @@ from gymnasium.utils.env_checker import check_env
 
 import rocket_mathis  # noqa: F401  (enregistre l'environnement)
 from rocket_mathis.config import EnvConfig
-from rocket_mathis.env import BASE_DEPTH, RocketLandingEnv
+from rocket_mathis.env import BASE_DEPTH, LOG_ALTITUDE_SCALE, RocketLandingEnv, decode
 from rocket_mathis.scene import DECK_TOP_Z
 
 OFF = np.array([-1.0, 0.0, 0.0])  # moteur éteint
@@ -64,21 +64,24 @@ def test_reset_follows_contract(env):
     c = EnvConfig()
     for seed in range(200):
         obs, _ = env.reset(seed=seed)
-        pos, vel = obs[0:3] * 100, obs[3:6] * 20
-        tilt = np.degrees(np.arccos(obs[11]))
+        o = decode(obs)
+        pos, vel = o["position"], o["velocity"]
+        tilt = np.degrees(np.arccos(o["z_axis"][2]))
         assert c.altitude[0] <= pos[2] <= c.altitude[1] + 1e-3
         assert np.linalg.norm(pos[:2]) <= c.offset_radius + 1e-3
         assert c.vertical_speed[0] - 0.5 <= vel[2] <= c.vertical_speed[1] + 0.5  # + rotation
         assert tilt <= c.max_tilt_deg + 1e-3
-        assert not obs[17:].any()
+        assert not o["feet"].any()
+        assert o["time_left"][0] == 1.0
 
 
 def test_resting_on_deck_is_landed(env):
     place(env, base_height=0.02)
     obs, terminated, _, info = run(env, OFF)
     assert terminated and info["outcome"] == "landed" and info["is_success"]
-    assert obs[17:].all()
-    assert np.linalg.norm(obs[0:3] * 100) < 0.1
+    o = decode(obs)
+    assert o["feet"].all()
+    assert np.linalg.norm(o["position"]) < 0.1
 
 
 def test_fast_touchdown_is_hard_landing(env):
@@ -100,11 +103,21 @@ def test_missing_the_deck_is_water(env):
     assert terminated and info["outcome"] == "water"
 
 
-def test_hovering_until_timeout(env):
+def test_hovering_until_timeout_is_a_failure(env):
+    """Le temps limite fait partie de la tâche : échec, et l'agent voit le temps restant."""
     place(env, base_height=50.0)
-    _, terminated, truncated, info = run(env, HOVER)
-    assert truncated and not terminated and info["outcome"] == "timeout"
-    assert env.data.time == pytest.approx(30.0, abs=0.06)
+    obs, terminated, truncated, info = run(env, HOVER)
+    assert terminated and not truncated and info["outcome"] == "timeout"
+    assert info["reward_terms"]["final"] == env.config.failure_reward
+    assert env.data.time == pytest.approx(30.0, abs=env.config.control_dt)
+    assert decode(obs)["time_left"][0] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_observation_features(env):
+    place(env, base_height=50.0, vz=-12.5)  # v_ref à 50 m : −12,5 m/s, l'écart est nul
+    o = decode(env._get_obs(env._measure()))
+    np.testing.assert_allclose(o["velocity_error"], 0.0, atol=1e-5)
+    assert o["log_altitude"][0] == pytest.approx(np.log1p(50) / LOG_ALTITUDE_SCALE, rel=1e-5)
 
 
 def barge_position(env):
@@ -118,7 +131,7 @@ def test_barge_moves_in_phase_1():
     velocities = []
     for _ in range(100):
         obs, *_ = env.step(HOVER)
-        velocities.append(obs[15:17] * 3)
+        velocities.append(decode(obs)["barge_velocity"])
     velocities = np.array(velocities)
     accelerations = np.linalg.norm(np.diff(velocities, axis=0), axis=1) / env.config.control_dt
     assert np.linalg.norm(barge_position(env) - start) > 0.5
@@ -132,7 +145,7 @@ def test_barge_still_in_phase_0(env):
     for _ in range(20):
         obs, *_ = env.step(HOVER)
     assert not barge_position(env).any()
-    assert not obs[15:17].any()
+    assert not decode(obs)["barge_velocity"].any()
 
 
 def test_landed_rocket_rides_the_moving_barge():
@@ -162,3 +175,11 @@ def test_engine_cuts_off_at_touchdown(env):
             break
     assert info["outcome"] == "landed"
     assert not env.data.xfrc_applied.any()
+
+
+def test_touchdown_at_the_time_limit_can_still_land(env):
+    """Posée juste avant 30 s : la fusée a le temps de se stabiliser, ce n'est pas un échec."""
+    place(env, base_height=0.05, vz=-0.5)
+    env._steps = env._max_steps - 1
+    _, terminated, _, info = run(env, OFF)
+    assert terminated and info["outcome"] == "landed"

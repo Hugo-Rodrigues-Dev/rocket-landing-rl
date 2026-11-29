@@ -29,7 +29,7 @@ def test_failure_is_penalized(env):
     place(env, base_height=0.5, vz=-4.0)
     _, _, _, info = run(env, OFF)
     assert info["outcome"] == "hard_landing"
-    assert info["reward_terms"]["final"] == -100.0
+    assert -100.0 <= info["reward_terms"]["final"] < -50.0  # gradué selon la vitesse
 
 
 def test_shaping_telescopes(env):
@@ -58,15 +58,39 @@ def test_pd_controller_beats_random():
     assert np.abs(pd["impact_speed_mean"]) < 2.0
 
 
-def test_step_cost_v5_only():
-    """v5 : chaque décision coûte step_cost ; v1 à v4 n'en ont pas, pour rester reproductibles."""
-    from rocket_mathis.config import VARIANTS, variant_config
+@pytest.mark.parametrize("vz, expected", [(-3.0, (-75, -55)), (-12.0, (-100, -100))])
+def test_hard_landing_is_graded(env, vz, expected):
+    """Toucher un peu trop vite coûte moins que s'écraser : l'agent voit qu'il s'approche.
 
-    assert variant_config("v5").step_cost > 0
-    assert all(variant_config(v).step_cost == 0 for v in VARIANTS if v != "v5")
-    env = RocketLandingEnv(variant_config("v5"))
-    env.reset(seed=0)
-    _, reward, _, _, info = env.step(np.zeros(3))
-    terms = info["reward_terms"]
-    assert terms["step"] == -env.config.step_cost
-    assert reward == pytest.approx(terms["shaping"] + terms["step"] + terms["final"])
+    Depuis 0,3 m, la gravité ajoute environ 0,9 m/s avant le contact."""
+    place(env, base_height=0.3, vz=vz)
+    _, _, _, info = run(env, OFF)
+    assert info["outcome"] in {"hard_landing", "crash"}
+    assert expected[0] <= info["reward_terms"]["final"] <= expected[1]
+
+
+def test_shaping_follows_reference_velocity(env):
+    """À 50 m, descendre à v_ref (−12,5 m/s) vaut mieux que flotter ou tomber à −25 m/s."""
+
+    def phi(vz):
+        place(env, base_height=50.0, vz=vz)
+        return env._potential(env._measure())
+
+    assert phi(-12.5) > phi(0.0) and phi(-12.5) > phi(-25.0)
+
+
+def test_config_overrides():
+    c = EnvConfig().with_overrides(["gamma=0.99", "altitude=10,20", "phase=1"])
+    assert (c.gamma, c.altitude, c.phase) == (0.99, (10.0, 20.0), 1)
+    with pytest.raises(KeyError):
+        EnvConfig().with_overrides(["inconnu=1"])
+    with pytest.raises(ValueError):
+        EnvConfig().with_overrides(["altitude=50"])  # un intervalle attend deux valeurs
+
+
+def test_contract_keeps_task_and_agent_choices():
+    """L'évaluation finale garde la tâche du contrat et les seuls choix de l'agent."""
+    c = EnvConfig(phase=1).with_overrides(["gamma=0.99", "w_vel=0", "altitude=5,10", "max_time=60"])
+    contract = c.contract()
+    assert (contract.gamma, contract.w_vel, contract.phase) == (0.99, 0.0, 1)
+    assert contract.altitude == EnvConfig().altitude and contract.max_time == EnvConfig().max_time

@@ -1,7 +1,7 @@
 """Filmer des épisodes en GIF pour le journal.
 
-    uv run python -m rocket_mathis.video runs/<run>/best_model.zip --variant v4 --difficulty 0 \\
-        --seeds 0 1 2 --out docs/captures/etape-5/ppo-v4.gif --title "v4 : PPO"
+    uv run python -m rocket_mathis.video runs/<run>/best_model.zip --difficulty 0 \\
+        --seeds 0 1 2 --out docs/captures/etape-6/ppo.gif --title "PPO"
 
 La caméra suit le milieu entre la fusée et la barge et recule quand elles s'éloignent,
 pour que l'on voie toujours les deux. Un bandeau indique la version, le temps et l'altitude.
@@ -15,8 +15,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from stable_baselines3 import PPO, SAC, TD3
 
-from rocket_mathis.config import VARIANTS, variant_config
-from rocket_mathis.env import RocketLandingEnv
+from rocket_mathis.config import add_config_args, config_from_args
+from rocket_mathis.env import RocketLandingEnv, decode
 
 OUTCOME_LABELS = {
     "landed": "POSÉE",
@@ -69,7 +69,7 @@ def record(env, policy, seeds, title: str, fps=10, speed=2.0, size=(400, 225)) -
                     draw = ImageDraw.Draw(image)
                     draw.rectangle((0, 0, size[0], 40), fill=(15, 20, 28))
                     draw.text((8, 3), title, fill=(255, 255, 255), font=font)
-                    altitude = obs[2] * 100
+                    altitude = decode(obs)["position"][2]
                     status = f"t = {env.data.time:4.1f} s  h = {altitude:5.1f} m  ×{speed:g}"
                     draw.text((8, 22), status, fill=(200, 210, 220), font=small)
                     if done:
@@ -102,14 +102,19 @@ def load_policy(path: str):
     name = Path(path).as_posix().lower()
     algo = SAC if "sac" in name else TD3 if "td3" in name else PPO
     model = algo.load(path, device="cpu")
+    expected = RocketLandingEnv().observation_space.shape
+    if model.observation_space.shape != expected:
+        raise SystemExit(
+            f"{path} attend une observation {model.observation_space.shape}, l'environnement donne "
+            f"{expected} : modèle d'avant l'étape 6, à filmer depuis `git checkout 189cc9e`."
+        )
     return lambda obs: model.predict(obs, deterministic=True)[0]
 
 
 def main():
     parser = argparse.ArgumentParser(description="Filmer un agent en GIF")
     parser.add_argument("model", help="chemin du .zip SB3, ou « pd »")
-    parser.add_argument("--variant", choices=list(VARIANTS), default="v5")
-    parser.add_argument("--phase", type=int, default=0)
+    add_config_args(parser)
     parser.add_argument("--difficulty", type=float, default=1.0)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     parser.add_argument("--title", default="")
@@ -117,12 +122,12 @@ def main():
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
-    env = RocketLandingEnv(variant_config(args.variant, phase=args.phase))
+    env = RocketLandingEnv(config_from_args(args))
     env.set_difficulty(args.difficulty)
     if args.model == "pd":
         from rocket_mathis.baseline_pd import PDController
 
-        policy = PDController()
+        policy = PDController(env.config)
     else:
         policy = load_policy(args.model)
     frames, durations, outcomes = record(env, policy, args.seeds, args.title, speed=args.speed)

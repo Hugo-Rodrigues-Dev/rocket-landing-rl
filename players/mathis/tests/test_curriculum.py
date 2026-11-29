@@ -34,11 +34,51 @@ def test_env_applies_difficulty_at_next_reset():
     assert np.mean(altitudes) > 90
 
 
-def test_mixed_difficulty_keeps_easy_starts():
-    """Curriculum mélangé : au niveau 1, les départs vont du facile au contrat."""
+def test_mixed_difficulty_keeps_easy_starts_and_trains_at_the_top():
+    """Curriculum mélangé : la moitié des départs dans la tranche haute, l'autre entre 0 et d."""
     env = RocketLandingEnv()
-    env.set_difficulty(1.0, mixed=True)
-    altitudes = np.array([env.reset(seed=s)[0][2] * 100 for s in range(200)])
+    env.set_difficulty(1.0, mixed_band=0.1)
+    starts = []
+    for s in range(400):
+        obs, _ = env.reset(seed=s)
+        starts.append((env._start_difficulty, obs[2] * 100))
+    difficulties, altitudes = np.array(starts).T
+    assert 0.45 <= np.mean(difficulties >= 0.9) <= 0.65  # ≈ 0,5 + 0,5 × 0,1
     assert altitudes.min() < 20 and altitudes.max() > 80
-    env.set_difficulty(1.0)  # retour au mode par paliers
+    env.set_difficulty(1.0)  # sans mélange : départs du contrat
     assert min(env.reset(seed=s)[0][2] * 100 for s in range(30)) >= 80.0 - 1e-3
+
+
+def test_curriculum_ignores_easy_successes():
+    """Le seuil se juge sur la tranche haute : réussir les départs faciles ne fait pas monter."""
+    from rocket_mathis.train import CurriculumCallback
+
+    class Fake:  # tient lieu du modèle SB3, de son environnement et de son journal
+        num_timesteps = 0
+
+        def get_env(self):
+            return self
+
+        def env_method(self, *args, **kwargs):
+            pass
+
+        def record(self, *args, **kwargs):
+            pass
+
+        @property
+        def logger(self):
+            return self
+
+    cb = CurriculumCallback(window=10)
+    cb.init_callback(Fake())
+    cb.difficulty = 0.5
+    easy = {"outcome": "landed", "start_difficulty": 0.1}
+    hard = {"outcome": "crash", "start_difficulty": 0.45}
+    for info in [easy] * 50 + [hard] * 10:
+        cb.locals = {"dones": [True], "infos": [info]}
+        cb._on_step()
+    assert cb.difficulty == 0.5
+    for _ in range(10):
+        cb.locals = {"dones": [True], "infos": [{"outcome": "landed", "start_difficulty": 0.48}]}
+        cb._on_step()
+    assert cb.difficulty == 0.6

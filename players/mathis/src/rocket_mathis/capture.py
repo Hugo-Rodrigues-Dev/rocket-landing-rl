@@ -149,7 +149,7 @@ def capture_env(step: str) -> list[Path]:
 def capture_pd(step: str) -> list[Path]:
     """Étape 4 : le contrôleur PD de référence (mêmes 8 départs qu'à l'étape 3, puis un atterrissage)."""
     from rocket_mathis.baseline_pd import PDController
-    from rocket_mathis.env import RocketLandingEnv
+    from rocket_mathis.env import RocketLandingEnv, decode
 
     env = RocketLandingEnv()
     pd = PDController()
@@ -162,7 +162,7 @@ def capture_pd(step: str) -> list[Path]:
     while not done:
         obs, _, terminated, truncated, info = env.step(pd(obs))
         done = terminated or truncated
-        height = obs[2] * 100
+        height = decode(obs)["position"][2]
         for name, h in (("pd-approche", 40.0), ("pd-arrondi", 8.0)):
             if name not in frames and height < h:
                 frames[name] = render(env.model, env.data, "pont")

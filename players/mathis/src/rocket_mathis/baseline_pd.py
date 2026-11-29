@@ -1,7 +1,7 @@
 """Contrôleur PD de référence, écrit à la main : la base à battre par le RL.
 
 Il ne lit que l'observation de l'agent, comme le ferait une politique apprise :
-1. vitesse verticale visée, proportionnelle à l'altitude (descente de plus en plus douce) ;
+1. vitesse verticale visée : celle du champ de référence de la récompense (EnvConfig) ;
 2. accélération horizontale visée, PD sur la position et la vitesse par rapport au pont ;
 3. d'où la direction de poussée voulue, que l'on obtient en inclinant la fusée ;
 4. PD d'attitude : l'erreur d'orientation donne un couple, que la tuyère produit.
@@ -9,7 +9,9 @@ Il ne lit que l'observation de l'agent, comme le ferait une politique apprise :
 
 import numpy as np
 
+from rocket_mathis.config import EnvConfig
 from rocket_mathis.engine import GIMBAL_MAX, T_MAX
+from rocket_mathis.env import decode
 
 MASS = 1000.0
 INERTIA = 11_632.0  # tangage / lacet (kg·m²), calculé par MuJoCo
@@ -20,9 +22,7 @@ G = 9.81
 class PDController:
     def __init__(
         self,
-        descent_gain=0.25,  # 1/s : vitesse visée = gain × altitude
-        max_descent=15.0,  # m/s
-        min_descent=0.6,  # m/s, vitesse au contact
+        config: EnvConfig | None = None,  # loi de descente : celle de la récompense
         vertical_gain=1.5,  # 1/s
         position_gain=0.16,  # 1/s²
         velocity_gain=0.8,  # 1/s
@@ -30,7 +30,7 @@ class PDController:
         attitude_freq=2.5,  # rad/s
         attitude_damping=0.9,
     ):
-        self.descent_gain, self.max_descent, self.min_descent = descent_gain, max_descent, min_descent
+        self.config = config or EnvConfig()
         self.kv = vertical_gain
         self.kp, self.kd = position_gain, velocity_gain
         self.max_horizontal_accel = max_horizontal_accel
@@ -38,13 +38,14 @@ class PDController:
         self.att_kd = 2 * attitude_damping * attitude_freq * INERTIA
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
-        dp, dv = obs[0:3] * 100, obs[3:6] * 20
-        x_axis, z_axis, omega = obs[6:9], obs[9:12], obs[12:15] * 2
-        if obs[17:21].any():  # un pied touche : on coupe, la fusée se pose
+        o = decode(obs)
+        dp, dv = o["position"], o["velocity"]
+        x_axis, z_axis, omega = o["x_axis"], o["z_axis"], o["angular_velocity"]
+        if o["feet"].any():  # un pied touche : on coupe, la fusée se pose
             return np.array([-1.0, 0.0, 0.0])
 
         # 1. vertical
-        vz_target = -np.clip(self.descent_gain * dp[2], self.min_descent, self.max_descent)
+        vz_target = self.config.reference_velocity(dp)[2]
         az = self.kv * (vz_target - dv[2])
 
         # 2. horizontal, adouci près du pont pour toucher bien droit

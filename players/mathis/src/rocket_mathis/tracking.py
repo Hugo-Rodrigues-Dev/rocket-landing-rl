@@ -1,0 +1,147 @@
+"""Suivi des expériences : WandB (imposé par le sujet) et MLflow (local, sans compte).
+
+Chaque suivi reçoit la même chose : les paramètres du run, tout ce que SB3 journalise pendant
+l'entraînement (via un KVWriter), les résultats finaux et les fichiers à garder.
+
+    train.py --track wandb mlflow       # les deux (par défaut)
+    MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///runs/mlflow.db
+    # interface MLflow : http://127.0.0.1:5000, vue « Model training »
+
+WandB : en ligne si `wandb login` a été fait, sinon hors ligne (`wandb sync runs/<nom>/wandb/...`).
+MLflow : base SQLite runs/mlflow.db et fichiers dans runs/mlflow-artifacts/ (ignorés par git).
+"""
+
+import netrc
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+from stable_baselines3.common.logger import KVWriter
+
+PROJECT = "rocket-landing-rl"
+TRACKERS = ("wandb", "mlflow")
+
+
+@dataclass
+class RunInfo:
+    name: str
+    run_dir: Path
+    params: dict  # paramètres du run, éventuellement imbriqués (config de l'environnement)
+    tags: list[str] = field(default_factory=list)
+    group: str = "mathis"
+
+
+def numbers(values: dict) -> dict[str, float]:
+    """Les seules valeurs numériques (SB3 journalise aussi du texte)."""
+    return {k: float(v) for k, v in values.items() if isinstance(v, int | float | np.number)}
+
+
+def flatten(params: dict, prefix: str = "") -> dict[str, str]:
+    """{"env": {"gamma": 0.998}} → {"env.gamma": "0.998"} (MLflow n'accepte que des paramètres plats)."""
+    flat = {}
+    for key, value in params.items():
+        if isinstance(value, dict):
+            flat.update(flatten(value, f"{prefix}{key}."))
+        else:
+            flat[f"{prefix}{key}"] = str(value)
+    return flat
+
+
+class _Writer(KVWriter):
+    def __init__(self, log):
+        self.log = log
+
+    def write(self, key_values, key_excluded, step=0):
+        self.log(numbers(key_values), step)
+
+    def close(self):
+        pass
+
+
+# ---------------------------------------------------------------------------- WandB
+
+
+def wandb_mode(requested: str) -> str:
+    if requested != "auto":
+        return requested
+    if os.environ.get("WANDB_API_KEY"):
+        return "online"
+    try:
+        logged_in = netrc.netrc().authenticators("api.wandb.ai") is not None
+    except (FileNotFoundError, netrc.NetrcParseError):
+        logged_in = False
+    return "online" if logged_in else "offline"
+
+
+class WandbTracker:
+    def __init__(self, info: RunInfo, mode: str = "auto"):
+        import wandb
+
+        self._wandb = wandb
+        self.run = wandb.init(
+            project=PROJECT,
+            group=info.group,
+            name=info.name,
+            tags=info.tags,
+            config=info.params,
+            mode=wandb_mode(mode),
+            dir=info.run_dir,
+        )
+
+    def writer(self) -> KVWriter:
+        return _Writer(lambda values, step: self._wandb.log(values, step=step))
+
+    def summary(self, metrics: dict) -> None:
+        self.run.summary.update(numbers(metrics))
+
+    def artifact(self, path: Path) -> None:
+        self.run.save(str(path), base_path=str(path.parent), policy="now")
+
+    def finish(self) -> None:
+        self.run.finish()
+
+
+# ---------------------------------------------------------------------------- MLflow
+
+
+class MlflowTracker:
+    def __init__(self, info: RunInfo, runs_dir: Path):
+        # MLflow envoie par défaut des statistiques d'usage : on les coupe, tout reste en local.
+        for var in ("MLFLOW_DISABLE_TELEMETRY", "DO_NOT_TRACK", "MLFLOW_DISABLE_AGENT_HINT"):
+            os.environ.setdefault(var, "true")
+        import mlflow
+
+        self._mlflow = mlflow
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        mlflow.set_tracking_uri(f"sqlite:///{runs_dir / 'mlflow.db'}")
+        if mlflow.get_experiment_by_name(PROJECT) is None:
+            mlflow.create_experiment(PROJECT, artifact_location=(runs_dir / "mlflow-artifacts").as_uri())
+        mlflow.set_experiment(PROJECT)
+        self.run = mlflow.start_run(
+            run_name=info.name, tags={"group": info.group, **dict.fromkeys(info.tags, "")}
+        )
+        mlflow.log_params(flatten(info.params))
+
+    def writer(self) -> KVWriter:
+        return _Writer(lambda values, step: self._mlflow.log_metrics(values, step=step))
+
+    def summary(self, metrics: dict) -> None:
+        self._mlflow.log_metrics(numbers(metrics))
+
+    def artifact(self, path: Path) -> None:
+        self._mlflow.log_artifact(str(path))
+
+    def finish(self) -> None:
+        self._mlflow.end_run()
+
+
+def start_trackers(names: list[str], info: RunInfo, runs_dir: Path, wandb: str = "auto") -> list:
+    """Démarre les suivis demandés (`wandb`, `mlflow`), dans cet ordre."""
+    trackers = []
+    for name in names:
+        if name == "wandb" and wandb != "disabled":
+            trackers.append(WandbTracker(info, wandb))
+        elif name == "mlflow":
+            trackers.append(MlflowTracker(info, runs_dir))
+    return trackers

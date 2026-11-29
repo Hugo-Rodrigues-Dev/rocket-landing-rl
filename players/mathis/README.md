@@ -102,6 +102,9 @@ uv run python -m rocket_mathis.train --algo ppo --steps 3000000 --n-envs 8   # e
 uv run python -m rocket_mathis.train --algo sac --steps 500000 --device cuda    # GPU : utile pour SAC et TD3 seulement
 uv run python -m rocket_mathis.evaluate players/mathis/models/ppo-phase0.zip --phase 1   # contrat : modèle .zip, pd ou random
 uv run python -m rocket_mathis.train --algo ppo --set gamma=0.995 w_vel=0   # ablation : n'importe quel champ de EnvConfig
+uv run python -m rocket_mathis.train --algo ppo --arch grouped   # notre réseau (networks.py) ; mlp = celui de SB3
+uv run python -m rocket_mathis.networks --full   # couches et nombre de paramètres de chaque réseau
+MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///runs/mlflow.db   # suivi local des runs
 uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
 ```
 

@@ -1,4 +1,4 @@
-"""Entraînement avec Stable-Baselines3, suivi dans WandB.
+"""Entraînement avec Stable-Baselines3, suivi dans WandB et MLflow (voir tracking.py).
 
     uv run python -m rocket_mathis.train --algo ppo --phase 0 --steps 3000000
     uv run python -m rocket_mathis.train --algo sac --phase 0 --steps 500000 --device cuda
@@ -14,13 +14,10 @@ Ablations : `--set gamma=0.995 w_vel=0` change n'importe quel champ de EnvConfig
 À la fin, le meilleur modèle est évalué selon le contrat (graines 10 000 à 10 099).
 
 Sorties dans runs/<nom>/ (ignoré par git) : best_model.zip, final.zip, evaluation.json.
-WandB : en ligne si `wandb login` a été fait, sinon hors ligne (`wandb sync runs/<nom>/wandb/...`).
 """
 
 import argparse
 import json
-import netrc
-import os
 import sys
 import time
 from collections import Counter, deque
@@ -29,10 +26,9 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import wandb
 from stable_baselines3 import PPO, SAC, TD3
 from stable_baselines3.common.callbacks import BaseCallback, CallbackList, EvalCallback
-from stable_baselines3.common.logger import HumanOutputFormat, KVWriter, Logger
+from stable_baselines3.common.logger import HumanOutputFormat, Logger
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.noise import NormalActionNoise
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
@@ -41,35 +37,10 @@ from rocket_mathis.config import add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import evaluate
 from rocket_mathis.networks import ARCHITECTURES, policy_kwargs
+from rocket_mathis.tracking import TRACKERS, RunInfo, start_trackers
 
 RUNS_DIR = Path.cwd() / "runs"
 OUTCOMES = ("landed", "hard_landing", "crash", "water", "out_of_bounds", "timeout")
-
-
-# ---------------------------------------------------------------------------- WandB
-
-
-class WandbWriter(KVWriter):
-    """Envoie dans WandB tout ce que SB3 journalise (récompenses, pertes, entropie…)."""
-
-    def write(self, key_values, key_excluded, step=0):
-        numbers = {k: v for k, v in key_values.items() if isinstance(v, int | float | np.number)}
-        wandb.log(numbers, step=step)
-
-    def close(self):
-        pass
-
-
-def wandb_mode(requested: str) -> str:
-    if requested != "auto":
-        return requested
-    if os.environ.get("WANDB_API_KEY"):
-        return "online"
-    try:
-        logged_in = netrc.netrc().authenticators("api.wandb.ai") is not None
-    except (FileNotFoundError, netrc.NetrcParseError):
-        logged_in = False
-    return "online" if logged_in else "offline"
 
 
 # ---------------------------------------------------------------------------- curriculum
@@ -184,6 +155,7 @@ def main():
     parser.add_argument("--no-curriculum", action="store_true", help="départs du contrat dès le début")
     parser.add_argument("--ent-coef", type=float, default=0.005, help="bonus d'entropie de PPO")
     parser.add_argument("--device", default="auto", help="auto, cpu ou cuda (le GPU n'aide que SAC et TD3)")
+    parser.add_argument("--track", choices=TRACKERS, nargs="*", default=list(TRACKERS), help="suivis")
     parser.add_argument("--wandb", choices=["auto", "online", "offline", "disabled"], default="auto")
     parser.add_argument("--name", default=None)
     args = parser.parse_args()
@@ -198,15 +170,13 @@ def main():
     run_dir = RUNS_DIR / name
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    run = wandb.init(
-        project="rocket-landing-rl",
-        group="mathis",
+    info = RunInfo(
         name=name,
+        run_dir=run_dir,
+        params={**vars(args), "n_envs": n_envs, "env": asdict(config)},
         tags=[f"phase{config.phase}", args.algo, args.arch, *(["ablation"] if args.set else [])],
-        config={**vars(args), "n_envs": n_envs, "env": asdict(config)},
-        mode=wandb_mode(args.wandb),
-        dir=run_dir,
     )
+    trackers = start_trackers(args.track, info, RUNS_DIR, wandb=args.wandb)
 
     def make_env(rank: int):
         def _init():
@@ -228,7 +198,8 @@ def main():
         flush=True,
     )
     model = make_model(args.algo, train_env, config.gamma, args.seed, args.arch, args.ent_coef, device)
-    model.set_logger(Logger(folder=None, output_formats=[HumanOutputFormat(sys.stdout), WandbWriter()]))
+    writers = [HumanOutputFormat(sys.stdout), *(t.writer() for t in trackers)]
+    model.set_logger(Logger(folder=None, output_formats=writers))
     callbacks = CallbackList(
         [
             CurriculumCallback(enabled=not args.no_curriculum),
@@ -254,11 +225,15 @@ def main():
     results = evaluate(lambda obs: best.predict(obs, deterministic=True)[0], config.contract())
     (run_dir / "evaluation.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     print(json.dumps(results, indent=2, ensure_ascii=False))
-    run.summary.update({f"contract/{k}": v for k, v in results.items() if not isinstance(v, dict)})
-    run.summary.update({f"contract/outcome_{k}": v for k, v in results["outcomes"].items()})
+    summary = {f"contract/{k}": v for k, v in results.items() if not isinstance(v, dict)}
+    summary |= {f"contract/outcome_{k}": v for k, v in results["outcomes"].items()}
+    summary["train/minutes"] = (time.time() - start) / 60
+    for tracker in trackers:
+        tracker.summary(summary)
+        tracker.artifact(run_dir / "evaluation.json")
+        tracker.finish()
     train_env.close()
     eval_env.close()
-    run.finish()
 
 
 if __name__ == "__main__":

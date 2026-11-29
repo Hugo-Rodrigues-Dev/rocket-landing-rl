@@ -3,6 +3,7 @@
     uv run python -m rocket_mathis.train --algo ppo --phase 0 --steps 3000000
     uv run python -m rocket_mathis.train --algo sac --phase 0 --steps 500000 --device cuda
     uv run python -m rocket_mathis.train --algo td3 --phase 0 --steps 500000
+    uv run python -m rocket_mathis.train --algo ppo --arch grouped   # notre réseau (networks.py)
 
 Curriculum : on part d'un départ facile (difficulté 0) et on monte de 0,1 dès que
 80 % des 100 derniers épisodes d'entraînement se posent, jusqu'au départ du contrat (1).
@@ -39,6 +40,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 from rocket_mathis.config import add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import evaluate
+from rocket_mathis.networks import ARCHITECTURES, policy_kwargs
 
 RUNS_DIR = Path.cwd() / "runs"
 OUTCOMES = ("landed", "hard_landing", "crash", "water", "out_of_bounds", "timeout")
@@ -125,11 +127,12 @@ class CurriculumCallback(BaseCallback):
 # ---------------------------------------------------------------------------- modèles
 
 
-def make_model(algo: str, env, gamma: float, seed: int, net: list[int], ent_coef: float, device: str):
-    policy_kwargs = {"net_arch": net}
-    common = {"gamma": gamma, "seed": seed, "verbose": 0, "device": device}
+def make_model(algo: str, env, gamma: float, seed: int, arch: str, ent_coef: float, device: str):
+    """Algorithme `algo` avec le réseau `arch` (voir networks.py)."""
+    net = policy_kwargs(arch)
+    common = {"gamma": gamma, "seed": seed, "verbose": 0, "device": device, "policy_kwargs": net}
     if algo == "ppo":
-        policy_kwargs["log_std_init"] = -0.5  # écart-type initial 0,6 au lieu de 1 : moins de chaos au début
+        net["log_std_init"] = -0.5  # écart-type initial 0,6 au lieu de 1 : moins de chaos au début
         return PPO(
             "MlpPolicy",
             env,
@@ -140,7 +143,6 @@ def make_model(algo: str, env, gamma: float, seed: int, net: list[int], ent_coef
             gae_lambda=0.95,
             clip_range=0.2,
             ent_coef=ent_coef,  # v5 : 0,005 par défaut, sinon l'écart-type s'effondre (v4)
-            policy_kwargs=policy_kwargs,
             **common,
         )
     if algo == "td3":
@@ -156,7 +158,6 @@ def make_model(algo: str, env, gamma: float, seed: int, net: list[int], ent_coef
             tau=0.005,
             policy_delay=2,
             action_noise=noise,
-            policy_kwargs=policy_kwargs,
             **common,
         )
     return SAC(
@@ -168,7 +169,6 @@ def make_model(algo: str, env, gamma: float, seed: int, net: list[int], ent_coef
         batch_size=256,
         tau=0.005,
         ent_coef="auto",
-        policy_kwargs=policy_kwargs,
         **common,
     )
 
@@ -180,7 +180,7 @@ def main():
     parser.add_argument("--steps", type=int, default=2_000_000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--n-envs", type=int, default=None, help="par défaut : 8 pour PPO, 1 sinon")
-    parser.add_argument("--net", type=int, nargs="+", default=[256, 256], help="couches cachées")
+    parser.add_argument("--arch", choices=list(ARCHITECTURES), default="mlp", help="réseau (networks.py)")
     parser.add_argument("--no-curriculum", action="store_true", help="départs du contrat dès le début")
     parser.add_argument("--ent-coef", type=float, default=0.005, help="bonus d'entropie de PPO")
     parser.add_argument("--device", default="auto", help="auto, cpu ou cuda (le GPU n'aide que SAC et TD3)")
@@ -191,7 +191,10 @@ def main():
     torch.set_num_threads(1)  # petits réseaux : 1 thread est 2× plus rapide que la valeur par défaut
     config = config_from_args(args)
     n_envs = args.n_envs or (8 if args.algo == "ppo" else 1)
-    name = args.name or f"mathis-phase{config.phase}-{args.algo}-s{args.seed}-{time.strftime('%m%d-%H%M')}"
+    name = (
+        args.name
+        or f"mathis-phase{config.phase}-{args.algo}-{args.arch}-s{args.seed}-{time.strftime('%m%d-%H%M')}"
+    )
     run_dir = RUNS_DIR / name
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -199,7 +202,7 @@ def main():
         project="rocket-landing-rl",
         group="mathis",
         name=name,
-        tags=[f"phase{config.phase}", args.algo, *(["ablation"] if args.set else [])],
+        tags=[f"phase{config.phase}", args.algo, args.arch, *(["ablation"] if args.set else [])],
         config={**vars(args), "n_envs": n_envs, "env": asdict(config)},
         mode=wandb_mode(args.wandb),
         dir=run_dir,
@@ -220,8 +223,11 @@ def main():
     device = args.device
     if device == "auto":  # PPO avec un MLP : le CPU est plus rapide (recommandation de SB3)
         device = "cuda" if args.algo != "ppo" and torch.cuda.is_available() else "cpu"
-    print(f"{name} : {args.algo}, {n_envs} env., {device}, modifs {args.set or 'aucune'}", flush=True)
-    model = make_model(args.algo, train_env, config.gamma, args.seed, args.net, args.ent_coef, device)
+    print(
+        f"{name} : {args.algo}, réseau {args.arch}, {n_envs} env., {device}, modifs {args.set or 'aucune'}",
+        flush=True,
+    )
+    model = make_model(args.algo, train_env, config.gamma, args.seed, args.arch, args.ent_coef, device)
     model.set_logger(Logger(folder=None, output_formats=[HumanOutputFormat(sys.stdout), WandbWriter()]))
     callbacks = CallbackList(
         [

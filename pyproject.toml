@@ -1,8 +1,9 @@
 # Racine de l'espace de travail uv : elle ne contient pas de code.
-# Chaque joueur a son paquet dans players/<prenom>/ ; un seul uv.lock pour tous.
+# Chaque joueur a son paquet dans players/<prenom>/, le code commun est dans common/ ;
+# un seul uv.lock pour tous.
 
 [tool.uv.workspace]
-members = ["players/*"]
+members = ["players/*", "common"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.8"]
@@ -36,7 +37,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 # Nos paquets : rangés après les bibliothèques externes dans les imports.
 # Ajouter ici tout nouveau paquet de l'espace de travail.
 [tool.ruff.lint.isort]
-known-first-party = ["rocket_hugo", "rocket_quentin", "rocket_mathis"]
+known-first-party = ["rocket_common", "rocket_hugo", "rocket_quentin", "rocket_mathis"]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"

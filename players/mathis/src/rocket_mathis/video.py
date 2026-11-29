@@ -37,15 +37,16 @@ def _font(size: int):
     return ImageFont.load_default()
 
 
-def _camera(env: RocketLandingEnv, cam: mujoco.MjvCamera) -> None:
+def _camera(env: RocketLandingEnv, cam: mujoco.MjvCamera, smooth: float = 0.2) -> None:
     rocket = env.data.site_xpos[env._base]
     barge = env._target()
     gap = np.linalg.norm(rocket - barge)
     target_lookat = (rocket + barge) / 2 + np.array([0, 0, 4.0])
-    target_distance = max(35.0, 1.4 * gap + 15)
-    # lissage pour éviter que la caméra tremble
-    cam.lookat[:] = 0.8 * cam.lookat + 0.2 * target_lookat
-    cam.distance = 0.85 * cam.distance + 0.15 * target_distance
+    target_distance = max(35.0, 1.9 * gap + 15)  # fusée visible sous le bandeau
+    # lissage pour éviter que la caméra tremble (smooth = 1 : cadrage immédiat)
+    cam.lookat[:] = (1 - smooth) * cam.lookat + smooth * target_lookat
+    k = 1.0 if smooth >= 1 else 0.75 * smooth  # le recul suit un peu plus lentement
+    cam.distance = (1 - k) * cam.distance + k * target_distance
 
 
 def record(env, policy, seeds, title: str, fps=10, speed=2.0, size=(400, 225)) -> tuple[list, list, list]:
@@ -58,8 +59,7 @@ def record(env, policy, seeds, title: str, fps=10, speed=2.0, size=(400, 225)) -
             obs, _ = env.reset(seed=seed)
             cam = mujoco.MjvCamera()
             cam.azimuth, cam.elevation = 135, -12
-            cam.lookat[:] = (env.data.site_xpos[env._base] + env._target()) / 2
-            cam.distance = 60
+            _camera(env, cam, smooth=1.0)  # cadré dès la première image, même à 120 m
             done, step, info = False, 0, {"outcome": ""}
             while True:
                 if step % every == 0 or done:

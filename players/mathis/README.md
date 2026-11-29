@@ -6,7 +6,8 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 
 | Phase | Validée | Taux de réussite | Précision (médiane) | Vitesse au contact | Algorithme |
 |---|---|---|---|---|---|
-| 0 | | | | | |
+| 0 | ✅ (seuil 95 %) | 100 % | 0,64 m | −0,39 m/s | PPO, 1,5 M pas, 35 min sur un Mac ([modèle](models/ppo-phase0.zip)) |
+| 1 | ✅ (seuil 90 %) | 99 % | 1,28 m | −0,46 m/s | le même modèle, jamais entraîné sur la barge mobile |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -24,7 +25,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 3 | Enveloppe Gymnasium : espaces, `reset`, `step`, fins d'épisode | ✅ |
 | 4 | Récompense, vérifiée avec un contrôleur PD de référence | ✅ |
 | 5 | Premiers apprentissages : cinq versions, cinq échecs instructifs | ✅ |
-| 6 | Refonte de la récompense et de l'observation, sans versions héritées | en cours : essais courts, puis entraînements longs |
+| 6 | Refonte de la récompense et de l'observation, sans versions héritées | ✅ phases 0 et 1 validées par PPO |
 
 ## Journal visuel
 
@@ -99,7 +100,7 @@ uv run pytest players/mathis
 # environnement : gymnasium.make("rocket_mathis/RocketLanding-v0", config=EnvConfig(phase=0))
 uv run python -m rocket_mathis.train --algo ppo --steps 3000000 --n-envs 8   # entraînement : ppo, sac ou td3
 uv run python -m rocket_mathis.train --algo sac --steps 500000 --device cuda    # GPU : utile pour SAC et TD3 seulement
-uv run python -m rocket_mathis.evaluate pd --phase 0   # évaluation du contrat (pd ou random)
+uv run python -m rocket_mathis.evaluate players/mathis/models/ppo-phase0.zip --phase 1   # contrat : modèle .zip, pd ou random
 uv run python -m rocket_mathis.train --algo ppo --set gamma=0.995 w_vel=0   # ablation : n'importe quel champ de EnvConfig
 uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
 ```
@@ -165,3 +166,16 @@ PPO après 1,5 M de pas (niveau 0,4), sur les 100 départs du contrat : **1 pos�
 | PPO, difficulté 0,4 (~50 m) : eau, hors zone, posée | PPO, départs du contrat : posée (10 087), eau, hors zone |
 |---|---|
 | ![PPO 0,4](docs/captures/etape-6/ppo-difficulte-04.gif) | ![PPO contrat](docs/captures/etape-6/ppo-contrat.gif) |
+
+**Cône d'approche et repère de cap** (29/11, commit c1b6933). Deux corrections du guidage horizontal :
+- vitesse de référence : la descente ralentit puis s'arrête tant que la fusée est hors d'un cône centré sur le pont (pente 1,5, rayon 2 m) ;
+- observation exprimée dans le repère de cap de la fusée : la même situation se lit pareil quel que soit le roulis au départ.
+
+Avec le curriculum corrigé, PPO atteint le départ du contrat en 881 000 pas et se pose **100 fois sur 100** (phase 0), puis **99 sur 100** sur la barge mobile, qu'il n'a jamais vue. Ces trois changements ont été faits ensemble : les ablations (`--set heading_frame=false`, `--set ref_cone_slope=0`) restent à faire pour savoir lequel compte.
+
+TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, puis apprend à planer jusqu'au temps écoulé (100 départs du contrat sur 100 finissent en temps écoulé). Élargir le cône à 5 m ne change rien : ce n'est pas la cause.
+
+| PPO, départs du contrat : 100 / 100 | PPO, barge mobile : 99 / 100 |
+|---|---|
+| ![PPO contrat](docs/captures/etape-6/ppo-contrat-reussi.gif) | ![PPO phase 1](docs/captures/etape-6/ppo-phase1.gif) |
+

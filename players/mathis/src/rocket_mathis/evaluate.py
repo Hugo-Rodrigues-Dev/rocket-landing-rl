@@ -1,7 +1,8 @@
 """Évaluation selon le contrat : 100 épisodes, graines 10 000 à 10 099, politique déterministe.
 
-uv run python -m rocket_mathis.evaluate pd        # contrôleur PD de référence
-uv run python -m rocket_mathis.evaluate random    # actions au hasard
+uv run python -m rocket_mathis.evaluate pd                     # contrôleur PD de référence
+uv run python -m rocket_mathis.evaluate random                 # actions au hasard
+uv run python -m rocket_mathis.evaluate models/ppo-phase0.zip  # modèle SB3 entraîné
 """
 
 import argparse
@@ -56,7 +57,7 @@ def random_policy(seed: int = 0) -> Policy:
 
 def main():
     parser = argparse.ArgumentParser(description="Évaluation selon le contrat")
-    parser.add_argument("policy", choices=["pd", "random"])
+    parser.add_argument("policy", help="pd, random, ou chemin d'un modèle SB3 (.zip)")
     add_config_args(parser)
     args = parser.parse_args()
     config = config_from_args(args)
@@ -64,8 +65,12 @@ def main():
         from rocket_mathis.baseline_pd import PDController
 
         policy = PDController(config)
-    else:
+    elif args.policy == "random":
         policy = random_policy()
+    else:
+        from rocket_mathis.video import load_policy
+
+        policy = load_policy(args.policy)
     print(json.dumps(evaluate(policy, config), indent=2, ensure_ascii=False))
 
 

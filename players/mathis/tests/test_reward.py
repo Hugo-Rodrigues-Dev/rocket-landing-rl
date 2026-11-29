@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from rocket_mathis.baseline_pd import PDController
+from rocket_mathis.baseline_pd import PDController, SingleBurnController
 from rocket_mathis.config import EnvConfig
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import evaluate, random_policy
@@ -124,3 +124,11 @@ def test_pd_lands_in_phase_2_with_fuel_left():
     pd = evaluate(PDController(EnvConfig(phase=2)), EnvConfig(phase=2), range(10))
     assert pd["success_rate"] >= 0.9
     assert pd["fuel_remaining_mean_kg"] > 10.0
+
+
+def test_single_burn_lands_with_one_ignition():
+    """Le PD à un seul allumage se pose sans jamais rallumer, comme le landing burn d'un booster."""
+    config = EnvConfig(phase=2)
+    burn = evaluate(SingleBurnController(config), config, range(10_000, 10_010))
+    assert burn["success_rate"] >= 0.8
+    assert burn["ignitions_mean"] == 1.0

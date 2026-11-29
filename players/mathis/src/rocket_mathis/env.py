@@ -131,6 +131,7 @@ class RocketLandingEnv(MujocoEnv):
         self._dry_mass = float(m.body_mass[self._body])
         self._dry_inertia = m.body_inertia[self._body].copy()
         self._fuel = 0.0
+        self._ignitions, self._engine_on = 0, False
         self._full_config = self.config
         self._difficulty = 1.0
         self._mixed_band: float | None = None
@@ -192,6 +193,7 @@ class RocketLandingEnv(MujocoEnv):
         self._impact = {}
         self._steps = 0
         self._fuel = c.fuel_mass if c.has_fuel else 0.0
+        self._ignitions, self._engine_on = 0, False
         self._update_mass()
         self.engine.apply(self.data, 0.0, np.zeros(2))  # éteint, flamme cachée
         mujoco.mj_forward(self.model, self.data)
@@ -209,6 +211,8 @@ class RocketLandingEnv(MujocoEnv):
         events = {"crash": False, "water": False}
         if self._touched:
             thrust = 0.0  # moteur coupé depuis le contact, comme le Falcon 9
+        self._ignitions += thrust > 0.0 and not self._engine_on
+        self._engine_on = thrust > 0.0
         self.engine.command(thrust, gimbal)
         burn = thrust * self.model.opt.timestep / (self.config.isp * G) if self.config.has_fuel else 0.0
         self._update_barge_target(self.config.control_dt)
@@ -249,7 +253,7 @@ class RocketLandingEnv(MujocoEnv):
             "distance_to_center": math.hypot(*state.rel_pos[:2]),
             "reward_terms": {"shaping": shaping, "final": final},
             "start_difficulty": self._start_difficulty,
-            **({"fuel_remaining": self._fuel} if self.config.has_fuel else {}),
+            **({"fuel_remaining": self._fuel, "ignitions": self._ignitions} if self.config.has_fuel else {}),
             **self._impact,
         }
         if self.render_mode == "human":

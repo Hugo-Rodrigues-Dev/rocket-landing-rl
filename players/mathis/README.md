@@ -121,7 +121,7 @@ uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier
 
 Le PD module le moteur par impulsions à 60 % quand il voudrait moins (sigma-delta).
 
-**Profil de freinage.** Avec le profil linéaire des phases 0 et 1, la référence ne demande presque plus de freinage près du pont (0,25 m/s² à 1 m/s), alors que le moteur allumé freine d'au moins 1,1 m/s² : il faut couper et rallumer sans cesse. En phase 2, la référence suit donc une décélération constante, `v = √(v_min² + 2·a·h)` avec a = 2,5 m/s², tenable moteur allumé (un seul allumage, comme le Falcon 9). Le PD anticipe la décélération demandée (sans quoi il suit le freinage avec ~1,7 m/s de retard). Résultats du PD en phase 2 :
+**Profil de freinage.** Avec le profil linéaire des phases 0 et 1, la référence ne demande presque plus de freinage près du pont (0,25 m/s² à 1 m/s), alors que le moteur allumé freine d'au moins 1,1 m/s² : il faut couper et rallumer sans cesse. En phase 2, la référence suit donc une décélération constante, `v = √(v_min² + 2·a·h)` avec a = 2,5 m/s², tenable moteur allumé. Ce PD rallume pourtant 9 fois par vol (voir plus bas). Le PD anticipe la décélération demandée (sans quoi il suit le freinage avec ~1,7 m/s de retard). Résultats du PD en phase 2 :
 
 | Profil de référence | Posées | Atterrissages durs | Carburant restant |
 |---|---|---|---|
@@ -131,6 +131,25 @@ Le PD module le moteur par impulsions à 60 % quand il voudrait moins (sigma-del
 | Linéaire, PD avec anticipation | 58 % | 42 % | 3 kg |
 
 PPO (`grouped`) avec le profil linéaire plafonne au niveau 0,4 du curriculum (45 % d'atterrissages durs) ; arrêté à 1,36 M pas : **51 %** au contrat de phase 2 (20 durs, 25 à l'eau). Entraînement avec le profil de freinage en cours.
+
+**Un seul allumage** ([`SingleBurnController`](src/rocket_mathis/baseline_pd.py), `evaluate burn --phase 2`). Le PD ci-dessus pulse : il suit un champ de vitesses et rallume dès qu'il voudrait moins de 60 %. Un vrai booster, lui, tombe librement puis allume une fois. Ce second PD fait pareil :
+
+- allumage au plus tard, quand freiner jusqu'au pont demande 80 % de la poussée maximale, ou plus tôt si l'écart horizontal demande un brûlage plus long ;
+- puis la décélération constante qui amène au pont, recalculée à chaque décision.
+
+| PD (100 épisodes du contrat) | Carburant | Posées | Allumages | Carburant restant |
+|---|---|---|---|---|
+| Impulsions | 80 kg | **100 %** | 9,3 | 30,5 kg |
+| Un seul allumage | 80 kg | 90 % | **1,0** | **41,9 kg** |
+| Impulsions | 50 kg | 74 % | 8,7 | 6,2 kg |
+| Un seul allumage | 50 kg | 84 % | **1,0** | 14,6 kg |
+
+Ce que ça montre :
+
+- Un seul allumage suffit, et il consomme moins.
+- La limite est l'horizontal : seul le moteur déplace la fusée sur le côté, donc corriger 30 m d'écart demande un brûlage long (~38 kg).
+- Les échecs (10 à 15 %) sont des fusées qui touchent avec de la vitesse latérale et basculent. Ils ne dépendent plus du carburant au-delà de ~55 kg.
+- Sans RCS, la fusée allume avec l'inclinaison prise en chute libre et perd du temps à se réorienter : c'est l'argument pour avancer les RCS en phase 2 (proposition de contrat v2).
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

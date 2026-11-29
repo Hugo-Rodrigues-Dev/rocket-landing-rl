@@ -82,3 +82,46 @@ def test_curriculum_ignores_easy_successes():
         cb.locals = {"dones": [True], "infos": [{"outcome": "landed", "start_difficulty": 0.48}]}
         cb._on_step()
     assert cb.difficulty == 0.6
+
+
+def test_curriculum_judged_on_deterministic_flights():
+    """Avec judge_env, on monte sur des vols sans bruit, et seulement tous les judge_every pas."""
+    from rocket_mathis.baseline_pd import PDController
+    from rocket_mathis.config import EnvConfig
+    from rocket_mathis.env import RocketLandingEnv
+    from rocket_mathis.train import CurriculumCallback
+
+    pd = PDController()
+
+    class Fake:  # modèle SB3 piloté par le PD, qui exige le mode déterministe
+        num_timesteps = 0
+
+        def get_env(self):
+            return self
+
+        def env_method(self, *args, **kwargs):
+            pass
+
+        def record(self, *args, **kwargs):
+            pass
+
+        @property
+        def logger(self):
+            return self
+
+        def predict(self, obs, deterministic=False):
+            assert deterministic
+            return pd(obs), None
+
+    model = Fake()
+    cb = CurriculumCallback(judge_env=RocketLandingEnv(EnvConfig()), judge_episodes=3, judge_every=1_000)
+    cb.init_callback(model)
+    cb.difficulty = 0.5
+    crash = {"outcome": "crash", "start_difficulty": 0.5}  # l'entraînement bruité échoue…
+    cb.locals = {"dones": [True], "infos": [crash]}
+    model.num_timesteps = 500
+    cb.on_step()  # on_step recopie num_timesteps du modèle
+    assert cb.difficulty == 0.5  # pas encore l'heure de juger
+    model.num_timesteps = 1_000
+    cb.on_step()
+    assert cb.difficulty == 0.6  # … mais les vols déterministes se posent

@@ -5,8 +5,9 @@
     uv run python -m rocket_mathis.train --algo td3 --phase 0 --steps 500000
     uv run python -m rocket_mathis.train --algo ppo --arch grouped   # notre réseau (networks.py)
 
-Curriculum : on part d'un départ facile (difficulté 0) et on monte de 0,1 dès que
-80 % des 100 derniers épisodes d'entraînement se posent, jusqu'au départ du contrat (1).
+Curriculum : on part d'un départ facile (difficulté 0) et on monte de 0,1 dès que 80 % de
+20 vols déterministes au niveau atteint se posent (jugé tous les 20 000 pas), jusqu'au départ
+du contrat (1).
 Chaque départ tire sa difficulté entre 0 et le niveau atteint : l'agent revoit des cas faciles
 et n'oublie pas ce qu'il sait (avec des paliers stricts, PPO s'effondrait à chaque montée).
 
@@ -49,17 +50,34 @@ OUTCOMES = ("landed", "hard_landing", "crash", "water", "out_of_bounds", "timeou
 class CurriculumCallback(BaseCallback):
     """Monte la difficulté du départ quand l'agent réussit, et journalise les issues des épisodes.
 
-    Le seuil se juge sur les seuls départs de la tranche haute [d − increment, d] : les départs
-    faciles du mélange gonfleraient sinon le taux de réussite.
+    Deux façons de juger s'il faut monter :
+    - `judge_env` donné : tous les `judge_every` pas, `judge_episodes` vols **déterministes**
+      (l'action moyenne, comme à l'évaluation du contrat) au niveau atteint. En phase 2, le bruit
+      d'exploration fait clignoter le moteur (allumé / éteint) : jugé sur les épisodes
+      d'entraînement, l'agent restait bloqué à un niveau qu'il réussissait sans bruit.
+    - sinon : les 100 derniers épisodes d'entraînement de la tranche haute [d − increment, d]
+      (les départs faciles du mélange gonfleraient le taux de réussite).
     """
 
-    def __init__(self, enabled: bool = True, threshold=0.8, increment=0.1, window=100):
+    def __init__(
+        self,
+        enabled: bool = True,
+        threshold=0.8,
+        increment=0.1,
+        window=100,
+        judge_env: RocketLandingEnv | None = None,
+        judge_episodes=20,
+        judge_every=20_000,
+    ):
         super().__init__()
         self.enabled = enabled
         self.threshold, self.increment = threshold, increment
         self.recent = deque(maxlen=window)  # toutes les issues, pour le suivi
         self.top = deque(maxlen=window)  # tranche haute, pour monter de niveau
         self.difficulty = 0.0 if self.enabled else 1.0
+        self.judge_env, self.judge_episodes, self.judge_every = judge_env, judge_episodes, judge_every
+        self._next_judge = judge_every
+        self._judge_seed = 2_000_000  # loin des graines d'entraînement et de celles du contrat
 
     def _set(self):
         self.training_env.env_method("set_difficulty", self.difficulty, mixed_band=self.increment)
@@ -67,6 +85,33 @@ class CurriculumCallback(BaseCallback):
     def _on_training_start(self):
         if self.enabled:  # sinon : départs du contrat, config inchangé
             self._set()
+
+    def _judge(self) -> float:
+        """Taux de réussite de vols déterministes au niveau atteint (haut de la tranche)."""
+        env = self.judge_env
+        env.set_difficulty(self.difficulty)
+        landed = 0
+        for _ in range(self.judge_episodes):
+            obs, _ = env.reset(seed=self._judge_seed)
+            self._judge_seed += 1
+            done = False
+            while not done:
+                action, _ = self.model.predict(obs, deterministic=True)
+                obs, _, terminated, truncated, info = env.step(action)
+                done = terminated or truncated
+            landed += info["outcome"] == "landed"
+        return landed / self.judge_episodes
+
+    def _ready(self) -> bool:
+        if self.judge_env is None:
+            full = len(self.top) == self.top.maxlen
+            return full and sum(self.top) / len(self.top) >= self.threshold
+        if self.num_timesteps < self._next_judge:
+            return False
+        self._next_judge = self.num_timesteps + self.judge_every
+        success = self._judge()
+        self.logger.record("curriculum/judge_success", success)
+        return success >= self.threshold
 
     def _on_step(self) -> bool:
         for done, info in zip(self.locals["dones"], self.locals["infos"], strict=True):
@@ -82,12 +127,7 @@ class CurriculumCallback(BaseCallback):
         self.logger.record("curriculum/difficulty", self.difficulty)
         if self.top:
             self.logger.record("curriculum/top_band_success", sum(self.top) / len(self.top))
-        if (
-            self.enabled
-            and self.difficulty < 1.0
-            and len(self.top) == self.top.maxlen
-            and sum(self.top) / len(self.top) >= self.threshold
-        ):
+        if self.enabled and self.difficulty < 1.0 and self._ready():
             self.difficulty = round(min(1.0, self.difficulty + self.increment), 2)
             self._set()
             self.top.clear()
@@ -203,7 +243,7 @@ def main():
     model.set_logger(Logger(folder=None, output_formats=writers))
     callbacks = CallbackList(
         [
-            CurriculumCallback(enabled=not args.no_curriculum),
+            CurriculumCallback(enabled=not args.no_curriculum, judge_env=RocketLandingEnv(config)),
             EvalCallback(
                 eval_env,
                 n_eval_episodes=20,

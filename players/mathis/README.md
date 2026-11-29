@@ -173,7 +173,7 @@ PPO après 1,5 M de pas (niveau 0,4), sur les 100 départs du contrat : **1 pos�
 
 Avec le curriculum corrigé, PPO atteint le départ du contrat en 881 000 pas et se pose **100 fois sur 100** (phase 0), puis **99 sur 100** sur la barge mobile, qu'il n'a jamais vue. Ces trois changements ont été faits ensemble : les ablations (`--set heading_frame=false`, `--set ref_cone_slope=0`) restent à faire pour savoir lequel compte.
 
-TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, puis apprend à planer jusqu'au temps écoulé (100 départs du contrat sur 100 finissent en temps écoulé). Élargir le cône à 5 m ne change rien : ce n'est pas la cause.
+TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, puis apprend à planer jusqu'au temps écoulé (100 départs du contrat sur 100 finissent en temps écoulé). Élargir le cône à 5 m ne change rien : ce n'est pas la cause. Autre graine : même scénario (80 % au niveau 0,1, puis déclin et vol stationnaire). Sans repère de cap : TD3 oscille (de 84 % à 28 %, puis remonte à 79 %) sans s'effondrer, atteint 0,2 en 133 000 pas, 1 posé sur 100 au contrat. TD3 est instable dans les deux cas ; le repère de cap semble l'aggraver (2 effondrements sur 2, contre 0 sur 1), à confirmer sur plus de graines.
 
 | PPO, départs du contrat : 100 / 100 | PPO, barge mobile : 99 / 100 |
 |---|---|

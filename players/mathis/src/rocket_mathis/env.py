@@ -19,6 +19,8 @@ Récompense : R = γ·Φ(s') − Φ(s) + R_fin (voir EnvConfig). Φ guide vers l
 R_fin vaut +100 (+50 au centre) si posée, −100 si échec.
 """
 
+import math
+
 import mujoco
 import numpy as np
 from gymnasium import spaces
@@ -308,8 +310,13 @@ class RocketLandingEnv(MujocoEnv):
 
         Vitesse réimposée à chaque sous-pas : la fusée qui se pose ne doit pas pousser la barge.
         """
-        step = _clip_norm(self._barge_target - self._barge_vel, self.config.barge_max_accel * dt)
-        self._barge_vel = self._barge_vel + step
+        # Calcul en flottants Python : appelé à chaque sous-pas, numpy y coûtait cher.
+        vx, vy = self._barge_vel
+        dx, dy = self._barge_target[0] - vx, self._barge_target[1] - vy
+        norm, max_step = math.hypot(dx, dy), self.config.barge_max_accel * dt
+        if norm > max_step:
+            dx, dy = dx * max_step / norm, dy * max_step / norm
+        self._barge_vel = np.array([vx + dx, vy + dy])
         self.data.qvel[self._barge_dofs] = self._barge_vel
 
 

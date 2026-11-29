@@ -121,7 +121,7 @@ uv run python -m rocket_mathis.video <modèle.zip> --variant v4 --difficulty 0 -
 - Observation de 21 valeurs, action de 3 valeurs dans [−1, 1] : détail en tête de `env.py`. Une action nulle donne poussée = poids.
 - Position mesurée au bas des pieds : altitude 0 = posée.
 - Fins d'épisode du contrat dans `info["outcome"]`, avec la vitesse et l'inclinaison au premier contact.
-- `check_env` passe, même graine = même épisode. Environ 1 600 pas/s sur un cœur, après avoir sorti du sous-pas le calcul de la direction de poussée et du décor.
+- `check_env` passe, même graine = même épisode. Sur un cœur, à poussée constante, environ 2 000 décisions/s. La physique MuJoCo ne prend que 12 % du temps, le reste est du Python exécuté à chaque sous-pas. Remplacer `np.cross` par les fonctions C de MuJoCo (`mju_cross`…) a rendu l'environnement ×2,6 plus rapide, à trajectoires identiques.
 
 ### Étape 4 : récompense et PD ([`baseline_pd.py`](src/rocket_mathis/baseline_pd.py), [`evaluate.py`](src/rocket_mathis/evaluate.py))
 

@@ -50,6 +50,11 @@ class Engine:
         # MuJoCo marque ces géométries « orientées comme le corps » et ignorerait alors geom_quat.
         model.geom_sameframe[[self.nozzle, self.flame]] = 0
         self._thrust_body = np.zeros(3)  # poussée commandée, repère fusée
+        self._on = False
+        # tampons réutilisés par push(), appelée à chaque sous-pas
+        self._force = np.zeros(3)
+        self._lever = np.zeros(3)
+        self._torque = np.zeros(3)
 
     def command(self, thrust: float, gimbal) -> None:
         """Fixe la commande (une fois par décision de l'agent) et met à jour le décor."""
@@ -57,16 +62,22 @@ class Engine:
         gimbal = np.clip(np.asarray(gimbal, dtype=float), -GIMBAL_MAX, GIMBAL_MAX)
         u = thrust_direction(gimbal)
         self._thrust_body = thrust * u
+        self._on = thrust > 0.0
         self._update_visuals(gimbal, u, thrust / T_MAX)
 
     def push(self, data: mujoco.MjData) -> None:
         """Applique la commande courante. À appeler avant chaque mj_step, car la fusée tourne."""
         # Force dans le repère du monde, appliquée au pivot : MuJoCo l'attend au centre de masse,
         # on ajoute donc le couple r × F (r = pivot - centre de masse).
-        force = data.xmat[self.body].reshape(3, 3) @ self._thrust_body
-        lever = data.site_xpos[self.site] - data.xipos[self.body]
-        data.xfrc_applied[self.body, :3] = force
-        data.xfrc_applied[self.body, 3:] = np.cross(lever, force)
+        # Fonctions C de MuJoCo plutôt que numpy : np.cross coûtait plus que la physique elle-même.
+        if not self._on:
+            data.xfrc_applied[self.body] = 0.0
+            return
+        mujoco.mju_mulMatVec(self._force, data.xmat[self.body].reshape(3, 3), self._thrust_body)
+        mujoco.mju_sub3(self._lever, data.site_xpos[self.site], data.xipos[self.body])
+        mujoco.mju_cross(self._torque, self._lever, self._force)
+        data.xfrc_applied[self.body, :3] = self._force
+        data.xfrc_applied[self.body, 3:] = self._torque
 
     def apply(self, data: mujoco.MjData, thrust: float, gimbal) -> None:
         """Raccourci : command() puis push()."""

@@ -13,11 +13,24 @@ la tuyère dans les cinq phases. En phase 4, les modèles entraînés sur
 cette phase corrigent aussi les trois axes du RCS. La commande de base
 vient du pilote dans chaque cas.
 
+Pour rejouer un modèle de phase 4 sur une phase précédente, on conserve
+ses 31 entrées. Les grandeurs absentes sont remplacées par du vent et
+des vitesses nuls, un pont horizontal et zéro carburant dans les phases
+sans réservoir. Les trois sorties RCS sont ignorées tant que le simulateur
+ne dispose pas de ces actionneurs. Les poids restent gelés.
+
 | Politique de référence | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
 |---|---:|---:|---:|---:|---:|
 | Pilote seul | 100/100 | 100/100 | 100/100 | 95/100 | 98/100 |
 | SAC résiduel initial, entraîné en phase 0 | 100/100 | 99/100 | 100/100 | 96/100 | 98/100 |
 | PPO résiduel initial, entraîné en phase 0 | 100/100 | 100/100 | 100/100 | 95/100 | 98/100 |
+| SAC résiduel entraîné en phase 4 | 100/100 | 100/100 | 100/100 | 92/100 | 97/100 |
+| PPO résiduel entraîné en phase 4 | 100/100 | 100/100 | 100/100 | 95/100 | 98/100 |
+
+Les deux modèles entraînés en phase 4 valident les cinq phases avec les
+mêmes poids. En phase 3, SAC compte six sorties de zone et deux délais
+écoulés. PPO compte cinq sorties de zone. Les rapports par départ sont
+conservés dans `runs/p4-transfer/`.
 
 ### Résultats officiels de phase 4
 
@@ -44,8 +57,8 @@ uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo pil
 foreach ($algo in 'sac', 'ppo') {
     foreach ($phase in 0..4) {
         uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --phase $phase --policy-phase 0 --model "players/quentin/models/$algo-residual-p0.zip" --split official
+        uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --phase $phase --policy-phase 4 --model "players/quentin/models/$algo-residual-p4.zip" --split official
     }
-    uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo $algo --phase 4 --policy-phase 4 --model "players/quentin/models/$algo-residual-p4.zip" --split official
 }
 ```
 
@@ -392,6 +405,116 @@ Avec la normalisation du premier checkpoint, le réseau SAC tardif
 remonte de 0/20 à 1/20 au palier 0,50. Le réseau PPO tardif remonte
 également de 0/20 à 1/20 au palier 0,20. La perte de performance de ces
 deux réseaux persiste donc avec les anciennes statistiques à l’évaluation.
+
+### Prolonger le curriculum PPO en commande directe
+
+L’essai de phase 0 utilise notre curriculum `intermediate`, avec une
+promotion à 16 poses sur 20 et 20 % de départs du palier précédent.
+Le réseau choisit les trois commandes appliquées dans MuJoCo. On compare
+les recettes historiques `progress`, avec et sans coût du temps, à deux
+essais PPO plus longs. Le premier poursuit la graine 1 de `progress`
+avec un coût de 0,05 par décision au-delà de ses 750 000 décisions. Le
+second entraîne trois réseaux à partir de poids aléatoires avec le
+potentiel `approach` et le même coût du temps. Ce potentiel prend aussi
+en compte la vitesse, la rotation et l’inclinaison à proximité du pont.
+
+Les nouveaux essais utilisent quatre simulateurs par réseau. PPO conserve
+2 000 transitions par collecte au total, avec dix passes d’optimisation.
+La reprise recharge les poids, l’optimiseur, la normalisation et le palier.
+Elle relance les simulateurs à partir de la graine d’entraînement.
+
+```powershell
+foreach ($seed in 0, 1, 2) {
+    uv run --locked python -m rocket_quentin.ppo.train_ppo --phase 0 --seed $seed --steps 1200000 --reward approach --step-cost 0.05 --curriculum intermediate --previous-level-share 0.2 --eval-every 10000 --probe-every 150000 --probe-levels 0.2 0.5 1.0 --num-envs 4 --run-root players/quentin/runs/lpa
+}
+$historique = Get-ChildItem 'players/quentin/runs/c1128-153602' -Directory -Filter '*-s1-*' | Select-Object -First 1
+uv run --locked python -m rocket_quentin.ppo.train_ppo --phase 0 --seed 1 --steps 450000 --resume $historique.FullName --reward progress --step-cost 0.05 --curriculum intermediate --previous-level-share 0.2 --eval-every 10000 --probe-every 50000 --probe-levels 0.2 0.5 1.0 --num-envs 4 --run-root players/quentin/runs/lpr
+```
+
+Un essai exploratoire reprend deux idées d’Hugo dans notre simulateur.
+Il exprime les écarts et les vitesses horizontales dans le repère de la
+fusée et limite les angles de tuyère à ±3°. Le réseau garde le contrôle
+des trois commandes et commence avec une exploration plus faible.
+Chaque graine (0 et 1) apprend pendant 360 000 décisions avec `approach`,
+le même curriculum et deux simulateurs en parallèle. Le script local est
+conservé dans `runs/lpcmp/hugo_variant.py`.
+
+Sur chaque recette, les checkpoints sont départagés par les réussites sur
+les 20 départs complets de développement, puis par les réussites au palier
+0,50 et la précision au centre sur les poses complètes. Les 100 départs
+officiels sont évalués après ce choix. Les quatre candidats historiques
+(SAC et PPO, avec ou sans coût) ont fait 0/100. Avec le pilote dans la
+boucle, nos deux modèles résiduels de phase 0 obtenaient 100/100.
+
+| Recette en commande directe | Budget par graine | Meilleure sauvegarde au palier 0,50 | Meilleure sauvegarde à 80–120 m | Candidat sur le test officiel |
+|---|---:|---:|---:|---:|
+| SAC `progress` | 750 000 | 19/20 | 1/20 | 0/100 |
+| SAC `progress` avec coût | 750 000 | 20/20 | 0/20 | 0/100 |
+| PPO `progress` | 750 000 | 6/20 | 0/20 | 0/100 |
+| PPO `progress` avec coût | 750 000 | 18/20 | 1/20 | 0/100 |
+| PPO repris avec `progress` et coût | 1 200 000 | 20/20 | 0/20 | 2/100 |
+| PPO `approach` avec coût | 1 200 000 | 20/20 | 0/20 | 0/100 |
+| PPO avec repère de la fusée | 360 000 | 5/20 | 0/20 | 0/100 |
+
+Les colonnes sur 20 résument les maxima sur les graines et les sauvegardes
+pour chaque difficulté. Les finaux `approach` donnent 0, 20 et 0 poses
+sur 20 au palier 0,50. Les courbes, les résultats par graine et les
+références des checkpoints sont conservés dans `runs/lpcmp/`.
+
+La reprise PPO `progress` a terminé à 1 200 000 décisions cumulées.
+Sa sauvegarde retenue, à 1 050 000 décisions, réussit 2 départs complets
+sur 100 (graines 10043 et 10053). Elle réussissait 0/20 sur le lot complet
+de développement. Au palier 0,50, un contrôle dédié utilise
+100 autres départs (32600 à 32699). Les sauvegardes choisies pour cette
+difficulté obtiennent 100/100 pour SAC avec coût (750 000 décisions),
+96/100 pour PPO avec coût (700 000), 98/100 pour la reprise PPO (1 100 000)
+et 99/100 pour le meilleur PPO `approach` (1 200 000).
+
+Hugo rapporte aussi des poses en commande directe à difficulté réduite.
+Il travaille dans le repère de la fusée et limite la tuyère à ±3°.
+Les candidats directs documentés restent à 0/20 sur les départs complets
+de développement. Son score de 98/100 par algorithme concerne le RL résiduel.
+[Fiche de phase 0 d’Hugo](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/blob/e3a8a102cb21a297e058b2fccfcae959a7e9e26b/players/hugo/comparaisons/phase-0.md#curriculum-3d-sans-pilote)
+
+#### Repartir de poids aléatoires avec PPO
+
+On reprend la recette `progress` avec coût du temps et le curriculum
+`intermediate`. Les graines 1, 11 et 21 partent chacune d’un réseau et
+d’une normalisation neufs. Le budget est de 1 200 000 décisions par graine,
+avec quatre simulateurs par réseau durant toute la collecte. La reprise
+historique avait commencé avec un seul simulateur, puis était passée à
+quatre après 750 000 décisions.
+
+```powershell
+foreach ($seed in 1, 11, 21) {
+    uv run --locked python -m rocket_quentin.ppo.train_ppo --phase 0 --seed $seed --steps 1200000 --reward progress --step-cost 0.05 --curriculum intermediate --previous-level-share 0.2 --eval-every 10000 --probe-every 150000 --probe-levels 0.2 0.5 1.0 --num-envs 4 --run-root players/quentin/runs/lpf
+}
+```
+
+Une variante exploratoire ouvre progressivement la hauteur de départ,
+puis élargit l’écart horizontal à hauteur complète. Les paliers suivent
+un calendrier fixé à l’avance. À partir de 480 000 décisions, 80 % des
+nouveaux épisodes sont tirés dans les conditions complètes du contrat.
+Le réseau reçoit des observations dans le repère de la fusée et choisit
+les trois commandes, avec une tuyère bornée à ±3°. Les écarts aux vitesses
+visées, l’attitude et la rotation interviennent dans la récompense. Les
+deux graines apprennent 600 000 décisions. Le script local est dans
+`runs/lpcmp/staged_direct.py`.
+
+| Méthode depuis zéro | Graine | Meilleur checkpoint au palier 0,50 | Poses officielles du modèle final | Contacts trop rapides sur le lot officiel |
+|---|---:|---:|---:|---:|
+| `progress` avec coût | 1 | 0/20 | 0/100 | 0 |
+| `progress` avec coût | 11 | 9/20 | 0/100 | 0 |
+| `progress` avec coût | 21 | 2/20 | 0/100 | 0 |
+| Hauteur puis écart | 41 | 0/20 | 0/100 | 23 |
+| Hauteur puis écart | 51 | 0/20 | 0/100 | 68 |
+
+Les candidats choisis sur le lot de développement font aussi 0/100
+pour les deux recettes. Le calendrier hauteur puis écart permet à la
+graine 51 d’atteindre le pont régulièrement. Sa vitesse verticale moyenne
+au premier contact est de 5,13 m/s, au-delà du seuil de 2 m/s pour une
+pose dure. Les cinq résultats officiels et les trajectoires d’apprentissage
+sont dans `runs/lpcmp/`.
 
 ## Apprentissage par renforcement avec SAC
 

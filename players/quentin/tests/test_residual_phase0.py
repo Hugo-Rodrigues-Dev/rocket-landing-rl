@@ -63,6 +63,36 @@ def test_phase_four_policy_corrects_the_rcs_with_the_engine_off(monkeypatch):
         experiment.close()
 
 
+@pytest.mark.parametrize("phase", range(4))
+@pytest.mark.parametrize("direct_share", (0.0, 1.0))
+def test_phase_four_policy_transfers_to_earlier_phases(phase, direct_share):
+    base = phase0.ResidualPhase0(direct_share, phase=phase)
+    transfer = phase0.ResidualPhase0(direct_share, phase=phase, policy_phase=4)
+    try:
+        original, _ = base.reset(seed=7200)
+        observation, _ = transfer.reset(seed=7200)
+        state = transfer.pilot_observation
+        assert observation.shape == (31,)
+        assert transfer.action_space.shape == (6,)
+        np.testing.assert_array_equal(observation[:15], original[:15])
+        np.testing.assert_array_equal(observation[15:17], state[15:17] / 20 if phase >= 1 else [0, 0])
+        assert observation[17] == (1.0 if phase >= 2 else 0.0)
+        np.testing.assert_array_equal(observation[18:21], state[18:21] if phase >= 3 else [0, 0, 1])
+        np.testing.assert_array_equal(observation[21:24], state[21:24] / 2 if phase >= 3 else [0, 0, 0])
+        assert observation[24] == (state[24] / 20 if phase >= 3 else 0)
+        np.testing.assert_array_equal(observation[25:27], [0, 0])
+        np.testing.assert_array_equal(observation[-4:], original[-4:])
+
+        base.step([0.9, 0.5, -0.5])
+        _, _, _, _, info = transfer.step([0.9, 0.5, -0.5, 1, -1, 1])
+        np.testing.assert_array_equal(transfer.env.data.qpos, base.env.data.qpos)
+        np.testing.assert_array_equal(transfer.env.data.qvel, base.env.data.qvel)
+        assert "abs_rcs_delta_nm" not in info
+    finally:
+        base.close()
+        transfer.close()
+
+
 @pytest.mark.parametrize(
     ("direct_share", "pilot", "expected"),
     [

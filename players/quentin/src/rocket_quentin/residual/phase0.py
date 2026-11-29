@@ -22,8 +22,8 @@ class ResidualPhase0(gym.Wrapper):
     def __init__(self, direct_share: float = 0.0, *, phase: int = 0, policy_phase: int = 0):
         if not 0.0 <= direct_share <= 1.0:
             raise ValueError("La part de commande directe doit être comprise entre 0 et 1.")
-        if policy_phase not in (0, 4) or policy_phase > phase:
-            raise ValueError("Une politique de phase 4 doit être jouée dans le simulateur de phase 4.")
+        if policy_phase not in (0, 4):
+            raise ValueError("La politique doit utiliser l’interface de phase 0 ou 4.")
         if phase == 4 and policy_phase == 0 and direct_share == 1.0:
             raise ValueError("La politique de phase 0 ne commande pas le RCS de phase 4.")
         env = RocketLandingEnv(phase=phase)
@@ -65,7 +65,14 @@ class ResidualPhase0(gym.Wrapper):
         state_parts = [position / 100, velocity / 20, body_x, body_z, state[6:9] / 2]
         if self.policy_phase == 4:
             state_parts.extend(
-                [state[15:17] / 20, state[17:18] / 80, state[18:21], state[21:24] / 2, state[24:27] / 20]
+                [
+                    state[15:17] / 20 if self.phase >= 1 else (0, 0),
+                    state[17:18] / 80 if self.phase >= 2 else (0,),
+                    state[18:21] if self.phase >= 3 else (0, 0, 1),
+                    state[21:24] / 2 if self.phase >= 3 else (0, 0, 0),
+                    state[24:25] / 20 if self.phase >= 3 else (0,),
+                    state[25:27] / 20 if self.phase >= 4 else (0, 0),
+                ]
             )
         return np.concatenate((*state_parts, state[-4:])).astype(np.float32)
 
@@ -77,6 +84,7 @@ class ResidualPhase0(gym.Wrapper):
         action = np.asarray(action)
         if action.shape != self.action_space.shape:
             raise ValueError(f"Forme d'action attendue : {self.action_space.shape}.")
+        action = action[: self.env.action_space.shape[0]]
         command = action
         delta = None
         if self.direct_share < 1.0:
@@ -84,9 +92,9 @@ class ResidualPhase0(gym.Wrapper):
                 command = np.asarray(lateral_action(self.pilot_observation), dtype=np.float64)
             else:
                 command = np.asarray(reference_action(self.pilot_observation, self.phase), dtype=np.float64)
-            controlled = command[: len(self.residual_scale)]
+            controlled = command[: len(action)]
             base = controlled.copy()
-            residual = np.clip(base + self.residual_scale * action, -1.0, 1.0)
+            residual = np.clip(base + self.residual_scale[: len(action)] * action, -1.0, 1.0)
             if base[0] == -1.0:
                 residual[:3] = base[:3]
             controlled[:] = (1 - self.direct_share) * residual + self.direct_share * action
@@ -102,6 +110,6 @@ class ResidualPhase0(gym.Wrapper):
             reward += 10 * exp(-distance) - 2 * abs(info.get("impact_speed_m_s", 0.0))
         info["distance_to_center_m"] = distance
         info["correction_norm"] = float(np.linalg.norm(delta)) if delta is not None else None
-        if self.policy_phase == 4 and delta is not None:
+        if self.phase == self.policy_phase == 4 and delta is not None:
             info["abs_rcs_delta_nm"] = (np.abs(delta[3:]) * RCS_TORQUE_LIMITS).tolist()
         return observation, reward, terminated, truncated, info

@@ -47,7 +47,7 @@ def evaluate(
     policy, seeds: range, direct_share: float = 0.0, *, phase: int = 0, policy_phase: int = 0
 ) -> dict:
     env = ResidualPhase0(direct_share, phase=phase, policy_phase=policy_phase)
-    measure_rcs = policy_phase == 4 and direct_share < 1.0
+    measure_rcs = phase == policy_phase == 4 and direct_share < 1.0
     episodes = []
     try:
         for seed in seeds:
@@ -252,8 +252,8 @@ def main() -> None:
             parser.error("Indique un modèle ou des candidats pour PPO et SAC, ou utilise le pilote seul.")
         if args.algo == "pilot" and args.direct_share:
             parser.error("Le pilote seul utilise une part de commande directe nulle.")
-        if args.policy_phase == 4 and (args.phase != 4 or args.algo == "pilot"):
-            parser.error("Une politique de phase 4 requiert un modèle en phase 4.")
+        if args.policy_phase == 4 and args.algo == "pilot":
+            parser.error("--policy-phase 4 requiert un modèle PPO ou SAC.")
         if args.phase == 4 and args.policy_phase == 0 and args.direct_share == 1.0:
             parser.error("La politique de phase 0 ne commande pas le RCS de phase 4.")
         if args.checkpoint_steps is not None and (not args.candidates or min(args.checkpoint_steps) < 0):

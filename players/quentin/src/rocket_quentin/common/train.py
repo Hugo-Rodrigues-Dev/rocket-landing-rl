@@ -1,7 +1,7 @@
 """Entraînement à difficulté fixe ou par paliers dans le simulateur."""
 
 from argparse import ArgumentParser
-from json import dumps
+from json import dumps, loads
 from math import isfinite
 from pathlib import Path
 from tempfile import mkdtemp
@@ -9,7 +9,7 @@ from tempfile import mkdtemp
 import torch
 import wandb
 from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNormalize
 
 from rocket_quentin.common.env import CURRICULUM_POWER, EASY_START, OBSERVATION_SIZES, RocketLandingEnv
 from rocket_quentin.common.evaluation import (
@@ -45,6 +45,7 @@ class CurriculumCallback(BaseCallback):
         phase: int = 0,
         altitude_only=False,
         previous_level_share=0.0,
+        initial_level=0,
     ):
         super().__init__()
         self.eval_every = eval_every
@@ -56,7 +57,7 @@ class CurriculumCallback(BaseCallback):
         self.previous_level_share = previous_level_share
         self.run = run
         self.run_dir = run_dir
-        self.level = 0
+        self.level = initial_level
         self.history = []
 
     def _on_step(self) -> bool:
@@ -175,6 +176,8 @@ def train(algorithm, settings: dict) -> None:
     parser.add_argument("--probe-levels", type=float, nargs="+", default=[0.2, 0.3])
     parser.add_argument("--wandb", choices=("offline", "disabled"), default="offline")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--num-envs", type=int, default=1, help="simulateurs parallèles pour PPO")
+    parser.add_argument("--resume", type=Path, help="dossier d’un run PPO à poursuivre avec --steps de plus")
     parser.add_argument("--run-root", default=f"players/quentin/runs/{name}")
     args = parser.parse_args()
     if args.device == "cuda" and not torch.cuda.is_available():
@@ -188,6 +191,13 @@ def train(algorithm, settings: dict) -> None:
         parser.error(f"--steps doit être un multiple de {rollout_steps} avec {name.upper()}.")
     if args.probe_every < 0:
         parser.error("--probe-every doit être positif ou nul.")
+    if args.num_envs < 1 or (name != "ppo" and args.num_envs != 1):
+        parser.error("--num-envs est réservé à PPO et doit être positif.")
+    if any(interval % args.num_envs for interval in (rollout_steps, args.eval_every, args.probe_every)):
+        parser.error("--num-envs doit diviser la taille d’une collecte et les intervalles d’évaluation.")
+    settings = {**settings}
+    if name == "ppo":
+        settings["n_steps"] = rollout_steps // args.num_envs
     if any(not 0.0 <= level <= 1.0 for level in args.probe_levels):
         parser.error("--probe-levels doit contenir des difficultés entre 0 et 1.")
     if args.fixed_difficulty is None:
@@ -207,6 +217,26 @@ def train(algorithm, settings: dict) -> None:
     if args.seed < 0 or any(args.seed in seeds for seeds in reserved_seeds):
         parser.error("Choisis une graine positive ou nulle en dehors des plages réservées à l'évaluation.")
 
+    initial_level = previous_steps = 0
+    if args.resume:
+        if name != "ppo":
+            parser.error("--resume est réservé à PPO.")
+        try:
+            previous = loads((args.resume / "config.json").read_text(encoding="utf-8"))
+            history = loads((args.resume / "curriculum.json").read_text(encoding="utf-8"))
+            initial_level = levels.index(history[-1]["next_difficulty"])
+            previous_steps = previous.get("previous_steps", 0) + history[-1]["steps"]
+        except (OSError, ValueError, IndexError, KeyError) as error:
+            parser.error(f"Dossier de reprise invalide : {error}")
+        if previous.get("algorithm") != name or tuple(previous.get("curriculum_levels", ())) != levels:
+            parser.error("Le run de reprise doit utiliser PPO et les mêmes paliers.")
+        for key in ("phase", "seed", "reward", "step_cost", "altitude_only", "previous_level_share"):
+            if previous.get(key) != getattr(args, key):
+                parser.error(f"Le run de reprise utilise une autre valeur pour {key}.")
+        for name_in_run in ("model.zip", "vec_normalize.pkl"):
+            if not (args.resume / name_in_run).is_file():
+                parser.error(f"Fichier de reprise manquant : {name_in_run}.")
+
     runs_dir = Path(args.run_root)
     runs_dir.mkdir(parents=True, exist_ok=True)
     variant = f"{args.curriculum}-altitude" if args.altitude_only else args.curriculum
@@ -225,6 +255,8 @@ def train(algorithm, settings: dict) -> None:
     print(f"Résultats : {run_dir}", flush=True)
     config = {
         **vars(args),
+        "resume": str(args.resume) if args.resume else None,
+        "previous_steps": previous_steps,
         "algorithm": name,
         **settings,
         "easy_start": EASY_START,
@@ -238,8 +270,13 @@ def train(algorithm, settings: dict) -> None:
 
     def make_training_env():
         base_env = RocketLandingEnv(
-            start_difficulty=levels[0], altitude_only=args.altitude_only, phase=args.phase
+            start_difficulty=levels[initial_level], altitude_only=args.altitude_only, phase=args.phase
         )
+        if args.previous_level_share and initial_level:
+            base_env.set_start_difficulty(levels[initial_level - 1])
+            base_env.set_start_difficulty(
+                levels[initial_level], previous_level_share=args.previous_level_share
+            )
         if args.reward == "approach":
             base_env = ProgressReward(base_env, approach_potential)
         elif args.reward == "progress":
@@ -249,8 +286,16 @@ def train(algorithm, settings: dict) -> None:
         return base_env
 
     torch.set_num_threads(1)
-    env = VecNormalize(DummyVecEnv([make_training_env]), norm_reward=False)
+    factories = [make_training_env] * args.num_envs
+    vector_env = (
+        DummyVecEnv(factories) if args.num_envs == 1 else SubprocVecEnv(factories, start_method="spawn")
+    )
     try:
+        env = (
+            VecNormalize.load(args.resume / "vec_normalize.pkl", vector_env)
+            if args.resume
+            else VecNormalize(vector_env, norm_reward=False)
+        )
         with wandb.init(
             project="rocket-landing-rl",
             group="quentin",
@@ -260,7 +305,12 @@ def train(algorithm, settings: dict) -> None:
             dir=str(run_dir),
             config=config,
         ) as run:
-            model = algorithm("MlpPolicy", env, seed=args.seed, device=args.device, **settings)
+            if args.resume:
+                model = algorithm.load(
+                    args.resume / "model.zip", env=env, seed=args.seed, device=args.device, **settings
+                )
+            else:
+                model = algorithm("MlpPolicy", env, seed=args.seed, device=args.device, **settings)
             curriculum = CurriculumCallback(
                 args.eval_every,
                 args.steps,
@@ -271,6 +321,7 @@ def train(algorithm, settings: dict) -> None:
                 phase=args.phase,
                 altitude_only=args.altitude_only,
                 previous_level_share=args.previous_level_share,
+                initial_level=initial_level,
             )
             callbacks = [TrainingStatsCallback(args.eval_every, args.steps, run_dir)]
             if args.probe_every:
@@ -281,4 +332,4 @@ def train(algorithm, settings: dict) -> None:
             model.save(run_dir / "model.zip")
             env.save(run_dir / "vec_normalize.pkl")
     finally:
-        env.close()
+        vector_env.close()

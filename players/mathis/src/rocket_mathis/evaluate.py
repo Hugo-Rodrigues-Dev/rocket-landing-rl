@@ -22,7 +22,7 @@ Policy = Callable[[np.ndarray], np.ndarray]
 
 def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS) -> dict:
     env = RocketLandingEnv(config)
-    outcomes, returns, distances, impact_speeds, impact_tilts = Counter(), [], [], [], []
+    outcomes, returns, distances, impact_speeds, impact_tilts, fuel = Counter(), [], [], [], [], []
     for seed in seeds:
         obs, _ = env.reset(seed=seed)
         total, done = 0.0, False
@@ -34,6 +34,8 @@ def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS) 
         returns.append(total)
         if info["is_success"]:
             distances.append(info["distance_to_center"])
+            if "fuel_remaining" in info:
+                fuel.append(info["fuel_remaining"])
         if "impact_speed" in info:
             impact_speeds.append(info["impact_speed"])
             impact_tilts.append(info["impact_tilt_deg"])
@@ -46,6 +48,7 @@ def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS) 
         "impact_speed_mean": float(np.mean(impact_speeds)) if impact_speeds else None,
         "impact_tilt_mean_deg": float(np.mean(impact_tilts)) if impact_tilts else None,
         "return_mean": float(np.mean(returns)),
+        "fuel_remaining_mean_kg": float(np.mean(fuel)) if fuel else None,  # contrat : phase 2 et au-delà
         "outcomes": dict(outcomes),
     }
 

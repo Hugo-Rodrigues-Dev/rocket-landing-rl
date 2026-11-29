@@ -14,10 +14,13 @@ tourné autour de la verticale pour suivre l'axe x de la fusée (EnvConfig.headi
     [21:24] écart de la vitesse [3:6] à la vitesse de référence v_ref     ÷ 10 m/s
     [24]    altitude en échelle log : lisible au mètre près, à 1 m comme à 100 m
     [25]    temps restant (1 → 0) : le temps écoulé est un échec, l'agent doit le voir
+    [26]    carburant restant (1 → 0), à partir de la phase 2 seulement
 
 Action (3 valeurs dans [-1, 1]) :
-    [0]   poussée     -1 → 0, +1 → T_MAX
+    [0]   poussée     phases 0 et 1 : -1 → 0, +1 → T_MAX
+                      phase 2 : < 0 → moteur éteint, 0 → 60 %, +1 → 100 % de T_MAX
     [1:3] tuyère      ± GIMBAL_MAX autour des axes x et y de la fusée
+
 
 Récompense : R = γ·Φ(s') − Φ(s) + R_fin (voir EnvConfig). Φ guide à chaque pas vers le champ
 de vitesse de référence ; R_fin vaut +100 (+50 au centre) si posée, de −50 à −100 si atterrissage
@@ -51,16 +54,25 @@ OBS_LAYOUT = {
     "velocity_error": (slice(21, 24), 10.0),
     "log_altitude": (slice(24, 25), 1.0),
     "time_left": (slice(25, 26), 1.0),
+    "fuel": (slice(26, 27), 1.0),  # phase 2 et au-delà
 }
-OBS_SCALES = np.ones(26)
+OBS_SCALES = np.ones(27)
 for _slice, _scale in OBS_LAYOUT.values():
     OBS_SCALES[_slice] = _scale
 LOG_ALTITUDE_SCALE = math.log1p(100.0)
 
 
+G = 9.81
+
+
+def obs_size(config: EnvConfig) -> int:
+    """26 valeurs, 27 avec le carburant (phase 2) : les modèles des phases 0 et 1 restent valables."""
+    return 27 if config.has_fuel else 26
+
+
 def decode(obs: np.ndarray) -> dict[str, np.ndarray]:
     """Observation → valeurs physiques nommées (m, m/s, rad/s…)."""
-    return {name: obs[sl] * scale for name, (sl, scale) in OBS_LAYOUT.items()}
+    return {name: obs[sl] * scale for name, (sl, scale) in OBS_LAYOUT.items() if sl.stop <= len(obs)}
 
 
 @dataclass
@@ -98,7 +110,7 @@ class RocketLandingEnv(MujocoEnv):
             height=height,
             camera_name=camera_name,
         )
-        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(len(OBS_SCALES),), dtype=np.float32)
+        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(obs_size(self.config),), dtype=np.float32)
         self.action_space = spaces.Box(-1.0, 1.0, shape=(3,), dtype=np.float32)
 
         m = self.model
@@ -116,6 +128,9 @@ class RocketLandingEnv(MujocoEnv):
         self._barge_vel = np.zeros(2)
         self._max_steps = round(self.config.max_time / self.config.control_dt)
         self._buf = np.zeros((3, 3))  # tampons de _relative_velocity
+        self._dry_mass = float(m.body_mass[self._body])
+        self._dry_inertia = m.body_inertia[self._body].copy()
+        self._fuel = 0.0
         self._full_config = self.config
         self._difficulty = 1.0
         self._mixed_band: float | None = None
@@ -176,6 +191,8 @@ class RocketLandingEnv(MujocoEnv):
         self._touched = False
         self._impact = {}
         self._steps = 0
+        self._fuel = c.fuel_mass if c.has_fuel else 0.0
+        self._update_mass()
         self.engine.apply(self.data, 0.0, np.zeros(2))  # éteint, flamme cachée
         mujoco.mj_forward(self.model, self.data)
         state = self._measure()
@@ -186,13 +203,14 @@ class RocketLandingEnv(MujocoEnv):
 
     def step(self, action):
         a = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
-        thrust = T_MAX * (a[0] + 1) / 2
+        thrust = self._thrust(a[0])
         gimbal = a[1:] * GIMBAL_MAX
 
         events = {"crash": False, "water": False}
         if self._touched:
             thrust = 0.0  # moteur coupé depuis le contact, comme le Falcon 9
         self.engine.command(thrust, gimbal)
+        burn = thrust * self.model.opt.timestep / (self.config.isp * G) if self.config.has_fuel else 0.0
         self._update_barge_target(self.config.control_dt)
         vz_before = 0.0
         for _ in range(self.frame_skip):
@@ -203,6 +221,11 @@ class RocketLandingEnv(MujocoEnv):
             if not self._touched and self.data.site_xpos[self._base, 2] < DECK_TOP_Z + 1.0:
                 vz_before = self._relative_velocity()[2]
             mujoco.mj_step(self.model, self.data)
+            if burn > 0.0:
+                self._fuel -= burn
+                if self._fuel <= 0.0:  # réservoir vide : moteur éteint
+                    self._fuel, burn = 0.0, 0.0
+                    self.engine.command(0.0, gimbal)
             if self.data.ncon == 0:
                 continue
 
@@ -213,8 +236,10 @@ class RocketLandingEnv(MujocoEnv):
                 self._touched = True
                 self._impact = {"impact_speed": vz_before, "impact_tilt_deg": self._tilt_deg()}
                 self.engine.command(0.0, gimbal)
+                burn = 0.0
 
         self._steps += 1
+        self._update_mass()
         state = self._measure()
         outcome = self._outcome(events, state)
         shaping, final = self._reward(outcome, state)
@@ -224,6 +249,7 @@ class RocketLandingEnv(MujocoEnv):
             "distance_to_center": math.hypot(*state.rel_pos[:2]),
             "reward_terms": {"shaping": shaping, "final": final},
             "start_difficulty": self._start_difficulty,
+            **({"fuel_remaining": self._fuel} if self.config.has_fuel else {}),
             **self._impact,
         }
         if self.render_mode == "human":
@@ -302,9 +328,28 @@ class RocketLandingEnv(MujocoEnv):
                 velocity_error,
                 (math.copysign(math.log1p(abs(altitude)), altitude) / LOG_ALTITUDE_SCALE,),
                 (max(0.0, 1.0 - self._steps / self._max_steps),),
+                (self._fuel / self.config.fuel_mass,) if self.config.has_fuel else (),
             ]
         )
-        return (obs / OBS_SCALES).astype(np.float32)
+        return (obs / OBS_SCALES[: len(obs)]).astype(np.float32)
+
+    # ------------------------------------------------------------------ moteur et carburant
+
+    def _thrust(self, command: float) -> float:
+        """Action [-1, 1] → poussée (N). Phase 2 : éteint sous 0, sinon 60 à 100 % ; réservoir vide = 0."""
+        c = self.config
+        if not c.has_fuel:
+            return T_MAX * (command + 1) / 2
+        if command < 0 or self._fuel <= 0:
+            return 0.0
+        return T_MAX * (c.min_throttle + (1 - c.min_throttle) * command)
+
+    def _update_mass(self) -> None:
+        """Masse = à vide + carburant. Simplification : le carburant est réparti comme la masse à vide
+        (centre de masse inchangé, inertie proportionnelle à la masse)."""
+        mass = self._dry_mass + self._fuel
+        self.model.body_mass[self._body] = mass
+        self.model.body_inertia[self._body] = self._dry_inertia * (mass / self._dry_mass)
 
     def _target(self) -> np.ndarray:
         """Centre de la surface du pont, dans le monde."""

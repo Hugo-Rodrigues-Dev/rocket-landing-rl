@@ -110,6 +110,16 @@ MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///run
 uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
 ```
 
+## Phase 2 : carburant et poussée minimale
+
+80 kg de carburant, consommation `ṁ = T / (300 s · g)`, poussée de 60 % au moins quand le moteur tourne : 60 % de la poussée maximale dépasse le poids, le vol stationnaire est impossible. Dans [`env.py`](src/rocket_mathis/env.py) :
+
+- masse et inertie recalculées à chaque décision (simplification : le carburant est réparti comme la masse à vide) ;
+- action de poussée : négative = moteur éteint, de 0 à 1 = de 60 à 100 % (au départ, l'agent allume le moteur une fois sur deux) ;
+- une 27ᵉ observation, le carburant restant ; les phases 0 et 1 gardent leurs 26 valeurs et leurs modèles.
+
+Le PD module le moteur par impulsions à 60 % quand il voudrait moins (sigma-delta) : **96 % posées** en phase 2 (seuil 85 %), précision 1,24 m, mais seulement **9 kg de carburant restant** en moyenne sur 80.
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.

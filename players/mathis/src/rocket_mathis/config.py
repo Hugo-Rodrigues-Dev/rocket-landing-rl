@@ -38,7 +38,7 @@ AGENT_FIELDS = {
 
 @dataclass(frozen=True)
 class EnvConfig:
-    phase: int = 0  # 0 : barge immobile, 1 : barge mobile
+    phase: int = 0  # 0 : barge immobile, 1 : barge mobile, 2 : + carburant et poussée minimale
 
     # Temps. 10 Hz plutôt que 20 : deux fois moins de décisions entre un choix et ses
     # conséquences, sans perte de contrôle (le PD réussit toujours 100 %).
@@ -59,6 +59,12 @@ class EnvConfig:
     barge_sigma: float = 1.0  # m/s/√s
     barge_max_speed: float = 3.0  # m/s
     barge_max_accel: float = 0.5  # m/s²
+
+    # Phase 2 (contrat) : carburant limité, la masse diminue ; le moteur tourne à 60 % au moins,
+    # le vol stationnaire devient impossible. Réservoir vide = moteur éteint.
+    fuel_mass: float = 80.0  # kg au départ, en plus de la masse à vide
+    isp: float = 300.0  # s : consommation ṁ = T / (isp · g)
+    min_throttle: float = 0.6  # fraction de T_MAX quand le moteur tourne
 
     # Fins d'épisode. Le moteur s'éteint au premier contact d'un pied, comme le Falcon 9.
     landed_speed: float = 0.2  # m/s
@@ -105,6 +111,11 @@ class EnvConfig:
     failure_reward: float = -100.0  # crash, eau, hors zone, temps écoulé
     hard_landing_reward: float = -50.0  # au seuil de 2 m/s…
     hard_landing_slope: float = -10.0  # … puis par m/s en plus, sans descendre sous failure_reward
+
+    @property
+    def has_fuel(self) -> bool:
+        """Carburant et poussée minimale : à partir de la phase 2."""
+        return self.phase >= 2
 
     def reference_velocity(self, rel_pos: np.ndarray) -> np.ndarray:
         """v_ref en un point (bas des pieds − centre du pont), en m/s, par rapport à la barge."""

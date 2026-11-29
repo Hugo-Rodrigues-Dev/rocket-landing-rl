@@ -28,13 +28,16 @@ from rocket_mathis.env import OBS_LAYOUT
 OBS_GROUPS = {
     "guidage": ("position", "velocity", "velocity_error", "log_altitude"),  # où aller, à quelle vitesse
     "attitude": ("x_axis", "z_axis", "angular_velocity"),  # orientation et rotation de la fusée
-    "contexte": ("barge_velocity", "feet", "time_left"),  # barge, contact, temps restant
+    "contexte": ("barge_velocity", "feet", "time_left", "fuel"),  # barge, contact, temps, carburant
 }
 
 
-def group_indices(group: tuple[str, ...]) -> list[int]:
-    """Indices de l'observation couverts par un groupe de champs de OBS_LAYOUT."""
-    return [i for name in group for i in range(OBS_LAYOUT[name][0].start, OBS_LAYOUT[name][0].stop)]
+def group_indices(group: tuple[str, ...], n_obs: int = 27) -> list[int]:
+    """Indices de l'observation couverts par un groupe, parmi les n_obs premières valeurs
+    (26 en phases 0 et 1, 27 avec le carburant)."""
+    return [
+        i for name in group for i in range(OBS_LAYOUT[name][0].start, OBS_LAYOUT[name][0].stop) if i < n_obs
+    ]
 
 
 def _block(n_in: int, n_out: int) -> nn.Sequential:
@@ -52,11 +55,11 @@ class GroupedEncoder(BaseFeaturesExtractor):
     def __init__(self, observation_space: gym.spaces.Box, group_dim: int = 64, features_dim: int = 256):
         super().__init__(observation_space, features_dim)
         self.names = list(OBS_GROUPS)
-        for name, fields in OBS_GROUPS.items():
-            self.register_buffer(f"idx_{name}", torch.tensor(group_indices(fields)), persistent=False)
-        self.encoders = nn.ModuleDict(
-            {name: _block(len(group_indices(fields)), group_dim) for name, fields in OBS_GROUPS.items()}
-        )
+        n_obs = observation_space.shape[0]  # 26, ou 27 avec le carburant (phase 2)
+        indices = {name: group_indices(fields, n_obs) for name, fields in OBS_GROUPS.items()}
+        for name, idx in indices.items():
+            self.register_buffer(f"idx_{name}", torch.tensor(idx), persistent=False)
+        self.encoders = nn.ModuleDict({name: _block(len(idx), group_dim) for name, idx in indices.items()})
         self.fusion = _block(group_dim * len(OBS_GROUPS), features_dim)
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:

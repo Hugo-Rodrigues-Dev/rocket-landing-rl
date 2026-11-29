@@ -198,3 +198,32 @@ def test_observation_is_invariant_to_heading(env):
         mujoco.mj_forward(env.model, env.data)
         observations.append(env._get_obs(env._measure()))
     np.testing.assert_allclose(observations[0], observations[1], atol=1e-5)
+
+
+# ---------------------------------------------------------------------------- phase 2
+
+
+def test_phase2_thrust_has_a_floor_and_burns_fuel():
+    """Phase 2 : action < 0 = moteur éteint, 0 = 60 %, 1 = 100 % ; le carburant et la masse baissent."""
+    env = RocketLandingEnv(EnvConfig(phase=2))
+    obs, _ = env.reset(seed=0)
+    assert obs.shape == (27,) and obs[26] == 1.0
+    assert env._thrust(-0.1) == 0.0
+    assert env._thrust(0.0) == pytest.approx(0.6 * 19_620)
+    assert env._thrust(1.0) == pytest.approx(19_620)
+    mass0 = env.model.body_mass[env._body]
+    obs, *_, info = env.step(np.array([1.0, 0.0, 0.0]))  # 0,1 s à pleine poussée
+    burned = 19_620 * 0.1 / (300 * 9.81)  # ṁ = T / (Isp · g)
+    assert info["fuel_remaining"] == pytest.approx(80.0 - burned, rel=1e-6)
+    assert env.model.body_mass[env._body] == pytest.approx(mass0 - burned, rel=1e-6)
+    _, *_, info = env.step(np.array([-1.0, 0.0, 0.0]))  # éteint : rien ne brûle
+    assert info["fuel_remaining"] == pytest.approx(80.0 - burned, rel=1e-6)
+
+
+def test_phase2_empty_tank_stops_the_engine():
+    env = RocketLandingEnv(EnvConfig(phase=2))
+    env.reset(seed=0)
+    env._fuel = 0.05  # moins qu'une décision à pleine poussée
+    env.step(np.array([1.0, 0.0, 0.0]))
+    assert env._fuel == 0.0 and not env.data.xfrc_applied.any()
+    assert env._thrust(1.0) == 0.0

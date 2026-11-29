@@ -15,8 +15,8 @@ Action (3 valeurs dans [-1, 1]) :
     [0]   poussée     -1 → 0, +1 → T_MAX
     [1:3] tuyère      ± GIMBAL_MAX autour des axes x et y de la fusée
 
-Récompense : R = γ·Φ(s') − Φ(s) + R_fin (voir EnvConfig). Φ guide vers le pont à chaque pas ;
-R_fin vaut +100 (+50 au centre) si posée, −100 si échec.
+Récompense : R = γ·Φ(s') − Φ(s) − coût par pas + R_fin (voir EnvConfig). Φ guide vers le pont
+à chaque pas ; R_fin vaut +100 (+50 au centre) si posée, −100 si échec.
 """
 
 import math
@@ -78,14 +78,22 @@ class RocketLandingEnv(MujocoEnv):
         self._hull = np.setdiff1d(rocket_geoms, self._feet)  # tout sauf les pieds
         self._barge_vel = np.zeros(2)
         self._full_config = self.config
+        self._mixed_max: float | None = None
 
-    def set_difficulty(self, difficulty: float) -> None:
-        """Curriculum : 0 = départ facile, 1 = départ du contrat. Pris en compte au prochain reset."""
+    def set_difficulty(self, difficulty: float, mixed: bool = False) -> None:
+        """Curriculum : 0 = départ facile, 1 = départ du contrat. Pris en compte au prochain reset.
+
+        mixed=True : chaque départ tire sa difficulté entre 0 et `difficulty`. L'agent revoit
+        toujours des cas faciles, ce qui évite d'oublier ce qu'il savait (v4, PPO).
+        """
+        self._mixed_max = difficulty if mixed else None
         self.config = self._full_config.at_difficulty(difficulty)
 
     # ------------------------------------------------------------------ reset
 
     def reset_model(self):
+        if self._mixed_max is not None:
+            self.config = self._full_config.at_difficulty(self.np_random.uniform(0, self._mixed_max))
         c, rng = self.config, self.np_random
 
         tilt = np.radians(rng.uniform(0, c.max_tilt_deg))
@@ -162,17 +170,18 @@ class RocketLandingEnv(MujocoEnv):
 
         obs = self._get_obs()
         shaping, final = self._reward(outcome, terminated)
+        step_cost = -self.config.step_cost
         distance = float(np.linalg.norm(self._relative_position()[:2]))
         info = {
             "outcome": outcome or "flying",
             "is_success": outcome == "landed",
             "distance_to_center": distance,
-            "reward_terms": {"shaping": shaping, "final": final},
+            "reward_terms": {"shaping": shaping, "step": step_cost, "final": final},
             **self._impact,
         }
         if self.render_mode == "human":
             self.render()
-        return obs, shaping + final, terminated, truncated, info
+        return obs, shaping + step_cost + final, terminated, truncated, info
 
     # ------------------------------------------------------------------ récompense
 

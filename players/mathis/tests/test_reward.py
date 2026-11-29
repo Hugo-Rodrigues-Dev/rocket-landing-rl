@@ -56,3 +56,17 @@ def test_pd_controller_beats_random():
     assert rnd["success_rate"] == 0.0
     assert pd["return_mean"] > rnd["return_mean"] + 100
     assert np.abs(pd["impact_speed_mean"]) < 2.0
+
+
+def test_step_cost_v5_only():
+    """v5 : chaque décision coûte step_cost ; v1 à v4 n'en ont pas, pour rester reproductibles."""
+    from rocket_mathis.config import VARIANTS, variant_config
+
+    assert variant_config("v5").step_cost > 0
+    assert all(variant_config(v).step_cost == 0 for v in VARIANTS if v != "v5")
+    env = RocketLandingEnv(variant_config("v5"))
+    env.reset(seed=0)
+    _, reward, _, _, info = env.step(np.zeros(3))
+    terms = info["reward_terms"]
+    assert terms["step"] == -env.config.step_cost
+    assert reward == pytest.approx(terms["shaping"] + terms["step"] + terms["final"])

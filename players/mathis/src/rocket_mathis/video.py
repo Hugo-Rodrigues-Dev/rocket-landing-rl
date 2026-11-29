@@ -13,7 +13,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from stable_baselines3 import PPO, SAC
+from stable_baselines3 import PPO, SAC, TD3
 
 from rocket_mathis.config import VARIANTS, variant_config
 from rocket_mathis.env import RocketLandingEnv
@@ -99,7 +99,8 @@ def save_gif(frames: list, durations: list, path: Path) -> Path:
 
 
 def load_policy(path: str):
-    algo = SAC if "sac" in Path(path).as_posix().lower() else PPO
+    name = Path(path).as_posix().lower()
+    algo = SAC if "sac" in name else TD3 if "td3" in name else PPO
     model = algo.load(path, device="cpu")
     return lambda obs: model.predict(obs, deterministic=True)[0]
 
@@ -107,7 +108,7 @@ def load_policy(path: str):
 def main():
     parser = argparse.ArgumentParser(description="Filmer un agent en GIF")
     parser.add_argument("model", help="chemin du .zip SB3, ou « pd »")
-    parser.add_argument("--variant", choices=list(VARIANTS), default="v4")
+    parser.add_argument("--variant", choices=list(VARIANTS), default="v5")
     parser.add_argument("--phase", type=int, default=0)
     parser.add_argument("--difficulty", type=float, default=1.0)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])

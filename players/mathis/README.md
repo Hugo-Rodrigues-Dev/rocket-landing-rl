@@ -23,7 +23,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 2 | Moteur : poussée et tuyère | ✅ |
 | 3 | Enveloppe Gymnasium : espaces, `reset`, `step`, fins d'épisode | ✅ |
 | 4 | Récompense, vérifiée avec un contrôleur PD de référence | ✅ |
-| 5 | Premier apprentissage (phase 0 facilitée, puis complète) | en cours : v1 à v4 échouent, voir le journal |
+| 5 | Premier apprentissage (phase 0 facilitée, puis complète) | en cours : v5 apprend au niveau facile, entraînements longs à faire |
 
 ## Journal visuel
 
@@ -69,6 +69,7 @@ Chaque version de l'environnement se reproduit avec `--variant` (voir `VARIANTS`
 | v2 | Φ = 0 forcé en fin d'épisode | partir loin à basse altitude : sortir de la zone « encaisse » +\|Φ\| | 65 % hors zone, 35 % temps écoulé |
 | v3 | pas de coupure du moteur : posée, la fusée glisse à l'eau | fuir le pont, puis basculer | 95 % hors zone |
 | v4 | rester en l'air ne coûte rien, curriculum par paliers | PPO : 74 % posées au niveau 0, puis effondrement à 0 % au palier 0,1. SAC : se pose parfois, plane souvent | PPO : 0 %. SAC : 20–25 % posées |
+| v5 | correctifs : coût de 0,1 par décision, curriculum mélangé, entropie PPO 0,005 | descendre au lieu de planer ; PPO passe le palier 0,1 sans oublier | essais courts (29/11) : PPO 60–68 % au niveau 0–0,1 (1,5 M pas). SAC 40 %, TD3 22 % (150 k pas, niveau 0) |
 
 | v1 : PPO plane | v1 : SAC plane | v2 : PPO part au loin |
 |---|---|---|
@@ -78,15 +79,16 @@ Chaque version de l'environnement se reproduit avec `--variant` (voir `VARIANTS`
 |---|---|---|
 | ![v3 PPO](docs/captures/etape-5/v3-ppo.gif) | ![v4 PPO](docs/captures/etape-5/v4-ppo-effondrement.gif) | ![v4 SAC](docs/captures/etape-5/v4-sac.gif) |
 
-| Référence : le PD se pose depuis un départ du contrat |
-|---|
-| ![PD](docs/captures/etape-5/pd-reference.gif) |
+| v5 : PPO, difficulté 0,1 (3 posées sur 4) | Référence : le PD depuis un départ du contrat |
+|---|---|
+| ![v5 PPO](docs/captures/etape-5/v5-ppo.gif) | ![PD](docs/captures/etape-5/pd-reference.gif) |
 
 À retenir :
 - Tant qu'un essai raté coûte −100 et qu'attendre ne coûte rien, l'agent apprend à ne rien tenter : planer ou fuir.
 - Un guidage mal borné en fin d'épisode (v2) devient une source de points à exploiter.
 - L'agent doit pouvoir **découvrir** le succès par hasard au début, sinon il n'apprend jamais à se poser (v1, v3).
-- Un curriculum par paliers peut faire **oublier** ce qui était acquis (v4, PPO).
+- Un curriculum par paliers peut faire **oublier** ce qui était acquis (v4, PPO). Mélanger les difficultés l'évite (v5).
+- Aucun agent n'a encore vu le départ du contrat : 0 % à l'évaluation, normal à ce stade.
 
 ## Lancer
 
@@ -94,9 +96,10 @@ Chaque version de l'environnement se reproduit avec `--variant` (voir `VARIANTS`
 uv run python -m mujoco.viewer --mjcf players/mathis/src/rocket_mathis/assets/scene.xml   # menu Key : petite_chute, descente
 uv run pytest players/mathis
 # environnement : gymnasium.make("rocket_mathis/RocketLanding-v0", config=EnvConfig(phase=0))
-uv run python -m rocket_mathis.train --algo ppo --variant v4 --steps 3000000   # entraînement (ppo ou sac)
+uv run python -m rocket_mathis.train --algo ppo --steps 3000000 --n-envs 8   # entraînement : ppo, sac ou td3
+uv run python -m rocket_mathis.train --algo sac --steps 500000 --device cuda    # GPU : utile pour SAC et TD3 seulement
 uv run python -m rocket_mathis.evaluate pd --phase 0   # évaluation du contrat (pd ou random)
-uv run python -m rocket_mathis.video <modèle.zip> --variant v4 --difficulty 0 --out <fichier.gif>   # GIF
+uv run python -m rocket_mathis.video <modèle.zip> --variant v5 --difficulty 0 --out <fichier.gif>   # GIF
 ```
 
 ## Notes

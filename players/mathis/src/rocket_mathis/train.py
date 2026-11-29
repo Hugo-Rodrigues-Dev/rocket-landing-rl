@@ -1,10 +1,13 @@
 """Entraînement avec Stable-Baselines3, suivi dans WandB.
 
     uv run python -m rocket_mathis.train --algo ppo --phase 0 --steps 3000000
-    uv run python -m rocket_mathis.train --algo sac --phase 0 --steps 500000
+    uv run python -m rocket_mathis.train --algo sac --phase 0 --steps 500000 --device cuda
+    uv run python -m rocket_mathis.train --algo td3 --phase 0 --steps 500000
 
 Curriculum : on part d'un départ facile (difficulté 0) et on monte de 0,1 dès que
 80 % des 100 derniers épisodes d'entraînement se posent, jusqu'au départ du contrat (1).
+« mixed » (par défaut) : chaque départ tire sa difficulté entre 0 et le niveau atteint.
+« steps » : tous les départs au niveau atteint (v4, PPO oubliait tout à chaque palier).
 À la fin, le meilleur modèle est évalué selon le contrat (graines 10 000 à 10 099).
 
 Sorties dans runs/<nom>/ (ignoré par git) : best_model.zip, final.zip, evaluation.json.
@@ -24,10 +27,11 @@ from pathlib import Path
 import numpy as np
 import torch
 import wandb
-from stable_baselines3 import PPO, SAC
+from stable_baselines3 import PPO, SAC, TD3
 from stable_baselines3.common.callbacks import BaseCallback, CallbackList, EvalCallback
 from stable_baselines3.common.logger import HumanOutputFormat, KVWriter, Logger
 from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.noise import NormalActionNoise
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from rocket_mathis.config import VARIANTS, variant_config
@@ -70,14 +74,18 @@ def wandb_mode(requested: str) -> str:
 class CurriculumCallback(BaseCallback):
     """Monte la difficulté du départ quand l'agent réussit, et journalise les issues des épisodes."""
 
-    def __init__(self, enabled: bool, threshold=0.8, increment=0.1, window=100):
+    def __init__(self, mode: str = "mixed", threshold=0.8, increment=0.1, window=100):
         super().__init__()
-        self.enabled, self.threshold, self.increment = enabled, threshold, increment
+        self.enabled, self.mixed = mode != "none", mode == "mixed"
+        self.threshold, self.increment = threshold, increment
         self.recent = deque(maxlen=window)
-        self.difficulty = 0.0 if enabled else 1.0
+        self.difficulty = 0.0 if self.enabled else 1.0
+
+    def _set(self):
+        self.training_env.env_method("set_difficulty", self.difficulty, mixed=self.mixed)
 
     def _on_training_start(self):
-        self.training_env.env_method("set_difficulty", self.difficulty)
+        self._set()
 
     def _on_step(self) -> bool:
         for done, info in zip(self.locals["dones"], self.locals["infos"], strict=True):
@@ -97,7 +105,7 @@ class CurriculumCallback(BaseCallback):
             and success >= self.threshold
         ):
             self.difficulty = round(min(1.0, self.difficulty + self.increment), 2)
-            self.training_env.env_method("set_difficulty", self.difficulty)
+            self._set()
             self.recent.clear()
             print(f"[curriculum] difficulté → {self.difficulty} (pas {self.num_timesteps:,})", flush=True)
         return True
@@ -106,8 +114,9 @@ class CurriculumCallback(BaseCallback):
 # ---------------------------------------------------------------------------- modèles
 
 
-def make_model(algo: str, env, gamma: float, seed: int, net: list[int]):
+def make_model(algo: str, env, gamma: float, seed: int, net: list[int], ent_coef: float, device: str):
     policy_kwargs = {"net_arch": net}
+    common = {"gamma": gamma, "seed": seed, "verbose": 0, "device": device}
     if algo == "ppo":
         policy_kwargs["log_std_init"] = -0.5  # écart-type initial 0,6 au lieu de 1 : moins de chaos au début
         return PPO(
@@ -117,13 +126,27 @@ def make_model(algo: str, env, gamma: float, seed: int, net: list[int]):
             batch_size=256,
             n_epochs=10,
             learning_rate=3e-4,
-            gamma=gamma,
             gae_lambda=0.95,
             clip_range=0.2,
-            ent_coef=0.0,
+            ent_coef=ent_coef,  # v5 : 0,005 par défaut, sinon l'écart-type s'effondre (v4)
             policy_kwargs=policy_kwargs,
-            seed=seed,
-            verbose=0,
+            **common,
+        )
+    if algo == "td3":
+        # bruit d'exploration gaussien sur l'action (SB3 n'en met aucun par défaut)
+        noise = NormalActionNoise(mean=np.zeros(3), sigma=0.1 * np.ones(3))
+        return TD3(
+            "MlpPolicy",
+            env,
+            learning_rate=3e-4,
+            buffer_size=1_000_000,
+            learning_starts=10_000,
+            batch_size=256,
+            tau=0.005,
+            policy_delay=2,
+            action_noise=noise,
+            policy_kwargs=policy_kwargs,
+            **common,
         )
     return SAC(
         "MlpPolicy",
@@ -132,25 +155,25 @@ def make_model(algo: str, env, gamma: float, seed: int, net: list[int]):
         buffer_size=1_000_000,
         learning_starts=10_000,
         batch_size=256,
-        gamma=gamma,
         tau=0.005,
         ent_coef="auto",
         policy_kwargs=policy_kwargs,
-        seed=seed,
-        verbose=0,
+        **common,
     )
 
 
 def main():
     parser = argparse.ArgumentParser(description="Entraînement SB3 de la fusée")
-    parser.add_argument("--algo", choices=["ppo", "sac"], default="ppo")
+    parser.add_argument("--algo", choices=["ppo", "sac", "td3"], default="ppo")
     parser.add_argument("--phase", type=int, default=0)
-    parser.add_argument("--variant", choices=list(VARIANTS), default="v4", help="version de l'environnement")
+    parser.add_argument("--variant", choices=list(VARIANTS), default="v5", help="version de l'environnement")
     parser.add_argument("--steps", type=int, default=2_000_000)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--n-envs", type=int, default=None, help="par défaut : 8 pour PPO, 1 pour SAC")
+    parser.add_argument("--n-envs", type=int, default=None, help="par défaut : 8 pour PPO, 1 sinon")
     parser.add_argument("--net", type=int, nargs="+", default=[256, 256], help="couches cachées")
-    parser.add_argument("--no-curriculum", action="store_true")
+    parser.add_argument("--curriculum", choices=["mixed", "steps", "none"], default="mixed")
+    parser.add_argument("--ent-coef", type=float, default=0.005, help="bonus d'entropie de PPO")
+    parser.add_argument("--device", default="auto", help="auto, cpu ou cuda (le GPU n'aide que SAC et TD3)")
     parser.add_argument("--wandb", choices=["auto", "online", "offline", "disabled"], default="auto")
     parser.add_argument("--name", default=None)
     args = parser.parse_args()
@@ -158,7 +181,10 @@ def main():
     torch.set_num_threads(1)  # petits réseaux : 1 thread est 2× plus rapide que la valeur par défaut
     config = variant_config(args.variant, phase=args.phase)
     n_envs = args.n_envs or (8 if args.algo == "ppo" else 1)
-    name = args.name or f"mathis-phase{args.phase}-{args.algo}-s{args.seed}-{time.strftime('%m%d-%H%M')}"
+    name = (
+        args.name
+        or f"mathis-phase{args.phase}-{args.variant}-{args.algo}-s{args.seed}-{time.strftime('%m%d-%H%M')}"
+    )
     run_dir = RUNS_DIR / name
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -166,7 +192,7 @@ def main():
         project="rocket-landing-rl",
         group="mathis",
         name=name,
-        tags=[f"phase{args.phase}", args.algo],
+        tags=[f"phase{args.phase}", args.algo, args.variant],
         config={**vars(args), "n_envs": n_envs, "env": asdict(config)},
         mode=wandb_mode(args.wandb),
         dir=run_dir,
@@ -184,11 +210,15 @@ def main():
     eval_env = DummyVecEnv([lambda: Monitor(RocketLandingEnv(config))])  # toujours au départ du contrat
     eval_env.seed(args.seed + 1_000)  # graines d'entraînement, jamais celles de l'évaluation finale
 
-    model = make_model(args.algo, train_env, config.gamma, args.seed, args.net)
+    device = args.device
+    if device == "auto":  # PPO avec un MLP : le CPU est plus rapide (recommandation de SB3)
+        device = "cuda" if args.algo != "ppo" and torch.cuda.is_available() else "cpu"
+    print(f"{name} : {args.algo}, variante {args.variant}, {n_envs} env., {device}", flush=True)
+    model = make_model(args.algo, train_env, config.gamma, args.seed, args.net, args.ent_coef, device)
     model.set_logger(Logger(folder=None, output_formats=[HumanOutputFormat(sys.stdout), WandbWriter()]))
     callbacks = CallbackList(
         [
-            CurriculumCallback(enabled=not args.no_curriculum),
+            CurriculumCallback(args.curriculum),
             EvalCallback(
                 eval_env,
                 n_eval_episodes=20,
@@ -207,7 +237,7 @@ def main():
 
     # Évaluation du contrat sur le meilleur modèle (sinon le dernier)
     best_path = run_dir / "best_model.zip"
-    best = model.__class__.load(best_path if best_path.exists() else run_dir / "final.zip")
+    best = model.__class__.load(best_path if best_path.exists() else run_dir / "final.zip", device=device)
     results = evaluate(lambda obs: best.predict(obs, deterministic=True)[0], config)
     (run_dir / "evaluation.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     print(json.dumps(results, indent=2, ensure_ascii=False))

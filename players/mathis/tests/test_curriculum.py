@@ -32,3 +32,13 @@ def test_env_applies_difficulty_at_next_reset():
     altitudes = [env.reset(seed=s)[0][2] * 100 for s in range(30)]
     assert min(altitudes) >= 80.0 - 1e-3
     assert np.mean(altitudes) > 90
+
+
+def test_mixed_difficulty_keeps_easy_starts():
+    """Curriculum mélangé : au niveau 1, les départs vont du facile au contrat."""
+    env = RocketLandingEnv()
+    env.set_difficulty(1.0, mixed=True)
+    altitudes = np.array([env.reset(seed=s)[0][2] * 100 for s in range(200)])
+    assert altitudes.min() < 20 and altitudes.max() > 80
+    env.set_difficulty(1.0)  # retour au mode par paliers
+    assert min(env.reset(seed=s)[0][2] * 100 for s in range(30)) >= 80.0 - 1e-3

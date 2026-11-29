@@ -68,6 +68,9 @@ class EnvConfig:
     landed_reward: float = 100.0
     precision_bonus: float = 50.0  # en plus, au centre exact (0 au bord du pont)
     failure_reward: float = -100.0
+    # v5 : chaque décision coûte, sinon planer jusqu'au temps écoulé ne coûte rien (v4).
+    # Rompt volontairement la neutralité du guidage : se poser vite devient préférable.
+    step_cost: float = 0.1
     easy_start_v1: bool = False  # v1 : ancien départ facile (EASY_START_V1)
 
     def at_difficulty(self, difficulty: float) -> "EnvConfig":
@@ -90,12 +93,14 @@ VARIANTS = {
         "shaping_zero_at_end": True,
         "w_feet": 0.0,
         "engine_cutoff_on_touchdown": False,
+        "step_cost": 0.0,
     },
-    "v2": {"shaping_zero_at_end": True, "engine_cutoff_on_touchdown": False},
-    "v3": {"engine_cutoff_on_touchdown": False},
-    "v4": {},  # version actuelle
+    "v2": {"shaping_zero_at_end": True, "engine_cutoff_on_touchdown": False, "step_cost": 0.0},
+    "v3": {"engine_cutoff_on_touchdown": False, "step_cost": 0.0},
+    "v4": {"step_cost": 0.0},
+    "v5": {},  # version actuelle : coût par pas (et curriculum mélangé, côté entraînement)
 }
 
 
-def variant_config(variant: str = "v4", **overrides) -> EnvConfig:
+def variant_config(variant: str = "v5", **overrides) -> EnvConfig:
     return EnvConfig(**{**VARIANTS[variant], **overrides})

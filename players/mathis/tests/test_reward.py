@@ -105,3 +105,22 @@ def test_approach_cone_slows_descent_off_axis():
     assert off_axis[2] == 0.0 and off_axis[0] < 0  # cap vers le pont, sans descendre
     no_cone = c.with_overrides(["ref_cone_slope=0"]).reference_velocity(np.array([25.0, 0.0, 20.0]))
     assert no_cone[2] == pytest.approx(-5.0)
+
+
+def test_braking_profile_only_from_phase_2():
+    """Phase 2 : décélération constante, v = √(v_min² + 2·a·h) ; phases 0-1 : profil linéaire inchangé."""
+    on_axis = np.array([0.0, 0.0, 20.0])
+    assert EnvConfig(phase=0).reference_velocity(on_axis)[2] == pytest.approx(-5.0)
+    c = EnvConfig(phase=2)
+    assert c.reference_velocity(on_axis)[2] == pytest.approx(-np.sqrt(0.6**2 + 2 * 2.5 * 20))
+    assert c.reference_velocity(np.zeros(3))[2] == pytest.approx(-0.6)  # touche à v_min
+    assert c.reference_velocity(np.array([0.0, 0.0, 200.0]))[2] == -15.0  # plafond
+    linear = c.with_overrides(["ref_braking_accel=0"]).reference_velocity(on_axis)[2]
+    assert linear == pytest.approx(-5.0)
+
+
+def test_pd_lands_in_phase_2_with_fuel_left():
+    """Le PD (impulsions, anticipation du freinage) valide la phase 2 : l'environnement est faisable."""
+    pd = evaluate(PDController(EnvConfig(phase=2)), EnvConfig(phase=2), range(10))
+    assert pd["success_rate"] >= 0.9
+    assert pd["fuel_remaining_mean_kg"] > 10.0

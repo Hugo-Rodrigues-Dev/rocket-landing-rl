@@ -52,9 +52,11 @@ class PDController:
         if o["feet"].any():  # un pied touche : on coupe, la fusée se pose
             return np.array([-1.0, 0.0, 0.0])
 
-        # 1. vertical
-        vz_target = self.config.reference_velocity(dp)[2]
-        az = self.kv * (vz_target - dv[2])
+        # 1. vertical : suivre v_ref, plus l'accélération qu'elle demande le long de la descente
+        # (anticipation : sans elle, un profil de freinage constant serait suivi avec ~1,7 m/s de retard)
+        vz_target = c.reference_velocity(dp)[2]
+        slope = (c.reference_velocity(dp + [0.0, 0.0, 0.05])[2] - vz_target) / 0.05  # d(v_ref)/dh
+        az = slope * dv[2] + self.kv * (vz_target - dv[2])
 
         # 2. horizontal, adouci près du pont pour toucher bien droit
         a_xy = -self.kp * dp[:2] - self.kd * dv[:2]

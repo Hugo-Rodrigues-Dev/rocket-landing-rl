@@ -73,7 +73,7 @@ def main():
     else:
         from rocket_mathis.video import load_policy
 
-        policy = load_policy(args.policy)
+        policy = load_policy(args.policy, config)
     print(json.dumps(evaluate(policy, config), indent=2, ensure_ascii=False))
 
 

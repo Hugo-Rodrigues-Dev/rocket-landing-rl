@@ -13,10 +13,11 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
-| Phase | Taux de réussite | Précision (médiane) | Vitesse au contact | Inclinaison au contact |
-|---|---|---|---|---|
-| 0 | 100 % | 0,38 m | −0,63 m/s | 1,5° |
-| 1 | 100 % | 1,1 m | −0,64 m/s | 2,3° |
+| Phase | Taux de réussite | Précision (médiane) | Vitesse au contact | Inclinaison au contact | Carburant restant |
+|---|---|---|---|---|---|
+| 0 | 100 % | 0,28 m | −0,64 m/s | 1,8° | — |
+| 1 | 100 % | 1,02 m | −0,60 m/s | 2,3° | — |
+| 2 | 100 % | 1,53 m | −0,80 m/s | 2,1° | 30,5 kg |
 
 ## Avancement de l'environnement
 
@@ -118,7 +119,18 @@ uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier
 - action de poussée : négative = moteur éteint, de 0 à 1 = de 60 à 100 % (au départ, l'agent allume le moteur une fois sur deux) ;
 - une 27ᵉ observation, le carburant restant ; les phases 0 et 1 gardent leurs 26 valeurs et leurs modèles.
 
-Le PD module le moteur par impulsions à 60 % quand il voudrait moins (sigma-delta) : **96 % posées** en phase 2 (seuil 85 %), précision 1,24 m, mais seulement **9 kg de carburant restant** en moyenne sur 80.
+Le PD module le moteur par impulsions à 60 % quand il voudrait moins (sigma-delta).
+
+**Profil de freinage.** Avec le profil linéaire des phases 0 et 1, la référence ne demande presque plus de freinage près du pont (0,25 m/s² à 1 m/s), alors que le moteur allumé freine d'au moins 1,1 m/s² : il faut couper et rallumer sans cesse. En phase 2, la référence suit donc une décélération constante, `v = √(v_min² + 2·a·h)` avec a = 2,5 m/s², tenable moteur allumé (un seul allumage, comme le Falcon 9). Le PD anticipe la décélération demandée (sans quoi il suit le freinage avec ~1,7 m/s de retard). Résultats du PD en phase 2 :
+
+| Profil de référence | Posées | Atterrissages durs | Carburant restant |
+|---|---|---|---|
+| Linéaire, PD sans anticipation | 96 % | 4 % | 9 kg |
+| Freinage a = 2,5 m/s², PD sans anticipation | 55 % | 45 % | 35 kg |
+| Freinage a = 2,5 m/s², PD avec anticipation | **100 %** | 0 % | **30,5 kg** |
+| Linéaire, PD avec anticipation | 58 % | 42 % | 3 kg |
+
+PPO (`grouped`) avec le profil linéaire plafonne au niveau 0,4 du curriculum (45 % d'atterrissages durs) ; arrêté à 1,36 M pas : **51 %** au contrat de phase 2 (20 durs, 25 à l'eau). Entraînement avec le profil de freinage en cours.
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

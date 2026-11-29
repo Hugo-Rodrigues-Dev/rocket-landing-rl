@@ -91,6 +91,12 @@ class EnvConfig:
     # PPO descendait à 15 m/s à 20 m du pont et finissait à l'eau). 0 = sans cône.
     ref_cone_slope: float = 1.5  # m d'altitude par m d'écart horizontal
     ref_cone_radius: float = 2.0  # m, tolérance autour de l'axe
+    # Phase 2 : la poussée minimale freine déjà d'au moins 1,1 m/s². Le profil linéaire ci-dessus
+    # ne demande presque plus de freinage près du pont (0,25 m/s² à 1 m/s) : impossible à suivre
+    # sans couper et rallumer sans cesse, d'où des atterrissages durs. On suit donc un freinage à
+    # décélération constante, v = √(v_min² + 2·a·h), tenable moteur allumé de 60 à 100 %
+    # (un seul allumage, comme le Falcon 9). 0 = profil linéaire aussi en phase 2.
+    ref_braking_accel: float = 2.5  # m/s², à partir de la phase 2
 
     # Observation : vecteurs exprimés dans le repère de cap de la fusée (tourné autour de la
     # verticale pour suivre son axe x). La tuyère agit alors directement sur ce qu'elle voit,
@@ -122,7 +128,10 @@ class EnvConfig:
         x, y, altitude = rel_pos
         off_axis = max(0.0, math.hypot(x, y) - self.ref_cone_radius)
         excess = altitude - self.ref_cone_slope * off_axis  # hauteur au-dessus du cône
-        if excess >= 0:
+        if excess >= 0 and self.has_fuel and self.ref_braking_accel > 0:  # freinage constant
+            braking = math.sqrt(self.ref_descent_min**2 + 2 * self.ref_braking_accel * excess)
+            vz = -min(braking, self.ref_descent_max)
+        elif excess >= 0:
             vz = -min(max(self.ref_descent_gain * excess, self.ref_descent_min), self.ref_descent_max)
         else:  # sous le cône : la descente s'annule progressivement (continu en 0)
             vz = -max(0.0, self.ref_descent_min + self.ref_descent_gain * excess)

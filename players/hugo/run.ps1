@@ -1,6 +1,6 @@
 $module = $args[0]
-if ($module -notin @('demo_3d', 'train_direct', 'train_landing', 'evaluate_landing')) {
-    throw 'Choisis demo_3d, train_direct, train_landing ou evaluate_landing comme premier argument.'
+if ($module -notin @('demo_3d', 'train_direct', 'train_landing', 'evaluate_landing', 'watch_ppo', 'train_mathis')) {
+    throw 'Choisis demo_3d, train_direct, train_landing, evaluate_landing, watch_ppo ou train_mathis.'
 }
 $pythonArgs = @($args | Select-Object -Skip 1)
 
@@ -11,6 +11,11 @@ $homeLine = Get-Content -LiteralPath (Join-Path $venv 'pyvenv.cfg') | Select-Str
 $python = Join-Path ($homeLine.Line -replace '^home\s*=\s*', '') 'python.exe'
 $previousPythonPath = $env:PYTHONPATH
 $pythonPaths = @((Join-Path $PSScriptRoot 'src'), (Join-Path $venv 'Lib\site-packages'))
+$visualDeps = Join-Path $PSScriptRoot 'runs\visual-deps'
+if ($module -in @('demo_3d', 'train_direct', 'watch_ppo') -and
+    (Test-Path -LiteralPath $visualDeps -PathType Container)) {
+    $pythonPaths += $visualDeps
+}
 if ($previousPythonPath) {
     $pythonPaths += $previousPythonPath
 }

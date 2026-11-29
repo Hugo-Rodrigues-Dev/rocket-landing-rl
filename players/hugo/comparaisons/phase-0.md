@@ -58,6 +58,42 @@ commandant seul la fusée atteint le même résultat.
 
 Les [données par départ](donnees-phase-0.json) permettent de refaire les comparaisons appariées.
 
+## Validation du PPO autonome
+
+Le 29 novembre 2026, le PPO en commande directe a atteint **98 poses sur 100**
+sur les graines officielles 10 000 à 10 099, depuis les départs complets de 80–120 m.
+Les deux échecs sont un impact dur et un vol au temps limite. La distance médiane
+sur les poses est de **1,555 m** et la vitesse verticale moyenne au premier contact
+de **−0,415 m/s**.
+
+Ce modèle est celui de la graine d'entraînement 0 à **1 146 880 décisions cumulées**.
+Il a été choisi après **20 poses sur 20 en développement**, avant l'évaluation
+officielle. Les résultats plus bas à pleine hauteur de cette fiche décrivent des
+essais antérieurs. Le modèle validé se trouve dans [models](../models/phase0-ppo-direct.zip).
+
+```powershell
+& .\players\hugo\run.ps1 train_direct --phase 0 --algo ppo --braking --official --model players/hugo/models/phase0-ppo-direct.zip
+```
+
+Le SAC autonome de la nuit du 29 novembre a atteint le dernier palier. Son meilleur
+contrôle de développement a donné **15 poses sur 20 à 80–120 m**, à 3 186 688
+décisions cumulées. La sauvegarde est dans `best-full.zip` du dossier de cet essai.
+Les versions suivantes ont régressé jusqu'à 0 pose sur 20, avec des vols le plus
+souvent interrompus par la limite de temps en altitude. La phase 0 SAC autonome
+reste à valider.
+
+Deux reprises de la sauvegarde SAC de 15/20, avec la même graine d'entraînement
+et 16 384 décisions supplémentaires, ont donné **2/20** avec la récompense
+existante et **9/20** avec `--finish-focus` sur les départs complets de
+développement. Cette option pénalise la remontée et le retard en altitude avant
+le contact, puis la poussée et le manque d'appui des pieds après le contact.
+La sauvegarde de 15/20 reste la meilleure mesurée dans ces essais.
+
+La reprise longue avec `--finish-focus` a ensuite culminé à **7/20** avant de
+retomber à **0/20**. Une autre reprise de la sauvegarde à 15/20, avec la
+récompense de départ et `--learning-rate 0.00001`, a donné **13/20** après
+8 192 décisions et **12/20** après 16 384 décisions.
+
 ## Reproduire
 
 Depuis la racine, la pile peut être installée avec `uv sync --all-packages --locked`. Pour utiliser

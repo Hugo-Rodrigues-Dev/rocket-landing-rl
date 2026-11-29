@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from rocket_hugo.env import RocketLandingEnv
 from rocket_hugo.phase1_env import MovingBargeEnv
+from rocket_hugo.phase2_env import FuelBargeEnv
 
 OFFICIAL_SEEDS = range(10_000, 10_100)
 
@@ -20,4 +21,5 @@ class Phase:
 PHASES = {
     0: Phase("Barge fixe", RocketLandingEnv, range(7200, 7220), 95),
     1: Phase("Barge mobile", MovingBargeEnv, range(7300, 7320), 90),
+    2: Phase("Barge mobile et carburant", FuelBargeEnv, range(7400, 7420), 85),
 }

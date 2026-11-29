@@ -3,7 +3,7 @@
 import argparse
 import json
 from contextlib import ExitStack, nullcontext
-from math import acos, atan2, degrees, hypot
+from math import atan2, hypot
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from time import perf_counter, sleep
@@ -20,12 +20,14 @@ from rocket_hugo.direct_curriculum import (
     direct_command,
     direct_observation,
     interpolate_start,
+    uses_deck_velocity,
 )
 from rocket_hugo.env import GIMBAL_LIMIT_RAD
 from rocket_hugo.landing_experiment import CONTROL_MODES, apply_residual
 from rocket_hugo.phase0_pilot import pilot_action
 from rocket_hugo.phases import PHASES
-from rocket_hugo.vertical import CONTROL_DT_S, MAX_THRUST_N, VerticalState, thrust_newtons
+from rocket_hugo.replay_visuals import OUTCOMES, FlightGif, draw_flame, engine_force, telemetry_rows
+from rocket_hugo.vertical import CONTROL_DT_S, VerticalState
 
 MODES = ("freefall", "weight", "brake", "tilt-open", "tilt-stabilize", "gimbal", "random", "pilot", "learned")
 COMPARISON_MODES = ("pilot", "ppo", "sac")
@@ -41,15 +43,6 @@ COMPARISON_SEEDS = (10046, 7200)
 FINAL_TRAINING_STEPS = 8192
 MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
 FIXED_ACTIONS = {"freefall": (-1, 0, 0), "weight": (0, 0, 0), "gimbal": (0.3, 0.65, 0)}
-OUTCOMES = {
-    "flying": "En vol",
-    "landed": "Posee",
-    "hard_landing": "Impact dur",
-    "crash": "Corps touche",
-    "water": "A l'eau",
-    "out_of_bounds": "Hors zone",
-    "timeout": "Temps ecoule",
-}
 
 
 # Ajuste le cadrage pour garder la fusée et la barge visibles durant la descente.
@@ -96,40 +89,8 @@ def _action(mode, observation, rng, policy=None, control="residual"):
 
 
 # Convertit les observations normalisées en unités lisibles et rafraîchit le visualiseur.
-def _draw_hud(window, mode, obs, action, info, paused, controls=None, comparison=None):
-    status = OUTCOMES[info["outcome"]]
-    if paused and info["outcome"] == "flying":
-        status = "Pause"
-    # obs[11] est le cosinus de l'inclinaison. Le bornage protège arccos des arrondis.
-    tilt = degrees(acos(float(np.clip(obs[11], -1, 1))))
-    if info["outcome"] == "out_of_bounds" and tilt >= 60:
-        status = "Hors zone : inclinaison > 60 deg"
-    thrust = 0.0 if action is None else thrust_newtons(action[0]) / MAX_THRUST_N * 100
-    gimbal = "-" if action is None else f"{action[1] * 10:+.1f} / {action[2] * 10:+.1f} deg"
-    telemetry = [
-        ("Scenario", mode),
-        ("Etat", status),
-        ("Temps simule", f"{info['time_s']:.2f} s"),
-        ("Hauteur", f"{obs[2] * 100:.1f} m"),
-        ("Vitesse verticale", f"{obs[5] * 20:+.2f} m/s"),
-        ("Inclinaison", f"{tilt:.1f} deg"),
-        ("Poussee", f"{thrust:.0f} %"),
-        ("Tuyere X / Y", gimbal),
-    ]
-    if info["impact_vertical_m_s"] is not None:
-        telemetry.append(("Premier contact", f"{info['impact_vertical_m_s']:+.2f} m/s"))
-    if comparison is not None:
-        telemetry.extend(
-            (
-                ("Distance au centre", f"{info['distance_to_center_m']:.2f} m"),
-                ("Vitesse horizontale", f"{np.linalg.norm(obs[3:5]) * 20:.2f} m/s"),
-            )
-        )
-    if "barge_xy_m" in info:
-        x, y = info["barge_xy_m"]
-        vx, vy = info["barge_velocity_m_s"]
-        telemetry.append(("Derive X / Y", f"{x:+.2f} / {y:+.2f} m"))
-        telemetry.append(("Vitesse du pont", f"{vx:+.2f} / {vy:+.2f} m/s"))
+def _draw_hud(window, mode, obs, action, info, paused, thrust_n, controls=None, comparison=None):
+    telemetry = telemetry_rows(mode, obs, action, info, thrust_n, paused=paused)
     if controls is None:
         controls = (
             "1 Chute | 2 Poids | 3 Freinage | 4 Angle libre | 5 Redressement",
@@ -191,26 +152,21 @@ def _result_line(info):
 
 
 # Charge un modèle sauvegardé et expose seulement sa commande déterministe.
-def _load_policy(algo, path):
+def _load_policy(algo, path, *, direct_phase=None):
     import torch
 
-    from rocket_hugo.algorithms import ALGORITHMS
+    from rocket_hugo.train_direct import get_algorithm
 
     torch.set_num_threads(1)
-    model = ALGORITHMS[algo].load(path, device="cpu")
+    model = get_algorithm(algo).load(path, device="cpu")
 
     # Utilise la même prédiction que l'évaluation officielle.
     def predict(observation):
-        return model.predict(observation, deterministic=True)[0]
-
-    return predict
-
-
-# Rejoue le réseau du curriculum avec exactement le même encodage et les mêmes bornes.
-def _direct_replay_policy(policy):
-    # Adapte l'observation de la scène vers l'agent puis sa commande vers la scène.
-    def predict(observation):
-        return direct_command(policy(direct_observation(observation)))
+        if direct_phase is None:
+            return model.predict(observation, deterministic=True)[0]
+        observe = uses_deck_velocity(model.observation_space.shape, direct_phase)
+        features = direct_observation(observation, observe_deck_velocity=observe)
+        return direct_command(model.predict(features, deterministic=True)[0])
 
     return predict
 
@@ -283,10 +239,11 @@ def main():
         "--checkpoint", type=int, help="Nombre de décisions apprises à rejouer en comparaison."
     )
     parser.add_argument("--headless", action="store_true", help="Calcule le vol sans ouvrir de fenêtre.")
+    parser.add_argument("--gif", type=Path, help="Exporte un vol et son résumé JSON sans ouvrir MuJoCo.")
     parser.add_argument(
         "--keyboard-only", action="store_true", help="Ouvre MuJoCo sans le panneau du curseur."
     )
-    parser.add_argument("--algo", choices=("ppo", "sac"))
+    parser.add_argument("--algo", choices=("ppo", "sac", "td3", "tqc", "trpo"))
     parser.add_argument("--model", type=Path)
     parser.add_argument("--control", choices=CONTROL_MODES, default="residual")
     parser.add_argument(
@@ -319,6 +276,11 @@ def main():
             f"--direct-{algo}", type=Path, help=f"Sauvegarde directe {algo.upper()} à rejouer en comparaison."
         )
     args = parser.parse_args()
+    if args.gif:
+        if args.mode == "compare" or args.gif.suffix.lower() != ".gif":
+            parser.error("--gif exige un scénario individuel et un fichier .gif.")
+        args.headless = True
+    args.direct_model_phase = args.phase
     while True:
         next_phase = _run_phase(parser, args)
         if next_phase is None:
@@ -335,10 +297,8 @@ def _run_phase(parser, args):
     seed = args.seed if args.seed is not None else (presets[0] if compare else 12)
     policies = {}
     results = {}
-    if args.direct_level is not None and (
-        args.phase != 0 or args.mode != "learned" or args.control != "direct"
-    ):
-        parser.error("--direct-level exige --phase 0 --mode learned --control direct.")
+    if args.direct_level is not None and (args.mode != "learned" or args.control != "direct"):
+        parser.error("--direct-level exige --mode learned --control direct.")
     if args.direct_bridge and not args.direct_level:
         parser.error("--direct-bridge exige un --direct-level supérieur à 0.")
     if not compare and args.checkpoint is not None:
@@ -350,7 +310,10 @@ def _run_phase(parser, args):
     approach_level = args.approach_level if args.phase == 0 else None
     braking_level = args.braking_level if args.phase == 0 else None
     reference_level = args.reference_level if args.phase == 0 else None
-    direct_overrides = {mode: getattr(args, f"direct_{algo}") for mode, algo in DIRECT_MODES.items()}
+    direct_overrides = {
+        mode: getattr(args, f"direct_{algo}") if args.phase == args.direct_model_phase else None
+        for mode, algo in DIRECT_MODES.items()
+    }
     if not compare and any(direct_overrides.values()):
         parser.error("--direct-ppo et --direct-sac s'utilisent avec --mode compare.")
     if compare:
@@ -360,16 +323,23 @@ def _run_phase(parser, args):
         stage = args.checkpoint if args.checkpoint is not None else (stages[-1] if stages else None)
         if stage is not None and stage not in stages:
             parser.error(f"Version introuvable. Décisions disponibles : {', '.join(map(str, stages))}.")
-        # Les réseaux directs expérimentaux ont appris les commandes complètes de la phase 0.
+        # Les fichiers directs donnés en ligne de commande appartiennent à la phase de lancement.
         direct_paths = {}
-        if args.phase == 0:
-            for mode, algo in DIRECT_MODES.items():
-                override = direct_overrides[mode]
-                path = override or MODELS_DIR.parent / "runs" / f"direct-full-{algo}" / "final.zip"
-                if path.is_file():
-                    direct_paths[mode] = path
-                elif override:
-                    parser.error(f"Sauvegarde directe introuvable : {override}")
+        for mode, algo in DIRECT_MODES.items():
+            override = direct_overrides[mode]
+            published = MODELS_DIR / f"phase{args.phase}-{algo}-direct.zip"
+            if override is not None:
+                path = override
+            elif published.is_file():
+                path = published
+            elif args.phase == 0:
+                path = MODELS_DIR.parent / "runs" / f"direct-full-{algo}" / "final.zip"
+            else:
+                continue
+            if path.is_file():
+                direct_paths[mode] = path
+            elif override:
+                parser.error(f"Sauvegarde directe introuvable : {override}")
         shortcuts = {
             ord(str(index)): mode
             for index, mode in enumerate(COMPARISON_LABELS, start=1)
@@ -382,7 +352,7 @@ def _run_phase(parser, args):
                 if mode not in DIRECT_MODES
             ),
             "D Changer le depart | V / B Apprentissage avec pilote",
-            "P Lecture / pause | N Un pas | R Rejouer | F Changer de phase (0 / 1)",
+            "P Lecture / pause | N Un pas | R Rejouer | F Changer de phase (0 / 1 / 2)",
         ]
         if direct_paths:
             control_lines.insert(
@@ -399,9 +369,10 @@ def _run_phase(parser, args):
     if args.mode == "learned":
         if args.model is None or args.algo is None:
             parser.error("--mode learned nécessite --algo et --model.")
-        policies["learned"] = _load_policy(args.algo, args.model)
-        if args.direct_level is not None:
-            policies["learned"] = _direct_replay_policy(policies["learned"])
+        if args.algo in ("td3", "tqc", "trpo") and args.direct_level is None:
+            parser.error("Ce modèle exige --control direct et --direct-level.")
+        direct_phase = args.phase if args.direct_level is not None else None
+        policies["learned"] = _load_policy(args.algo, args.model, direct_phase=direct_phase)
 
     env, mode, keys = phase.environment(), ("pilot" if compare else args.mode), SimpleQueue()
     start_label = phase.label
@@ -431,6 +402,16 @@ def _run_phase(parser, args):
 
     with viewer_context as window, ExitStack() as cleanup:
         panel = None
+        capture = None
+        if args.gif:
+            capture = FlightGif(env.model, args.gif)
+            cleanup.callback(capture.close)
+            camera = mujoco.MjvCamera()
+            _reset_camera(camera, obs, info)
+            heading = f"Phase {args.phase} | Depart {seed}"
+            recording_mode = f"{args.algo.upper()} ({args.control})" if args.algo else mode
+            capture.capture(env, camera, recording_mode, obs, action, info, heading=heading)
+            frame_step = 0
         if window:
             _reset_camera(window.cam, obs, info)
             if compare:
@@ -517,8 +498,8 @@ def _run_phase(parser, args):
                 control = args.control
                 if compare and mode in direct_paths:
                     if mode not in policies:
-                        policies[mode] = _direct_replay_policy(
-                            _load_policy(DIRECT_MODES[mode], direct_paths[mode])
+                        policies[mode] = _load_policy(
+                            DIRECT_MODES[mode], direct_paths[mode], direct_phase=args.phase
                         )
                     policy, control = policies[mode], "direct"
                 action = _action(mode, obs, rng, policy, control)
@@ -527,6 +508,27 @@ def _run_phase(parser, args):
                 done = terminated or truncated
                 if window:
                     _frame_descent(window.cam, obs, info)
+                if capture:
+                    frame_step += 1
+                    if frame_step % 2 == 0 or done:
+                        _frame_descent(camera, obs, info)
+                        capture.capture(env, camera, recording_mode, obs, action, info, heading=heading)
+                    if done:
+                        capture.save(
+                            {
+                                "phase": args.phase,
+                                "seed": seed,
+                                "mode": mode,
+                                "algo": args.algo,
+                                "model": str(args.model) if args.model else None,
+                                "return": total_reward,
+                                "barge_xy_m": [0.0, 0.0],
+                                "barge_velocity_m_s": [0.0, 0.0],
+                                "thrust_n": float(np.linalg.norm(engine_force(env))),
+                                **info,
+                            }
+                        )
+                        print(f"GIF : {args.gif} | Rapport : {args.gif.with_suffix('.json')}")
                 if done:
                     if compare:
                         results[mode] = info
@@ -547,6 +549,10 @@ def _run_phase(parser, args):
                         obs, info, rng = _reset(env, mode, seed)
                         done = False
             if window:
+                force = engine_force(env)
+                with window.lock():
+                    window.user_scn.ngeom = 0
+                    draw_flame(window.user_scn, env, force)
                 _draw_hud(
                     window,
                     COMPARISON_LABELS[mode] if compare else mode,
@@ -554,6 +560,7 @@ def _run_phase(parser, args):
                     action,
                     info,
                     paused,
+                    np.linalg.norm(force),
                     controls=comparison_controls if compare else None,
                     comparison=(args.phase, seed, results, stage, stages, direct_paths, start_label)
                     if compare

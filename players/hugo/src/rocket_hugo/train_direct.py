@@ -2,38 +2,129 @@
 
 import argparse
 import json
+import subprocess
+import sys
+from itertools import repeat
+from math import isfinite, log
 from pathlib import Path
+from shutil import copyfile
 from statistics import median
 
+import numpy as np
 import torch
-from stable_baselines3 import PPO, SAC
+from stable_baselines3 import PPO, SAC, TD3
+from stable_baselines3.common.noise import NormalActionNoise
 
 from rocket_hugo.direct_curriculum import (
     APPROACH_LEVELS,
     BRAKING_LEVELS,
+    CONE_GAMMA,
+    CONE_LEVELS,
     CURRICULUM_SEEDS,
+    DIRECT_FEATURES,
     LEVELS,
+    MOVING_DECK_PRACTICE_SHARE,
     REFERENCE_GAMMA,
     REFERENCE_LEVELS,
     DirectCurriculum,
+    uses_deck_velocity,
 )
 from rocket_hugo.landing_experiment import evaluate
 from rocket_hugo.phases import OFFICIAL_SEEDS, PHASES
 
-ALGORITHMS = {"ppo": PPO, "sac": SAC}
+ALGORITHMS = {"ppo": PPO, "sac": SAC, "td3": TD3}
+CONTRIB_ALGORITHMS = ("tqc", "trpo")
+DIRECT_ALGORITHMS = (*ALGORITHMS, *CONTRIB_ALGORITHMS)
 PROMOTION_SCORE = 16
+FULL_CHECK_INTERVAL = 16
+REPLAY_WARMUP_STEPS = 4096
+
+
+# Permet de reprendre l'apprentissage de SAC avec des réglages distincts pour l'acteur.
+class DirectSAC(SAC):
+    policy_warmup = False
+    actor_learning_rate = None
+
+    # Peut remplir la mémoire avec les actions stochastiques du réseau chargé.
+    def _sample_action(self, learning_starts, action_noise=None, n_envs=1):
+        threshold = 0 if self.policy_warmup else learning_starts
+        return super()._sample_action(threshold, action_noise, n_envs)
+
+    # SB3 réapplique son taux partagé à chaque mise à jour. Seul l'acteur reçoit le taux distinct.
+    def _update_learning_rate(self, optimizers):
+        super()._update_learning_rate(optimizers)
+        if self.actor_learning_rate is not None:
+            for group in self.actor.optimizer.param_groups:
+                group["lr"] = self.actor_learning_rate
+
+
+# Ralentit les mises à jour de l'acteur sans changer le taux des critiques TD3.
+class DirectTD3(TD3):
+    actor_learning_rate = None
+    policy_warmup = False
+
+    # Lors d'une reprise, collecte avec le modèle chargé et son bruit d'exploration.
+    def _sample_action(self, learning_starts, action_noise=None, n_envs=1):
+        threshold = 0 if self.policy_warmup else learning_starts
+        return super()._sample_action(threshold, action_noise, n_envs)
+
+    # SB3 fixe d'abord son taux commun, puis applique le taux propre à l'acteur.
+    def _update_learning_rate(self, optimizers):
+        super()._update_learning_rate(optimizers)
+        if self.actor_learning_rate is not None:
+            for group in self.actor.optimizer.param_groups:
+                group["lr"] = self.actor_learning_rate
+
+
+# Charge le paquet optionnel uniquement pour TQC et TRPO.
+def get_algorithm(algo):
+    if algo in CONTRIB_ALGORITHMS:
+        from sb3_contrib import TQC, TRPO
+
+        return {"tqc": TQC, "trpo": TRPO}[algo]
+    return ALGORITHMS[algo]
 
 
 # Configure une exploration adaptée à des commandes continues sensibles aux petits angles.
-def _make_model(algo, env, seed, contact_focus=False):
-    params = dict(seed=seed, gamma=REFERENCE_GAMMA, learning_rate=3e-4, device="cpu", batch_size=128)
+def _make_model(algo, env, seed, contact_focus=False, learning_rate=3e-4, gamma=REFERENCE_GAMMA):
+    params = dict(seed=seed, gamma=gamma, learning_rate=learning_rate, device="cpu", batch_size=128)
     policy_kwargs = {"net_arch": [64, 64]}
+    if algo == "trpo":
+        policy_kwargs["log_std_init"] = -1.8
+        return get_algorithm(algo)("MlpPolicy", env, n_steps=1024, policy_kwargs=policy_kwargs, **params)
+    if algo == "td3":
+        # Le bruit explore les trois commandes normalisées pendant la collecte.
+        noise = NormalActionNoise(
+            mean=np.zeros(env.action_space.shape), sigma=np.full(env.action_space.shape, 0.1)
+        )
+        return TD3(
+            "MlpPolicy",
+            env,
+            learning_starts=512,
+            train_freq=4,
+            action_noise=noise,
+            policy_kwargs=policy_kwargs,
+            **params,
+        )
+    if algo == "tqc":
+        # Reprend les réglages de départ de SAC pour comparer les deux critiques.
+        return get_algorithm(algo)(
+            "MlpPolicy",
+            env,
+            learning_starts=512,
+            train_freq=4,
+            ent_coef=0.03,
+            policy_kwargs=policy_kwargs,
+            **params,
+        )
     if env.reference:
         # Réglages de référence Mathis, en gardant un seul simulateur Hugo.
         params["batch_size"] = 256
         policy_kwargs["net_arch"] = [256, 256]
         if algo == "ppo":
             policy_kwargs["log_std_init"] = -0.5
+            if env.cone_guidance:
+                params["ent_coef"] = 0.005
             return PPO("MlpPolicy", env, n_steps=1024, n_epochs=10, policy_kwargs=policy_kwargs, **params)
         return SAC(
             "MlpPolicy", env, learning_starts=10_000, ent_coef="auto", policy_kwargs=policy_kwargs, **params
@@ -59,30 +150,106 @@ def _make_model(algo, env, seed, contact_focus=False):
     )
 
 
+# Compare les deux optimisations avec les poids initiaux du même pilote autonome.
+def _init_trpo_from_ppo(path, env, seed, learning_rate, gamma=None):
+    source = PPO.load(path, device="cpu")
+    if source.observation_space != env.observation_space or source.action_space != env.action_space:
+        raise ValueError("Le PPO source doit utiliser les mêmes observations et actions directes.")
+    model = get_algorithm("trpo")(
+        source.policy_class,
+        env,
+        seed=seed,
+        device="cpu",
+        learning_rate=learning_rate,
+        gamma=source.gamma if gamma is None else gamma,
+        gae_lambda=source.gae_lambda,
+        n_steps=source.n_steps,
+        batch_size=source.batch_size,
+        target_kl=0.001,
+        policy_kwargs=source.policy_kwargs,
+    )
+    model.policy.load_state_dict(source.policy.state_dict())
+    return model
+
+
+# Active la température apprise après chargement, en conservant les réseaux et leurs optimiseurs.
+def _enable_sac_auto_alpha(model, initial_alpha):
+    model.ent_coef = f"auto_{initial_alpha}"
+    model.ent_coef_tensor = None
+    model.log_ent_coef = torch.tensor([log(initial_alpha)], device=model.device, requires_grad=True)
+    model.ent_coef_optimizer = torch.optim.Adam([model.log_ent_coef], lr=model.lr_schedule(1))
+
+
+# Reprend un PPO en initialisant à zéro les poids des nouvelles mesures.
+def _resume_ppo(path, env, **overrides):
+    model = PPO.load(path, device="cpu", **overrides)
+    if model.observation_space.shape == env.observation_space.shape:
+        model.set_env(env)
+        return model
+    old_size = model.observation_space.shape[0]
+    new_size = env.observation_space.shape[0]
+    compatible = (old_size == DIRECT_FEATURES and DIRECT_FEATURES < new_size <= DIRECT_FEATURES + 3) or (
+        old_size in (DIRECT_FEATURES + 1, DIRECT_FEATURES + 2) and new_size == DIRECT_FEATURES + 3
+    )
+    if not compatible:
+        raise ValueError("La reprise attend un PPO direct compatible avec les mesures de la phase.")
+
+    weights = model.policy.state_dict()
+    model.observation_space = env.observation_space
+    model.set_env(env)
+    # Reconstruit le réseau, le tampon PPO et l'optimiseur pour les nouvelles dimensions.
+    model._setup_model()
+    for name, target in model.policy.state_dict().items():
+        source = weights[name]
+        if source.shape != target.shape:
+            if old_size == DIRECT_FEATURES + 1 and new_size == DIRECT_FEATURES + 3:
+                # Un ancien PPO de phase 2 avait le carburant juste après les entrées historiques.
+                prefix = torch.nn.functional.pad(source[:, :DIRECT_FEATURES], (0, 2))
+                weights[name] = torch.cat((prefix, source[:, DIRECT_FEATURES:]), dim=1)
+            else:
+                weights[name] = torch.nn.functional.pad(source, (0, new_size - old_size))
+    model.policy.load_state_dict(weights)
+    return model
+
+
 # Joue le réseau déterministe, sans modifier ses commandes en fonction d'un pilote externe.
 def evaluate_model(
     model,
     level,
     seeds,
     *,
+    phase=0,
     contact_focus=False,
     brake_focus=False,
     attitude_focus=False,
+    finish_focus=False,
+    settle_focus=False,
+    touchdown_focus=False,
+    impact_focus=False,
     approach=False,
     braking=False,
     reference=False,
+    cone_guidance=False,
     blend=1.0,
 ):
     env = DirectCurriculum(
         level,
+        phase=phase,
+        observe_deck_velocity=uses_deck_velocity(model.observation_space.shape, phase),
         contact_focus=contact_focus,
         brake_focus=brake_focus,
         attitude_focus=attitude_focus,
+        finish_focus=finish_focus,
+        settle_focus=settle_focus,
+        touchdown_focus=touchdown_focus,
+        impact_focus=impact_focus,
         approach=approach,
         braking=braking,
         reference=reference,
+        cone_guidance=cone_guidance,
         blend=blend,
     )
+    env.gamma = getattr(model, "gamma", env.gamma)
     report = evaluate(env, lambda obs: model.predict(obs, deterministic=True)[0], seeds)
     episodes = report["episodes"]
     report["median_final_distance_m"] = median(episode["distance_to_center_m"] for episode in episodes)
@@ -94,67 +261,236 @@ def evaluate_model(
     return report
 
 
-# Publie une sauvegarde complète que MuJoCo peut lire pendant le bloc suivant.
-def _save_latest(model, directory):
-    pending = directory / "latest-in-progress.zip"
+# Publie le fichier une fois son écriture terminée et garde la copie source si le remplacement est bloqué.
+def _publish_file(pending, target):
+    try:
+        pending.replace(target)
+    except PermissionError:
+        # Certains dossiers Windows autorisent l'écriture mais refusent le remplacement.
+        try:
+            copyfile(pending, target)
+        except KeyboardInterrupt:
+            copyfile(pending, target)
+            raise
+
+
+# Prépare le modèle avant de le publier pour le visualiseur.
+def _save_checkpoint(model, directory, name):
+    pending = directory / f"{name}-in-progress.zip"
     model.save(pending)
-    pending.replace(directory / "latest.zip")
+    _publish_file(pending, directory / f"{name}.zip")
+
+
+# Rejoue le checkpoint publié avec un départ constant, dans un processus de rendu séparé.
+def _save_best_full(model, args):
+    _save_checkpoint(model, args.out, "best-full")
+    if args.gif_seed is None:
+        return
+    destination = args.out / "gifs" / f"{model.num_timesteps:09d}.gif"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "rocket_hugo.demo_3d",
+            "--mode",
+            "learned",
+            "--algo",
+            args.algo,
+            "--phase",
+            str(args.phase),
+            "--control",
+            "direct",
+            "--direct-level",
+            str(len(LEVELS) - 1),
+            "--seed",
+            str(args.gif_seed),
+            "--model",
+            str(args.out / "best-full.zip"),
+            "--gif",
+            str(destination),
+        ],
+        check=False,
+    )
+    if result.returncode:
+        print(f"GIF indisponible ({destination}). L'apprentissage continue.", flush=True)
+
+
+# Conserve l'historique du dernier bloc même si l'arrêt intervient pendant une écriture.
+def _save_history(directory, history):
+    pending = directory / "history-in-progress.json"
+    pending.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    _publish_file(pending, directory / "history.json")
+
+
+# Restaure les réseaux et optimiseurs sans remettre à zéro le budget déjà consommé.
+def _restore_off_policy(model, env, path, seed):
+    overrides = {}
+    if model.n_steps > 1:
+        overrides.update(replay_buffer_class=None, replay_buffer_kwargs={})
+    restored = type(model).load(path, env=env, device="cpu", seed=seed, **overrides)
+    restored.num_timesteps = model.num_timesteps
+    restored.learning_starts = restored.num_timesteps + REPLAY_WARMUP_STEPS
+    return restored
+
+
+# Classe les sauvegardes sur le même lot de départs complets.
+def _full_score(report):
+    return report["landed"], report["deck_contacts"], -report["median_final_distance_m"]
 
 
 # Progresse de palier quand le réseau réussit 16 poses sur 20 en développement.
 def train(args):
     env = DirectCurriculum(
         args.level,
+        phase=args.phase,
         mix_previous=True,
         contact_focus=args.contact_focus or args.approach or args.braking,
         brake_focus=args.brake_focus,
         attitude_focus=args.attitude_focus,
+        finish_focus=args.finish_focus,
+        settle_focus=args.settle_focus,
+        touchdown_focus=args.touchdown_focus,
+        impact_focus=args.impact_focus,
         approach=args.approach,
         braking=args.braking,
         reference=args.reference,
+        cone_guidance=args.cone_guidance,
+        high_starts=args.high_starts,
+        moving_deck_practice=args.moving_deck_practice,
+        observe_deck_velocity=args.observe_deck_velocity,
+        moving_deck_practice_share=args.moving_deck_practice_share or MOVING_DECK_PRACTICE_SHARE,
         blend=0.5 if args.bridge and args.level > 0 else 1.0,
     )
     target_level = len(env.levels) - 1
+    monitor_full = args.high_starts or args.cone_guidance
     if args.resume:
         overrides = {"learning_rate": 1e-4} if env.approach or env.reference else {}
-        model = ALGORITHMS[args.algo].load(args.resume, env=env, device="cpu", seed=args.seed, **overrides)
+        if args.learning_rate is not None:
+            overrides["learning_rate"] = args.learning_rate
+        if args.gamma is not None:
+            overrides["gamma"] = args.gamma
+        reward_steps = args.sac_reward_steps if args.algo == "sac" else args.td3_reward_steps
+        if reward_steps is not None:
+            # Le ZIP mémorise la classe de rejeu. Laisse SB3 choisir celle du nouvel horizon.
+            overrides.update(n_steps=reward_steps, replay_buffer_class=None, replay_buffer_kwargs={})
+        if args.algo == "ppo" and (args.phase == 2 or args.observe_deck_velocity):
+            model = _resume_ppo(args.resume, env, seed=args.seed, **overrides)
+        else:
+            algorithm = {"sac": DirectSAC, "td3": DirectTD3}.get(args.algo) or get_algorithm(args.algo)
+            model = algorithm.load(args.resume, env=env, device="cpu", seed=args.seed, **overrides)
         if args.algo == "sac":
+            model.policy_warmup = args.sac_policy_warmup
+            model.actor_learning_rate = args.sac_actor_lr
+        if args.algo == "td3":
+            model.actor_learning_rate = args.td3_actor_lr
+            model.policy_warmup = args.td3_policy_warmup
+            if args.td3_exploration_noise is not None:
+                std = np.full(env.action_space.shape, args.td3_exploration_noise)
+                model.action_noise = NormalActionNoise(mean=np.zeros_like(std), sigma=std)
+        if args.algo in ("sac", "td3", "tqc"):
             # Un fichier SB3 conserve les réseaux et l'optimiseur, pas la mémoire des transitions.
-            # Laisse le comportement actuel remplir la nouvelle mémoire avant de reprendre les mises à jour.
-            model.learning_starts = model.num_timesteps + 4096
+            # Remplit la nouvelle mémoire avant de reprendre les mises à jour.
+            model.learning_starts = model.num_timesteps + REPLAY_WARMUP_STEPS
+    elif args.init_from_ppo:
+        model = _init_trpo_from_ppo(
+            args.init_from_ppo, env, args.seed, args.learning_rate or 3e-4, args.gamma
+        )
     else:
-        model = _make_model(args.algo, env, args.seed, args.contact_focus)
+        model = _make_model(
+            args.algo,
+            env,
+            args.seed,
+            args.contact_focus,
+            args.learning_rate or 3e-4,
+            gamma=(CONE_GAMMA if args.cone_guidance else REFERENCE_GAMMA)
+            if args.gamma is None
+            else args.gamma,
+        )
+    env.gamma = model.gamma
+    if args.sac_auto_alpha is not None:
+        _enable_sac_auto_alpha(model, args.sac_auto_alpha)
     args.out.mkdir(parents=True, exist_ok=False)
     config = {
         "algo": args.algo,
+        "phase": args.phase,
         "seed": args.seed,
         "initial_level": args.level,
         "budget": args.steps,
+        "continuous": args.continuous,
         "block": args.block,
+        "promotion_streak": args.promotion_streak,
+        "learning_rate": args.learning_rate,
+        "gamma": model.gamma,
+        "sac_actor_lr": args.sac_actor_lr,
+        "td3_actor_lr": args.td3_actor_lr,
+        "td3_exploration_noise": args.td3_exploration_noise,
+        "td3_policy_warmup": args.td3_policy_warmup,
+        "sac_reward_steps": model.n_steps if args.algo == "sac" else None,
+        "td3_reward_steps": model.n_steps if args.algo == "td3" else None,
+        "full_check_interval": args.full_check_interval,
+        "min_full_score": args.min_full_score,
+        "full_recoveries": args.full_recoveries,
+        "sac_ent_coef": model.ent_coef if args.algo == "sac" else None,
+        "sac_policy_warmup": args.sac_policy_warmup,
         "contact_focus": args.contact_focus,
         "brake_focus": args.brake_focus,
         "attitude_focus": args.attitude_focus,
+        "finish_focus": args.finish_focus,
+        "settle_focus": args.settle_focus,
+        "touchdown_focus": args.touchdown_focus,
+        "impact_focus": args.impact_focus,
         "approach": args.approach,
         "braking": args.braking,
         "reference": args.reference,
+        "cone_guidance": args.cone_guidance,
+        "gif_seed": args.gif_seed,
+        "high_starts": args.high_starts,
+        "moving_deck_practice": args.moving_deck_practice,
+        "observe_deck_velocity": args.observe_deck_velocity,
+        "moving_deck_practice_share": env.moving_deck_practice_share if args.moving_deck_practice else 0,
         "bridge": args.bridge,
         "resume": str(args.resume) if args.resume else None,
+        "init_from_ppo": str(args.init_from_ppo) if args.init_from_ppo else None,
     }
     (args.out / "run.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     history = []
     best = None
-    for remaining in range(args.steps, 0, -args.block):
-        model.learn(total_timesteps=min(args.block, remaining), reset_num_timesteps=False)
+    best_full = None
+    best_full_stage = (env.level, env.blend)
+    failed_full_checks = 0
+    recoveries = 0
+    if args.full_recoveries or (args.resume and monitor_full and args.algo in ("ppo", "trpo")):
+        baseline = evaluate_model(
+            model, len(LEVELS) - 1, PHASES[args.phase].development_seeds, phase=args.phase
+        )
+        best_full = _full_score(baseline)
+        print(f"Sauvegarde de départ conservée : {baseline['landed']}/20 à 80–120 m.", flush=True)
+        _save_best_full(model, args)
+    candidate_saved = False
+    consecutive_passes = 0
+    blocks = (
+        repeat(args.block)
+        if args.continuous
+        else (min(args.block, remaining) for remaining in range(args.steps, 0, -args.block))
+    )
+    for index, block in enumerate(blocks, start=1):
+        model.learn(total_timesteps=block, reset_num_timesteps=False)
         result = evaluate_model(
             model,
             env.level,
             CURRICULUM_SEEDS,
+            phase=args.phase,
             contact_focus=env.contact_focus,
             brake_focus=args.brake_focus,
             attitude_focus=args.attitude_focus,
+            finish_focus=args.finish_focus,
+            settle_focus=args.settle_focus,
+            touchdown_focus=args.touchdown_focus,
+            impact_focus=args.impact_focus,
             approach=args.approach,
             braking=args.braking,
             reference=args.reference,
+            cone_guidance=args.cone_guidance,
             blend=env.blend,
         )
         metrics = {
@@ -163,13 +499,24 @@ def train(args):
             "blend": env.blend,
             **{key: value for key, value in result.items() if key != "episodes"},
         }
+        consecutive_passes = consecutive_passes + 1 if result["landed"] >= PROMOTION_SCORE else 0
+        metrics["consecutive_passes"] = consecutive_passes
+        alpha_log = ""
+        if args.algo == "sac":
+            alpha = model.log_ent_coef.detach().exp() if model.ent_coef_optimizer else model.ent_coef_tensor
+            metrics["sac_alpha"] = alpha.item()
+            alpha_log = f" | alpha {metrics['sac_alpha']:.5g}"
         history.append(metrics)
-        if env.approach or env.reference:
-            _save_latest(model, args.out)
+        if args.continuous or env.approach or env.reference:
+            _save_checkpoint(model, args.out, "latest")
+        streak_log = ""
+        if args.promotion_streak > 1 and env.level < target_level:
+            streak_log = f" | série {consecutive_passes}/{args.promotion_streak}"
         print(
             f"{args.algo} s{args.seed} | {model.num_timesteps} | palier {env.level} ({env.blend:g}) : "
             f"{result['landed']}/20, {result['deck_contacts']} contacts, "
-            f"distance finale médiane {result['median_final_distance_m']:.1f} m {result['outcomes']}",
+            f"distance finale médiane {result['median_final_distance_m']:.1f} m "
+            f"{result['outcomes']}{alpha_log}{streak_log}",
             flush=True,
         )
         # Conserve aussi la meilleure version observée pour diagnostiquer les régressions.
@@ -187,34 +534,126 @@ def train(args):
         )
         if best is None or score > best:
             best = score
-            model.save(args.out / "best.zip")
-        if env.level == target_level and env.blend == 1 and result["landed"] >= 19:
-            # Vérifie le transfert sur des graines qui n'ont pas servi aux promotions.
-            development = evaluate_model(model, len(LEVELS) - 1, PHASES[0].development_seeds)
+            _save_checkpoint(model, args.out, "best")
+        candidate_ready = (
+            not candidate_saved and env.level == target_level and env.blend == 1 and result["landed"] >= 19
+        )
+        final_block = not args.continuous and index * args.block >= args.steps
+        full_check = monitor_full and (index == 1 or index % args.full_check_interval == 0 or final_block)
+        if candidate_ready or full_check:
+            # Mesure aussi les départs complets indépendamment des promotions du curriculum.
+            development = evaluate_model(
+                model, len(LEVELS) - 1, PHASES[args.phase].development_seeds, phase=args.phase
+            )
             metrics["development_landed"] = development["landed"]
-            if development["landed"] >= 19:
-                model.save(args.out / "contract-candidate.zip")
-                break
-        if result["landed"] >= PROMOTION_SCORE:
+            if monitor_full:
+                full_score = _full_score(development)
+                if best_full is None or full_score > best_full:
+                    best_full = full_score
+                    best_full_stage = (env.level, env.blend)
+                    _save_best_full(model, args)
+                print(
+                    f"Phase {args.phase}, départ complet (80–120 m) | {model.num_timesteps} | "
+                    f"{development['landed']}/20 poses, {development['deck_contacts']} contacts",
+                    flush=True,
+                )
+                below_floor = args.min_full_score is not None and development["landed"] < args.min_full_score
+                failed_full_checks = failed_full_checks + 1 if below_floor else 0
+                allowed_failures = 2 if args.full_recoveries else 1
+                if failed_full_checks >= allowed_failures:
+                    if recoveries >= args.full_recoveries:
+                        print(f"Essai arrêté sous le seuil de suivi de {args.min_full_score}/20.", flush=True)
+                        break
+                    if not final_block:
+                        recoveries += 1
+                        recovery_seed = (args.seed + recoveries) % 1000
+                        env.level, env.blend = best_full_stage
+                        model = _restore_off_policy(model, env, args.out / "best-full.zip", recovery_seed)
+                        _save_checkpoint(model, args.out, "latest")
+                        metrics["recovery_seed"] = recovery_seed
+                        failed_full_checks = consecutive_passes = 0
+                        print(
+                            f"Reprise {recoveries}/{args.full_recoveries} depuis best-full.zip.", flush=True
+                        )
+            if candidate_ready and development["landed"] >= 19:
+                _save_checkpoint(model, args.out, "contract-candidate")
+                if not args.continuous:
+                    break
+                candidate_saved = True
+        if consecutive_passes >= args.promotion_streak:
+            consecutive_passes = 0
             if env.blend < 1:
                 env.blend = 1.0
             elif env.level < target_level:
-                if args.braking or args.reference:
+                if args.braking or env.reference:
                     model.save(args.out / f"passed-level-{env.level}.zip")
                 env.level += 1
                 env.blend = 0.5 if args.bridge else 1.0
-        (args.out / "history.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+        _save_history(args.out, history)
     model.save(args.out / "final.zip")
-    (args.out / "history.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    _save_history(args.out, history)
 
 
 # Sépare le lancement d'un entraînement de l'évaluation d'un fichier sauvegardé.
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--algo", choices=ALGORITHMS, required=True)
+    parser.add_argument("--algo", choices=DIRECT_ALGORITHMS, required=True)
+    parser.add_argument("--phase", type=int, choices=PHASES, default=0)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--steps", type=int, default=131072)
+    budget = parser.add_mutually_exclusive_group()
+    budget.add_argument("--steps", type=int, help="Nombre de décisions à ajouter. Par défaut : 131072.")
+    budget.add_argument(
+        "--continuous", action="store_true", help="Entraîne sans limite de décisions, jusqu'à Ctrl+C."
+    )
     parser.add_argument("--block", type=int, default=16384)
+    parser.add_argument("--full-check-interval", type=int, default=FULL_CHECK_INTERVAL)
+    parser.add_argument(
+        "--min-full-score", type=int, help="Arrête l'essai sous ce score sur les départs complets."
+    )
+    parser.add_argument(
+        "--full-recoveries",
+        type=int,
+        default=0,
+        help="Nombre de reprises depuis le meilleur modèle après deux contrôles sous le seuil.",
+    )
+    parser.add_argument(
+        "--promotion-streak",
+        type=int,
+        default=1,
+        help="Contrôles consécutifs à 16/20 requis pour monter de palier.",
+    )
+    parser.add_argument("--learning-rate", type=float, help="Fixe le taux d'apprentissage de cet essai.")
+    parser.add_argument("--gamma", type=float, help="Facteur d'actualisation par décision pour PPO et TRPO.")
+    parser.add_argument(
+        "--sac-actor-lr", type=float, help="Fixe séparément le taux de l'acteur lors d'une reprise SAC."
+    )
+    parser.add_argument("--td3-actor-lr", type=float, help="Fixe le taux de l'acteur lors d'une reprise TD3.")
+    parser.add_argument(
+        "--td3-policy-warmup",
+        action="store_true",
+        help="Collecte les premières transitions avec la politique TD3 chargée et son bruit.",
+    )
+    parser.add_argument(
+        "--td3-exploration-noise",
+        type=float,
+        help="Écart-type du bruit d'exploration sur les commandes normalisées à la reprise de TD3.",
+    )
+    parser.add_argument(
+        "--td3-reward-steps",
+        type=int,
+        help="Nombre de récompenses successives utilisées par les critiques lors d'une reprise TD3.",
+    )
+    parser.add_argument(
+        "--sac-reward-steps",
+        type=int,
+        help="Nombre de récompenses successives utilisées par le critique lors d'une reprise SAC.",
+    )
+    parser.add_argument(
+        "--sac-auto-alpha",
+        type=float,
+        metavar="ALPHA_INITIAL",
+        help="Active l'ajustement automatique de l'entropie SAC en partant de cette valeur.",
+    )
     parser.add_argument("--level", type=int, default=0)
     curriculum = parser.add_mutually_exclusive_group()
     curriculum.add_argument(
@@ -230,10 +669,46 @@ def main():
         action="store_true",
         help="Utilise le potentiel et les réglages inspirés de Mathis, avec une progression plus fine.",
     )
+    curriculum.add_argument(
+        "--cone-guidance",
+        action="store_true",
+        help="Utilise le cône d'approche et le curriculum mixte, avec la poussée sous contrôle du réseau.",
+    )
+    parser.add_argument(
+        "--high-starts",
+        action="store_true",
+        help="Avec --braking, mélange 10 % de départs hauts et évalue régulièrement les départs complets.",
+    )
+    parser.add_argument(
+        "--moving-deck-practice",
+        action="store_true",
+        help="Consacre 40 % des départs d'entraînement de phase 1 aux appuis près du pont mobile.",
+    )
+    parser.add_argument(
+        "--moving-deck-practice-share",
+        type=float,
+        help="Part des départs proches du pont avec --moving-deck-practice. Par défaut : 0,4.",
+    )
+    parser.add_argument(
+        "--observe-deck-velocity",
+        action="store_true",
+        help="Ajoute au PPO direct les deux composantes mesurées de la vitesse du pont.",
+    )
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--gif-seed", type=int, help="Exporte un GIF par meilleur modèle sur un départ fixe.")
     parser.add_argument("--model", type=Path)
     parser.add_argument(
+        "--init-from-ppo",
+        type=Path,
+        help="Initialise les poids d'un TRPO direct depuis un PPO direct aux mêmes entrées.",
+    )
+    parser.add_argument(
         "--resume", type=Path, help="Reprend les poids et l'optimiseur depuis un modèle direct."
+    )
+    parser.add_argument(
+        "--sac-policy-warmup",
+        action="store_true",
+        help="À la reprise de SAC, collecte les premières transitions avec la politique chargée.",
     )
     evaluation_split = parser.add_mutually_exclusive_group()
     evaluation_split.add_argument("--development", action="store_true")
@@ -245,41 +720,150 @@ def main():
         "--attitude-focus", action="store_true", help="Pénalise les basculements et les rotations rapides."
     )
     parser.add_argument(
+        "--finish-focus",
+        action="store_true",
+        help="Pénalise la remontée, le retard en altitude et le manque d'appui après le contact.",
+    )
+    parser.add_argument(
+        "--settle-focus",
+        action="store_true",
+        help="Pénalise le mouvement relatif, la rotation et le manque d'appui après le premier contact.",
+    )
+    parser.add_argument(
+        "--touchdown-focus",
+        action="store_true",
+        help="Pénalise l'attente près du pont avant le premier contact.",
+    )
+    parser.add_argument(
+        "--impact-focus",
+        action="store_true",
+        help="Pénalise les impacts durs et les descentes rapides près du pont.",
+    )
+    parser.add_argument(
         "--bridge", action="store_true", help="Insère un départ intermédiaire entre les paliers."
     )
     parser.add_argument(
         "--contact-focus", action="store_true", help="Récompense le contact et la stabilisation."
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.gif_seed is not None and (args.model or not (args.high_starts or args.cone_guidance)):
+        parser.error("--gif-seed exige un entraînement avec --high-starts ou --cone-guidance.")
+    if args.observe_deck_velocity and (args.algo != "ppo" or args.phase not in (1, 2) or args.model):
+        parser.error("--observe-deck-velocity s'utilise à l'entraînement PPO en phase 1 ou 2.")
+    if args.moving_deck_practice and (args.phase != 1 or args.model):
+        parser.error("--moving-deck-practice s'utilise uniquement à l'entraînement en phase 1.")
+    if args.moving_deck_practice_share is not None and (
+        not args.moving_deck_practice or not 0 < args.moving_deck_practice_share <= 1
+    ):
+        parser.error("--moving-deck-practice-share exige --moving-deck-practice et une part dans ]0, 1].")
+    if args.algo in CONTRIB_ALGORITHMS:
+        try:
+            get_algorithm(args.algo)
+        except ModuleNotFoundError as error:
+            if error.name != "sb3_contrib":
+                raise
+            parser.error(f"{args.algo.upper()} nécessite le paquet optionnel sb3-contrib. Voir le README.")
+    if args.init_from_ppo and (args.algo != "trpo" or args.resume or args.model):
+        parser.error("--init-from-ppo initialise un entraînement TRPO et s'utilise seul.")
+    if args.promotion_streak < 1:
+        parser.error("--promotion-streak doit être positif.")
+    if args.full_check_interval < 1:
+        parser.error("--full-check-interval doit être positif.")
+    if args.min_full_score is not None and (
+        not (args.high_starts or args.cone_guidance) or not 1 <= args.min_full_score <= 20
+    ):
+        parser.error("--min-full-score exige des contrôles complets et un score entre 1 et 20.")
+    if args.full_recoveries < 0 or (
+        args.full_recoveries
+        and (args.algo not in ("sac", "td3", "tqc") or not args.resume or args.min_full_score is None)
+    ):
+        parser.error("--full-recoveries exige une reprise SAC, TD3 ou TQC avec --min-full-score.")
+    if args.learning_rate is not None and (
+        args.model or not isfinite(args.learning_rate) or args.learning_rate <= 0
+    ):
+        parser.error("--learning-rate doit être positif et s'utilise à l'entraînement.")
+    if args.gamma is not None and (args.model or args.algo not in ("ppo", "trpo") or not 0 < args.gamma <= 1):
+        parser.error("--gamma doit être dans ]0, 1] et exige un entraînement PPO ou TRPO.")
+    if args.sac_auto_alpha is not None and (
+        args.algo != "sac" or args.model or not isfinite(args.sac_auto_alpha) or args.sac_auto_alpha <= 0
+    ):
+        parser.error("--sac-auto-alpha exige un entraînement SAC et une valeur initiale positive.")
+    if args.sac_policy_warmup and (args.algo != "sac" or not args.resume or args.model):
+        parser.error("--sac-policy-warmup exige une reprise SAC avec --resume.")
+    if args.sac_reward_steps is not None and (
+        args.algo != "sac" or not args.resume or args.model or args.sac_reward_steps < 1
+    ):
+        parser.error("--sac-reward-steps exige une reprise SAC avec --resume et un nombre positif.")
+    if args.td3_reward_steps is not None and (
+        args.algo != "td3" or not args.resume or args.model or args.td3_reward_steps < 1
+    ):
+        parser.error("--td3-reward-steps exige une reprise TD3 avec --resume et un nombre positif.")
+    if args.td3_policy_warmup and (args.algo != "td3" or not args.resume or args.model):
+        parser.error("--td3-policy-warmup exige une reprise TD3 avec --resume.")
+    if args.td3_exploration_noise is not None and (
+        args.algo != "td3" or not args.resume or args.model or not 0 < args.td3_exploration_noise <= 1
+    ):
+        parser.error(
+            "--td3-exploration-noise exige une reprise TD3 et un écart-type entre 0 exclu et 1 inclus."
+        )
+    if args.sac_actor_lr is not None and (
+        args.algo != "sac"
+        or not args.resume
+        or args.model
+        or not isfinite(args.sac_actor_lr)
+        or args.sac_actor_lr <= 0
+    ):
+        parser.error("--sac-actor-lr exige une reprise SAC avec --resume et un taux positif.")
+    if args.td3_actor_lr is not None and (
+        args.algo != "td3"
+        or not args.resume
+        or args.model
+        or not isfinite(args.td3_actor_lr)
+        or args.td3_actor_lr <= 0
+    ):
+        parser.error("--td3-actor-lr exige une reprise TD3 avec --resume et un taux positif.")
+    if args.high_starts and (not args.braking or args.model):
+        parser.error("--high-starts exige un entraînement avec --braking.")
     levels = BRAKING_LEVELS if args.braking else APPROACH_LEVELS if args.approach else LEVELS
     if args.reference:
         levels = REFERENCE_LEVELS
+    if args.cone_guidance:
+        levels = CONE_LEVELS
     if not 0 <= args.level < len(levels):
         parser.error(f"--level doit être entre 0 et {len(levels) - 1} pour ce curriculum.")
     torch.set_num_threads(1)
     if args.model:
         if args.resume:
             parser.error("--model sert à évaluer ; --resume sert à entraîner.")
+        if args.continuous:
+            parser.error("--continuous s'utilise pendant l'entraînement.")
         if args.bridge and (args.development or args.official or args.level == 0):
             parser.error("--bridge exige un --level supérieur à 0 hors des lots complets.")
-        model = ALGORITHMS[args.algo].load(args.model, device="cpu")
+        model = get_algorithm(args.algo).load(args.model, device="cpu")
         level = args.level
         seeds = CURRICULUM_SEEDS
         if args.development or args.official:
             level = len(levels) - 1
-            seeds = OFFICIAL_SEEDS if args.official else PHASES[0].development_seeds
+            seeds = OFFICIAL_SEEDS if args.official else PHASES[args.phase].development_seeds
         report = evaluate_model(
             model,
             level,
             seeds,
+            phase=args.phase,
             contact_focus=args.contact_focus or args.approach or args.braking,
             brake_focus=args.brake_focus,
             attitude_focus=args.attitude_focus,
+            finish_focus=args.finish_focus,
+            settle_focus=args.settle_focus,
+            touchdown_focus=args.touchdown_focus,
+            impact_focus=args.impact_focus,
             approach=args.approach,
             braking=args.braking,
             reference=args.reference,
+            cone_guidance=args.cone_guidance,
             blend=0.5 if args.bridge else 1.0,
         )
+        report["phase"] = args.phase
         text = json.dumps(report, indent=2) + "\n"
         if args.out:
             args.out.write_text(text, encoding="utf-8")
@@ -289,9 +873,20 @@ def main():
             parser.error("--development et --official exigent --model.")
         if args.out is None or not 0 <= args.seed < 1000:
             parser.error("L'entraînement exige --out et une graine entre 0 et 999.")
-        if min(args.steps, args.block) <= 0 or args.steps % 1024 or args.block % 1024:
-            parser.error("--steps et --block doivent être des multiples positifs de 1024.")
-        train(args)
+        if args.steps is None and not args.continuous:
+            args.steps = 131072
+        if args.block <= 0 or args.block % 1024:
+            parser.error("--block doit être un multiple positif de 1024.")
+        if args.steps is not None and (args.steps <= 0 or args.steps % 1024):
+            parser.error("--steps doit être un multiple positif de 1024.")
+        try:
+            train(args)
+        except KeyboardInterrupt:
+            latest = args.out / "latest.zip"
+            if latest.is_file():
+                print(f"Entraînement arrêté. Dernier bloc sauvegardé : {latest}", flush=True)
+            else:
+                print("Entraînement arrêté avant la sauvegarde du premier bloc.", flush=True)
 
 
 if __name__ == "__main__":

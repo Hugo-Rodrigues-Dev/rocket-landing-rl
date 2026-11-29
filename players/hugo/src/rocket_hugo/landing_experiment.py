@@ -84,7 +84,7 @@ def evaluate(env, policy, seeds):
     outcomes = Counter(item["outcome"] for item in episodes)
     contacts = [item for item in episodes if item["impact_vertical_m_s"] is not None]
     distances = [item["distance_to_center_m"] for item in episodes if item["is_success"]]
-    return {
+    report = {
         "episode_count": len(episodes),
         "landed": outcomes["landed"],
         "outcomes": dict(outcomes),
@@ -94,3 +94,7 @@ def evaluate(env, policy, seeds):
         "mean_correction_norm": mean(item["mean_correction_norm"] for item in episodes),
         "episodes": episodes,
     }
+    if any("fuel_remaining_kg" in item for item in episodes):
+        fuel = [item["fuel_remaining_kg"] for item in episodes if item["is_success"]]
+        report["mean_fuel_remaining_kg"] = mean(fuel) if fuel else None
+    return report

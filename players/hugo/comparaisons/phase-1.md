@@ -46,6 +46,42 @@ Le seuil est de **90 poses sur 100**. La phase n'est pas encore validée. La pro
 consistera à travailler l'approche finale et le maintien de l'équilibre, sur les départs de
 développement. Les rapports JSON locaux contiennent les issues détaillées par départ.
 
+## Reprise du PPO autonome de phase 0
+
+Le même réseau de 15 entrées peut être repris avec la barge mobile. Sa position et sa
+vitesse lui sont données dans le repère du pont, comme en phase 0. Le réseau commande
+directement la poussée et les deux angles de tuyère. Le transfert commence au palier 7
+afin de travailler sur les départs complets de 80–120 m. Les évaluations de développement
+de cette phase utilisent les graines 7 300 à 7 319.
+
+Le PPO de phase 0, rejoué directement sur la barge mobile, a réussi **10 poses sur 20**
+et touché le pont 20 fois sur le lot de développement. Le premier bloc d'adaptation
+de 8 192 décisions a obtenu **8 poses sur 20** sur ce même lot. Ce contrôle court
+vérifie le transfert et le rejeu de phase 1.
+
+Au contrôle du 29 novembre au matin, le meilleur PPO de la reprise avait atteint
+**17 poses sur 20** à 80–120 m au bout de 6 692 864 décisions cumulées. Il a touché
+le pont sur tous les vols de cette évaluation. Deux vols ont atteint le temps
+limite et un est sorti de zone. Le modèle phase 0 validé a servi de point de
+départ et a gardé son fichier séparé.
+Une reprise courte de 16 384 décisions avec `--finish-focus` a également
+obtenu 17/20 en développement.
+
+```powershell
+$run = "players/hugo/runs/nuit-ppo-phase1-$(Get-Date -Format yyyyMMdd-HHmmss)"
+& .\players\hugo\run.ps1 train_direct --phase 1 --algo ppo --braking --level 7 --high-starts --resume players/hugo/models/phase0-ppo-direct.zip --continuous --block 8192 --out $run
+```
+
+Après l'entraînement, utilise `--phase 1 --development --model "$run/best-full.zip"`
+pour mesurer les départs complets.
+
+Le meilleur PPO de la nuit a atteint **18/20 en développement** à 7 438 336 décisions.
+Ce candidat a ensuite obtenu **73 poses sur 100** en évaluation officielle, sous le
+seuil de 90/100. Il a touché le pont 100 fois. Les échecs comprennent 16 temps écoulés,
+8 sorties de zone, 2 impacts durs et 1 chute à l'eau.
+La reprise de ce candidat avec `--learning-rate 0.00003` a obtenu **16/20** après
+8 192 décisions et **18/20** après 16 384 décisions, sur le lot de développement.
+
 ## Reproduire
 
 ```powershell
@@ -69,7 +105,7 @@ $run = "players/hugo/runs/phase1-ppo-$(Get-Date -Format yyyyMMdd-HHmmss)"
 & .\players\hugo\run.ps1 train_landing --phase 1 --algo ppo --steps 100352 --out $run
 ```
 
-Dans la fenêtre, **F** revient à la phase 0 et permet ensuite de rouvrir la phase 1.
+Dans la fenêtre, **F** fait défiler les phases 0, 1 et 2.
 Le mode comparaison peut charger les candidats locaux dont les rapports contiennent la
 sélection de développement. Les essais et leurs fichiers intermédiaires restent dans `runs/`.
 
@@ -84,3 +120,13 @@ Sur le départ de rejeu **10 011**, PPO atteint la limite de temps à 0 décisio
 initialisé ajoute une correction et peut réussir certains vols avant toute mise à jour.
 Ces vols illustrent l'évolution sur un départ fixe. Les résultats officiels ci-dessus
 mesurent la performance sur l'ensemble des 100 départs.
+
+### Essais autonomes
+
+Le PPO repris avec un taux de 0,00003 atteint **18/20** au meilleur contrôle
+de développement à 80–120 m. Le meilleur modèle de la reprise évalué sur le
+lot officiel obtient **75/100**, avec 99 contacts et 12 fins par limite de temps.
+Le seuil de la phase est de **90/100**.
+
+TD3 autonome, graine 0, cumule **0 pose et 16 contacts sur 20 au palier 0**
+après 16 384 décisions. Son premier contrôle à 80–120 m donne 0 pose sur 20.

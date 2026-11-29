@@ -4,6 +4,7 @@ import mujoco
 import numpy as np
 import pytest
 
+from rocket_hugo.direct_curriculum import DirectCurriculum
 from rocket_hugo.env import RocketLandingEnv
 from rocket_hugo.phase1_env import MAX_BARGE_ACCELERATION, MAX_BARGE_SPEED, MovingBargeEnv
 from rocket_hugo.vertical import CONTROL_DT_S
@@ -52,3 +53,28 @@ def test_friction_carries_a_rocket_on_the_moving_deck():
     mujoco.mj_forward(env.model, env.data)
     assert env.data.qvel[0] == pytest.approx(0.5, abs=0.1)
     assert np.linalg.norm(env._relative_position()[:2]) < 0.1
+
+
+# L'exercice donne une vitesse à la barge et conserve la vitesse relative de départ.
+def test_moving_deck_practice_preserves_relative_velocity():
+    env = MovingBargeEnv()
+    base, _ = env.reset(seed=42)
+    practice, info = env.reset(seed=42, options={"moving_deck_start": True})
+    assert 0.5 <= np.linalg.norm(info["barge_velocity_m_s"]) <= 1.5
+    np.testing.assert_allclose(practice[:19], base[:19])
+    _, info = env.reset(seed=42)
+    assert info["barge_velocity_m_s"] == [0, 0]
+
+
+# Le lot d'entraînement mélange les appuis proches et les approches complètes.
+def test_practice_mixes_low_starts_and_full_approaches():
+    env = DirectCurriculum(7, phase=1, braking=True, moving_deck_practice=True)
+    starts = [env.reset(seed=seed)[1] for seed in range(12)]
+    assert any(np.linalg.norm(start["barge_velocity_m_s"]) >= 0.5 for start in starts)
+    assert any(start["barge_velocity_m_s"] == [0, 0] for start in starts)
+    for _ in range(20):
+        _, info = env.reset()
+        if np.linalg.norm(info["barge_velocity_m_s"]) >= 0.5:
+            assert 0.35 <= env.raw[2] * 100 <= 1.5
+        else:
+            assert 80 <= env.raw[2] * 100 <= 120

@@ -68,6 +68,10 @@ class RocketLandingEnv(gym.Env):
     def _begin_decision(self):
         pass
 
+    # Convertit la commande du moteur ; les phases peuvent ajouter des limites physiques.
+    def _requested_thrust(self, command):
+        return thrust_newtons(command)
+
     # Résout les contacts et intègre la physique après l'inspection du sous-pas.
     def _advance_physics(self):
         mujoco.mj_step2(self.model, self.data)
@@ -100,6 +104,7 @@ class RocketLandingEnv(gym.Env):
         self._decisions = 0
         self._episode_done = False
         self._impact_speed = None
+        self._hard_impact_speed = None
         self._impact_tilt = None
         self._previous_feet = set()
         return self._observation(self._contacts()[0]), self._info("flying")
@@ -138,7 +143,7 @@ class RocketLandingEnv(gym.Env):
         # Les deux dernières commandes deviennent des angles en radians, limités à ±10°.
         angle_x, angle_y = action[1:] * GIMBAL_LIMIT_RAD
         # Tourne le vecteur de poussée vertical autour de x, puis autour de y, dans le repère fusée.
-        local_force = thrust_newtons(action[0]) * np.array(
+        local_force = self._requested_thrust(action[0]) * np.array(
             (sin(angle_y) * cos(angle_x), -sin(angle_x), cos(angle_y) * cos(angle_x))
         )
         self._begin_decision()
@@ -207,10 +212,13 @@ class RocketLandingEnv(gym.Env):
         if new_feet:
             # La vitesse inclut la rotation : deux pieds peuvent toucher à des vitesses différentes.
             speeds = [self._velocity_over_deck(feet[i])[2] for i in sorted(new_feet)]
+            collision_speed = min(speeds)
             if self._impact_speed is None:
-                self._impact_speed = float(min(speeds))
+                self._impact_speed = float(collision_speed)
                 self._impact_tilt = self._tilt_deg()
-            hard = min(speeds) < -2.0
+            hard = collision_speed < -2.0
+            if hard:
+                self._hard_impact_speed = float(collision_speed)
         if crash:
             return feet, "crash"
         if water or (height < 0 and max(abs(x), abs(y)) > DECK_HALF_M):
@@ -276,5 +284,6 @@ class RocketLandingEnv(gym.Env):
             "time_s": float(self.data.time),
             "distance_to_center_m": float(np.linalg.norm(self._relative_position()[:2])),
             "impact_vertical_m_s": self._impact_speed,
+            "hard_impact_vertical_m_s": self._hard_impact_speed,
             "impact_tilt_deg": self._impact_tilt,
         }

@@ -7,6 +7,8 @@
     <map zfar="40"/>
   </visual>
   <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.26 0.43 0.58" rgb2="0.65 0.76 0.82"
+             width="64" height="256"/>
     <material name="ocean" rgba="0.10 0.32 0.47 1"/>
     <material name="deck" rgba="0.24 0.30 0.36 1"/>
     <material name="marking" rgba="1 0.73 0.21 1"/>

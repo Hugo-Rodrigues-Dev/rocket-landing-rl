@@ -47,10 +47,22 @@ class MovingBargeEnv(RocketLandingEnv):
         world.append(barge)
         return mujoco.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
 
-    # Chaque épisode repart d'une barge au centre, à vitesse nulle.
-    def reset(self, **kwargs):
+    # Le départ normal garde une vitesse nulle. L'exercice demande explicitement une barge en mouvement.
+    def reset(self, *, seed=None, options=None):
         self._target_velocity[:] = 0.0
-        return super().reset(**kwargs)
+        self._practice_deck_start = bool((options or {}).get("moving_deck_start"))
+        return super().reset(seed=seed, options=options)
+
+    # Tire une vitesse de barge et conserve la vitesse relative de la fusée échantillonnée par le scénario.
+    def _sample_start(self):
+        super()._sample_start()
+        if self._practice_deck_start:
+            angle = self.np_random.uniform(0.0, 2 * np.pi)
+            speed = self.np_random.uniform(0.5, 1.5)
+            velocity = speed * np.array((np.cos(angle), np.sin(angle)))
+            self.data.qvel[self._barge_vel] = velocity
+            self.data.qvel[:2] += velocity
+            self._target_velocity[:] = velocity
 
     # Échantillonne exactement la transition OU sur 50 ms, puis borne sa vitesse cible.
     def _begin_decision(self):

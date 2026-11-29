@@ -10,6 +10,7 @@ dependencies = [
     "mujoco>=3.2",
     "numpy>=2.0",
     "pillow>=10",
+    "python-dotenv>=1.0",
     "stable-baselines3>=2.4",
     "torch>=2.5",
     "wandb>=0.18",

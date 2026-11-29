@@ -108,6 +108,24 @@ MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///run
 uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
 ```
 
+## Suivi des expériences partagé (MLflow)
+
+Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte) et dans MLflow ([`tracking.py`](src/rocket_mathis/tracking.py)). Sans réglage, MLflow est local (`runs/mlflow.db`). Pour un serveur commun à l'équipe, sur DagsHub (gratuit, MLflow hébergé pour chaque dépôt) :
+
+1. Une personne crée un compte [DagsHub](https://dagshub.com), puis *Create → New repository → Connect a repository* avec `Hugo-Rodrigues-Dev/rocket-landing-rl`. Le serveur MLflow est créé avec le dépôt.
+2. Elle ajoute les deux autres comme collaborateurs (*Settings → Collaborators*) ; chacun a son propre compte DagsHub.
+3. Chacun crée un jeton (*User settings → Tokens*) et écrit à la racine du dépôt un fichier `.env` (ignoré par git, ne jamais le commiter) :
+
+   ```
+   MLFLOW_TRACKING_URI=https://dagshub.com/<compte>/rocket-landing-rl.mlflow
+   MLFLOW_TRACKING_USERNAME=<son nom d'utilisateur DagsHub>
+   MLFLOW_TRACKING_PASSWORD=<son jeton>
+   ```
+
+4. Les runs vont alors sur le serveur commun (`train.py` affiche « MLflow : serveur partagé ») ; l'interface est sur DagsHub, onglet *Experiments*. Les runs sont distingués par le tag `group` (prénom).
+
+Le dépôt GitHub étant public, le dépôt DagsHub et ses expériences le seront aussi. Hugo et Quentin peuvent reprendre `tracking.py` dans leur paquet (ou on le déplace dans un paquet commun).
+
 ## Notes
 
 ### Étape 1 : la scène ([`scene.xml`](src/rocket_mathis/assets/scene.xml))

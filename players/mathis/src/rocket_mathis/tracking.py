@@ -1,4 +1,4 @@
-"""Suivi des expériences : WandB (imposé par le sujet) et MLflow (local, sans compte).
+"""Suivi des expériences : WandB (imposé par le sujet) et MLflow (serveur partagé ou local).
 
 Chaque suivi reçoit la même chose : les paramètres du run, tout ce que SB3 journalise pendant
 l'entraînement (via un KVWriter), les résultats finaux et les fichiers à garder.
@@ -8,7 +8,9 @@ l'entraînement (via un KVWriter), les résultats finaux et les fichiers à gard
     # interface MLflow : http://127.0.0.1:5000, vue « Model training »
 
 WandB : en ligne si `wandb login` a été fait, sinon hors ligne (`wandb sync runs/<nom>/wandb/...`).
-MLflow : base SQLite runs/mlflow.db et fichiers dans runs/mlflow-artifacts/ (ignorés par git).
+MLflow : le serveur de MLFLOW_TRACKING_URI s'il est défini (variable d'environnement ou fichier
+.env à la racine, ignoré par git), avec MLFLOW_TRACKING_USERNAME et MLFLOW_TRACKING_PASSWORD ;
+sinon une base locale runs/mlflow.db (fichiers dans runs/mlflow-artifacts/).
 """
 
 import netrc
@@ -105,6 +107,14 @@ class WandbTracker:
 # ---------------------------------------------------------------------------- MLflow
 
 
+def mlflow_uri(runs_dir: Path) -> str:
+    """Serveur partagé (MLFLOW_TRACKING_URI, éventuellement lu dans .env), sinon base locale."""
+    from dotenv import find_dotenv, load_dotenv
+
+    load_dotenv(find_dotenv(usecwd=True))  # n'écrase pas les variables déjà définies
+    return os.environ.get("MLFLOW_TRACKING_URI") or f"sqlite:///{runs_dir / 'mlflow.db'}"
+
+
 class MlflowTracker:
     def __init__(self, info: RunInfo, runs_dir: Path):
         # MLflow envoie par défaut des statistiques d'usage : on les coupe, tout reste en local.
@@ -114,9 +124,13 @@ class MlflowTracker:
 
         self._mlflow = mlflow
         runs_dir.mkdir(parents=True, exist_ok=True)
-        mlflow.set_tracking_uri(f"sqlite:///{runs_dir / 'mlflow.db'}")
+        uri = mlflow_uri(runs_dir)
+        local = uri.startswith("sqlite:")
+        mlflow.set_tracking_uri(uri)
         if mlflow.get_experiment_by_name(PROJECT) is None:
-            mlflow.create_experiment(PROJECT, artifact_location=(runs_dir / "mlflow-artifacts").as_uri())
+            artifacts = (runs_dir / "mlflow-artifacts").as_uri() if local else None  # serveur : son stockage
+            mlflow.create_experiment(PROJECT, artifact_location=artifacts)
+        print(f"MLflow : {'base locale' if local else 'serveur partagé'} {uri.split('@')[-1]}", flush=True)
         mlflow.set_experiment(PROJECT)
         self.run = mlflow.start_run(
             run_name=info.name, tags={"group": info.group, **dict.fromkeys(info.tags, "")}

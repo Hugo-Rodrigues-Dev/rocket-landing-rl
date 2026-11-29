@@ -35,3 +35,15 @@ def test_mlflow_tracker_records_a_run(tmp_path):
     history = client.get_metric_history(run.info.run_id, "rollout/ep_rew_mean")
     assert [(m.step, m.value) for m in history] == [(100, 10.0), (200, 20.0)]
     assert [a.path for a in client.list_artifacts(run.info.run_id)] == ["evaluation.json"]
+
+
+def test_mlflow_uses_the_shared_server_when_configured(tmp_path, monkeypatch):
+    """MLFLOW_TRACKING_URI (variable ou .env) remplace la base locale : c'est le serveur partagé."""
+    from rocket_mathis.tracking import mlflow_uri
+
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert mlflow_uri(tmp_path) == f"sqlite:///{tmp_path / 'mlflow.db'}"
+    (tmp_path / ".env").write_text("MLFLOW_TRACKING_URI=https://exemple.org/equipe.mlflow\n")
+    assert mlflow_uri(tmp_path) == "https://exemple.org/equipe.mlflow"
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)

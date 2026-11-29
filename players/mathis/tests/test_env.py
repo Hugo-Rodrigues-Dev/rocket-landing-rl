@@ -131,7 +131,7 @@ def test_barge_moves_in_phase_1():
     velocities = []
     for _ in range(100):
         obs, *_ = env.step(HOVER)
-        velocities.append(decode(obs)["barge_velocity"])
+        velocities.append(env._barge_vel.copy())  # repère du monde : l'observation tourne avec la fusée
     velocities = np.array(velocities)
     accelerations = np.linalg.norm(np.diff(velocities, axis=0), axis=1) / env.config.control_dt
     assert np.linalg.norm(barge_position(env) - start) > 0.5
@@ -183,3 +183,18 @@ def test_touchdown_at_the_time_limit_can_still_land(env):
     env._steps = env._max_steps - 1
     _, terminated, _, info = run(env, OFF)
     assert terminated and info["outcome"] == "landed"
+
+
+def test_observation_is_invariant_to_heading(env):
+    """Même situation tournée autour de l'axe du pont : l'observation de cap est identique."""
+    observations = []
+    for yaw in (0.0, 2.0):
+        place(env, base_height=30.0, vz=-5.0)
+        qpos, qvel = env.data.qpos.copy(), env.data.qvel.copy()
+        qpos[:2] = 12.0 * np.cos(yaw), 12.0 * np.sin(yaw)  # décalage de 12 m, tourné de yaw
+        qpos[3:7] = [np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]  # fusée tournée de yaw
+        qvel[:2] = 2.0 * np.cos(yaw), 2.0 * np.sin(yaw)
+        env.set_state(qpos, qvel)
+        mujoco.mj_forward(env.model, env.data)
+        observations.append(env._get_obs(env._measure()))
+    np.testing.assert_allclose(observations[0], observations[1], atol=1e-5)

@@ -94,3 +94,14 @@ def test_contract_keeps_task_and_agent_choices():
     contract = c.contract()
     assert (contract.gamma, contract.w_vel, contract.phase) == (0.99, 0.0, 1)
     assert contract.altitude == EnvConfig().altitude and contract.max_time == EnvConfig().max_time
+
+
+def test_approach_cone_slows_descent_off_axis():
+    """Loin de l'axe et bas, la vitesse de référence ne descend plus : il faut se recentrer."""
+    c = EnvConfig()
+    on_axis = c.reference_velocity(np.array([0.0, 0.0, 20.0]))
+    off_axis = c.reference_velocity(np.array([25.0, 0.0, 20.0]))
+    assert on_axis[2] == pytest.approx(-5.0)
+    assert off_axis[2] == 0.0 and off_axis[0] < 0  # cap vers le pont, sans descendre
+    no_cone = c.with_overrides(["ref_cone_slope=0"]).reference_velocity(np.array([25.0, 0.0, 20.0]))
+    assert no_cone[2] == pytest.approx(-5.0)

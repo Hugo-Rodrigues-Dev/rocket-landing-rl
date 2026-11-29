@@ -32,6 +32,7 @@ AGENT_FIELDS = {
     "failure_reward",
     "hard_landing_reward",
     "hard_landing_slope",
+    "heading_frame",
 }
 
 
@@ -79,6 +80,16 @@ class EnvConfig:
     ref_descent_max: float = 15.0  # m/s
     ref_horizontal_gain: float = 0.3  # 1/s : v_ref horizontale = −gain × écart…
     ref_horizontal_max: float = 6.0  # m/s  … bornée
+    # Cône d'approche : l'altitude « utile » pour descendre est h − cône × (distance à l'axe − rayon).
+    # Loin de l'axe, la descente ralentit puis s'arrête jusqu'au recentrage (étape 6 : sans cône,
+    # PPO descendait à 15 m/s à 20 m du pont et finissait à l'eau). 0 = sans cône.
+    ref_cone_slope: float = 1.5  # m d'altitude par m d'écart horizontal
+    ref_cone_radius: float = 2.0  # m, tolérance autour de l'axe
+
+    # Observation : vecteurs exprimés dans le repère de cap de la fusée (tourné autour de la
+    # verticale pour suivre son axe x). La tuyère agit alors directement sur ce qu'elle voit,
+    # quel que soit le roulis du départ (0 à 360°). False = repère du monde.
+    heading_frame: bool = True
 
     # Φ(s) = −(w_vel·‖v − v_ref‖ + w_pos·‖Δp‖ + w_tilt·inclinaison + w_omega·‖ω‖) + w_feet·pieds posés.
     # Guidage par potentiel (Ng et al. 1999) : il ne change pas la politique optimale.
@@ -98,7 +109,12 @@ class EnvConfig:
     def reference_velocity(self, rel_pos: np.ndarray) -> np.ndarray:
         """v_ref en un point (bas des pieds − centre du pont), en m/s, par rapport à la barge."""
         x, y, altitude = rel_pos
-        vz = -min(max(self.ref_descent_gain * altitude, self.ref_descent_min), self.ref_descent_max)
+        off_axis = max(0.0, math.hypot(x, y) - self.ref_cone_radius)
+        excess = altitude - self.ref_cone_slope * off_axis  # hauteur au-dessus du cône
+        if excess >= 0:
+            vz = -min(max(self.ref_descent_gain * excess, self.ref_descent_min), self.ref_descent_max)
+        else:  # sous le cône : la descente s'annule progressivement (continu en 0)
+            vz = -max(0.0, self.ref_descent_min + self.ref_descent_gain * excess)
         vx, vy = -self.ref_horizontal_gain * x, -self.ref_horizontal_gain * y
         speed = math.hypot(vx, vy)
         if speed > self.ref_horizontal_max:
@@ -141,6 +157,10 @@ class EnvConfig:
                 if len(values) != len(current):
                     raise ValueError(f"{key} attend {len(current)} valeurs séparées par des virgules")
                 changes[key] = values
+            elif isinstance(current, bool):
+                if value.lower() not in {"true", "false", "1", "0"}:
+                    raise ValueError(f"{key} attend true ou false")
+                changes[key] = value.lower() in {"true", "1"}
             else:
                 changes[key] = type(current)(value)
         return replace(self, **changes)

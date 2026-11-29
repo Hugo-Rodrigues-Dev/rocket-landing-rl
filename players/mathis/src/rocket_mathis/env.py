@@ -2,11 +2,12 @@
 
     env = gymnasium.make("rocket_mathis/RocketLanding-v0", config=EnvConfig(phase=0))
 
-Observation (26 valeurs, float32) :
+Observation (26 valeurs, float32). Les vecteurs sont dans le repère de cap : le repère du monde
+tourné autour de la verticale pour suivre l'axe x de la fusée (EnvConfig.heading_frame).
     [0:3]   position du bas des pieds par rapport au centre du pont      ÷ 100 m
     [3:6]   vitesse de ce point par rapport à la barge                    ÷ 20 m/s
-    [6:9]   axe x de la fusée dans le monde (colonne de la matrice de rotation)
-    [9:12]  axe z de la fusée dans le monde (son axe : (0, 0, 1) = droite)
+    [6:9]   axe x de la fusée (colonne de la matrice de rotation)
+    [9:12]  axe z de la fusée (son axe : (0, 0, 1) = droite)
     [12:15] vitesse angulaire, repère de la fusée                         ÷ 2 rad/s
     [15:17] vitesse horizontale de la barge                               ÷ 3 m/s
     [17:21] contact de chaque pied avec le pont (0 / 1)
@@ -278,17 +279,27 @@ class RocketLandingEnv(MujocoEnv):
 
     def _get_obs(self, s: _State) -> np.ndarray:
         rot = self.data.xmat[self._body].reshape(3, 3)
+        vectors = np.stack([s.rel_pos, s.rel_vel, rot[:, 0], rot[:, 2], s.rel_vel - s.v_ref])
+        barge_vel = self._barge_vel
+        if self.config.heading_frame:
+            # rotation autour de la verticale qui amène l'axe x de la fusée dans le plan (x, z)
+            heading = math.atan2(rot[1, 0], rot[0, 0])
+            c, sn = math.cos(heading), math.sin(heading)
+            to_heading = np.array([[c, sn, 0.0], [-sn, c, 0.0], [0.0, 0.0, 1.0]])
+            vectors = vectors @ to_heading.T
+            barge_vel = to_heading[:2, :2] @ barge_vel
+        rel_pos, rel_vel, x_axis, z_axis, velocity_error = vectors
         altitude = s.rel_pos[2]
         obs = np.concatenate(
             [
-                s.rel_pos,
-                s.rel_vel,
-                rot[:, 0],
-                rot[:, 2],
+                rel_pos,
+                rel_vel,
+                x_axis,
+                z_axis,
                 self.data.qvel[3:6],
-                self._barge_vel,
+                barge_vel,
                 s.feet,
-                s.rel_vel - s.v_ref,
+                velocity_error,
                 (math.copysign(math.log1p(abs(altitude)), altitude) / LOG_ALTITUDE_SCALE,),
                 (max(0.0, 1.0 - self._steps / self._max_steps),),
             ]

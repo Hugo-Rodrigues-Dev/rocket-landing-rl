@@ -1,4 +1,5 @@
-"""Le moteur de la fusée : poussée orientable par une tuyère (gimbal) sur deux axes.
+"""Le moteur de la fusée : poussée orientable par une tuyère (gimbal) sur deux axes,
+et les RCS (petits propulseurs d'attitude), qui donnent un couple pur, moteur allumé ou non.
 
 Unités physiques ici (newtons, radians). La conversion depuis les actions de l'agent
 ([-1, 1]) se fera dans l'environnement.
@@ -50,19 +51,23 @@ class Engine:
         # MuJoCo marque ces géométries « orientées comme le corps » et ignorerait alors geom_quat.
         model.geom_sameframe[[self.nozzle, self.flame]] = 0
         self._thrust_body = np.zeros(3)  # poussée commandée, repère fusée
+        self._rcs_body = np.zeros(3)  # couple des RCS, repère fusée
         self._on = False
         # tampons réutilisés par push(), appelée à chaque sous-pas
         self._force = np.zeros(3)
         self._lever = np.zeros(3)
         self._torque = np.zeros(3)
+        self._rcs = np.zeros(3)
 
-    def command(self, thrust: float, gimbal) -> None:
-        """Fixe la commande (une fois par décision de l'agent) et met à jour le décor."""
+    def command(self, thrust: float, gimbal, rcs_torque=None) -> None:
+        """Fixe la commande (une fois par décision de l'agent) et met à jour le décor.
+        `rcs_torque` : couple des RCS dans le repère de la fusée (N·m), aucun si None."""
         thrust = float(np.clip(thrust, 0.0, T_MAX))
         gimbal = np.clip(np.asarray(gimbal, dtype=float), -GIMBAL_MAX, GIMBAL_MAX)
         u = thrust_direction(gimbal)
         self._thrust_body = thrust * u
-        self._on = thrust > 0.0
+        self._rcs_body[:] = 0.0 if rcs_torque is None else rcs_torque
+        self._on = thrust > 0.0 or bool(self._rcs_body.any())
         self._update_visuals(gimbal, u, thrust / T_MAX)
 
     def push(self, data: mujoco.MjData) -> None:
@@ -73,11 +78,13 @@ class Engine:
         if not self._on:
             data.xfrc_applied[self.body] = 0.0
             return
-        mujoco.mju_mulMatVec(self._force, data.xmat[self.body].reshape(3, 3), self._thrust_body)
+        rotation = data.xmat[self.body].reshape(3, 3)
+        mujoco.mju_mulMatVec(self._force, rotation, self._thrust_body)
         mujoco.mju_sub3(self._lever, data.site_xpos[self.site], data.xipos[self.body])
         mujoco.mju_cross(self._torque, self._lever, self._force)
+        mujoco.mju_mulMatVec(self._rcs, rotation, self._rcs_body)
         data.xfrc_applied[self.body, :3] = self._force
-        data.xfrc_applied[self.body, 3:] = self._torque
+        data.xfrc_applied[self.body, 3:] = self._torque + self._rcs
 
     def apply(self, data: mujoco.MjData, thrust: float, gimbal) -> None:
         """Raccourci : command() puis push()."""

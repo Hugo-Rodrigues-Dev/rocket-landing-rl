@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 from stable_baselines3 import PPO, SAC, TD3
 
 from rocket_mathis.config import EnvConfig, add_config_args, config_from_args
-from rocket_mathis.env import RocketLandingEnv, decode, obs_size
+from rocket_mathis.env import RocketLandingEnv, action_size, decode, obs_size
 
 OUTCOME_LABELS = {
     "landed": "POSÉE",
@@ -99,7 +99,7 @@ def save_gif(frames: list, durations: list, path: Path) -> Path:
 
 
 def load_policy(path: str, config: EnvConfig | None = None):
-    """Politique déterministe d'un modèle SB3, vérifiée contre l'observation de `config`."""
+    """Politique déterministe d'un modèle SB3, vérifiée contre l'observation et les actions de `config`."""
     name = Path(path).as_posix().lower()
     algo = SAC if "sac" in name else TD3 if "td3" in name else PPO
     model = algo.load(path, device="cpu")
@@ -113,6 +113,10 @@ def load_policy(path: str, config: EnvConfig | None = None):
         raise SystemExit(
             f"{path} attend {got} observations, l'environnement en donne {expected} : {hint.get(got, '?')}"
         )
+    actions, expected = model.action_space.shape[0], action_size(config or EnvConfig())
+    if actions != expected:
+        hint = "modèle sans RCS (--set rcs_phase=4)" if actions == 3 else "modèle avec RCS"
+        raise SystemExit(f"{path} commande {actions} actions, l'environnement en attend {expected} : {hint}")
     return lambda obs: model.predict(obs, deterministic=True)[0]
 
 

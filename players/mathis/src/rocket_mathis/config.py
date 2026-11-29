@@ -33,12 +33,13 @@ AGENT_FIELDS = {
     "hard_landing_reward",
     "hard_landing_slope",
     "heading_frame",
+    "rcs_phase",  # actionneurs disponibles : fixent la taille des actions, donc le modèle
 }
 
 
 @dataclass(frozen=True)
 class EnvConfig:
-    phase: int = 0  # 0 : barge immobile, 1 : barge mobile, 2 : + carburant et poussée minimale
+    phase: int = 0  # 0 : barge immobile, 1 : barge mobile, 2 : + carburant, poussée minimale, RCS
 
     # Temps. 10 Hz plutôt que 20 : deux fois moins de décisions entre un choix et ses
     # conséquences, sans perte de contrôle (le PD réussit toujours 100 %).
@@ -65,6 +66,12 @@ class EnvConfig:
     fuel_mass: float = 80.0  # kg au départ, en plus de la masse à vide
     isp: float = 300.0  # s : consommation ṁ = T / (isp · g)
     min_throttle: float = 0.6  # fraction de T_MAX quand le moteur tourne
+
+    # RCS : couples purs (repère de la fusée) en tangage, lacet et roulis, sans carburant.
+    # Proposition de contrat v2 : dès la phase 2, car le moteur peut y être éteint et la tuyère
+    # n'agit alors plus. Le contrat actuel les donne en phase 4 (`--set rcs_phase=4`).
+    rcs_phase: int = 2
+    rcs_torque: tuple[float, float, float] = (1000.0, 1000.0, 100.0)  # N·m
 
     # Fins d'épisode. Le moteur s'éteint au premier contact d'un pied, comme le Falcon 9.
     landed_speed: float = 0.2  # m/s
@@ -117,6 +124,10 @@ class EnvConfig:
     failure_reward: float = -100.0  # crash, eau, hors zone, temps écoulé
     hard_landing_reward: float = -50.0  # au seuil de 2 m/s…
     hard_landing_slope: float = -10.0  # … puis par m/s en plus, sans descendre sous failure_reward
+
+    @property
+    def has_rcs(self) -> bool:
+        return self.phase >= self.rcs_phase
 
     @property
     def has_fuel(self) -> bool:

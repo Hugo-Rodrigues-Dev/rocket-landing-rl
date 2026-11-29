@@ -16,10 +16,11 @@ tourné autour de la verticale pour suivre l'axe x de la fusée (EnvConfig.headi
     [25]    temps restant (1 → 0) : le temps écoulé est un échec, l'agent doit le voir
     [26]    carburant restant (1 → 0), à partir de la phase 2 seulement
 
-Action (3 valeurs dans [-1, 1]) :
+Action (3 valeurs dans [-1, 1], 6 avec les RCS) :
     [0]   poussée     phases 0 et 1 : -1 → 0, +1 → T_MAX
                       phase 2 : < 0 → moteur éteint, 0 → 60 %, +1 → 100 % de T_MAX
     [1:3] tuyère      ± GIMBAL_MAX autour des axes x et y de la fusée
+    [3:6] RCS         couples autour des axes x, y et z de la fusée, ± rcs_torque (phase 2)
 
 
 Récompense : R = γ·Φ(s') − Φ(s) + R_fin (voir EnvConfig). Φ guide à chaque pas vers le champ
@@ -70,6 +71,11 @@ def obs_size(config: EnvConfig) -> int:
     return 27 if config.has_fuel else 26
 
 
+def action_size(config: EnvConfig) -> int:
+    """Poussée et tuyère (3), plus les RCS en tangage, lacet et roulis (6) quand ils existent."""
+    return 6 if config.has_rcs else 3
+
+
 def decode(obs: np.ndarray) -> dict[str, np.ndarray]:
     """Observation → valeurs physiques nommées (m, m/s, rad/s…)."""
     return {name: obs[sl] * scale for name, (sl, scale) in OBS_LAYOUT.items() if sl.stop <= len(obs)}
@@ -111,7 +117,7 @@ class RocketLandingEnv(MujocoEnv):
             camera_name=camera_name,
         )
         self.observation_space = spaces.Box(-np.inf, np.inf, shape=(obs_size(self.config),), dtype=np.float32)
-        self.action_space = spaces.Box(-1.0, 1.0, shape=(3,), dtype=np.float32)
+        self.action_space = spaces.Box(-1.0, 1.0, shape=(action_size(self.config),), dtype=np.float32)
 
         m = self.model
         self.engine = Engine(m)
@@ -206,14 +212,15 @@ class RocketLandingEnv(MujocoEnv):
     def step(self, action):
         a = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
         thrust = self._thrust(a[0])
-        gimbal = a[1:] * GIMBAL_MAX
+        gimbal = a[1:3] * GIMBAL_MAX
+        rcs = a[3:6] * self.config.rcs_torque if self.config.has_rcs else None
 
         events = {"crash": False, "water": False}
         if self._touched:
-            thrust = 0.0  # moteur coupé depuis le contact, comme le Falcon 9
+            thrust, rcs = 0.0, None  # tout est coupé depuis le contact, comme le Falcon 9
         self._ignitions += thrust > 0.0 and not self._engine_on
         self._engine_on = thrust > 0.0
-        self.engine.command(thrust, gimbal)
+        self.engine.command(thrust, gimbal, rcs)
         burn = thrust * self.model.opt.timestep / (self.config.isp * G) if self.config.has_fuel else 0.0
         self._update_barge_target(self.config.control_dt)
         vz_before = 0.0
@@ -229,7 +236,7 @@ class RocketLandingEnv(MujocoEnv):
                 self._fuel -= burn
                 if self._fuel <= 0.0:  # réservoir vide : moteur éteint
                     self._fuel, burn = 0.0, 0.0
-                    self.engine.command(0.0, gimbal)
+                    self.engine.command(0.0, gimbal, rcs)  # les RCS n'en dépendent pas
             if self.data.ncon == 0:
                 continue
 

@@ -19,6 +19,7 @@ from rocket_mathis.env import decode
 MASS = 1000.0
 INERTIA = 11_632.0  # tangage / lacet (kg·m²), calculé par MuJoCo
 LEVER = 3.854  # distance centre de masse → pivot de la tuyère (m)
+ROLL_DAMPING = 500.0  # N·m par rad/s de roulis
 G = 9.81
 
 
@@ -49,7 +50,7 @@ class PDController:
         mass = MASS + (o["fuel"][0] * c.fuel_mass if c.has_fuel else 0.0)
         dp, dv, z_axis = o["position"], o["velocity"], o["z_axis"]
         if o["feet"].any():  # un pied touche : on coupe, la fusée se pose
-            return np.array([-1.0, 0.0, 0.0])
+            return self._off()
 
         # 1. vertical : suivre v_ref, plus l'accélération qu'elle demande le long de la descente
         # (anticipation : sans elle, un profil de freinage constant serait suivi avec ~1,7 m/s de retard)
@@ -79,9 +80,22 @@ class PDController:
         rotation = np.column_stack([x_axis, np.cross(z_axis, x_axis), z_axis])
         error = rotation.T @ np.cross(z_axis, z_target)
         torque = (self.att_kp * error[:2] - self.att_kd * omega[:2]) * mass / MASS
+        action = [self._encode(thrust)]
+        if self.config.has_rcs:  # les RCS d'abord (ils marchent moteur éteint), la tuyère complète
+            rcs_max = np.asarray(self.config.rcs_torque)
+            rcs = np.clip(torque / rcs_max[:2], -1.0, 1.0)
+            torque = torque - rcs * rcs_max[:2]
+            roll = np.clip(-ROLL_DAMPING * omega[2] / rcs_max[2], -1.0, 1.0)  # amortir le roulis
         authority = max(thrust, 0.3 * T_MAX) * LEVER  # couple disponible par unité de sin(tuyère)
         gimbal = np.arcsin(np.clip(-torque / authority, -1.0, 1.0))
-        return np.clip(np.concatenate([[self._encode(thrust)], gimbal / GIMBAL_MAX]), -1.0, 1.0)
+        action += list(gimbal / GIMBAL_MAX)
+        if self.config.has_rcs:
+            action += [*rcs, roll]
+        return np.clip(np.array(action), -1.0, 1.0)
+
+    def _off(self) -> np.ndarray:
+        """Tout coupé (après le contact)."""
+        return np.array([-1.0] + [0.0] * (5 if self.config.has_rcs else 2))
 
     def _modulate(self, thrust: float) -> float:
         """Phase 2 : sous la poussée minimale, impulsions à 60 % dont la moyenne vaut `thrust`."""
@@ -166,7 +180,7 @@ class SingleBurnController(PDController):
         dp, dv, z_axis = o["position"], o["velocity"], o["z_axis"]
         self._touched |= bool(o["feet"].any())
         if self._touched:  # posée, même si elle rebondit : moteur coupé pour de bon
-            return np.array([-1.0, 0.0, 0.0])
+            return self._off()
 
         # décélération constante qui amène au pont à la vitesse de contact
         height = max(dp[2], 0.1)

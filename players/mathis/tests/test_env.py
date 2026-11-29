@@ -212,11 +212,11 @@ def test_phase2_thrust_has_a_floor_and_burns_fuel():
     assert env._thrust(0.0) == pytest.approx(0.6 * 19_620)
     assert env._thrust(1.0) == pytest.approx(19_620)
     mass0 = env.model.body_mass[env._body]
-    obs, *_, info = env.step(np.array([1.0, 0.0, 0.0]))  # 0,1 s à pleine poussée
+    obs, *_, info = env.step(np.array([1.0, 0, 0, 0, 0, 0]))  # 0,1 s à pleine poussée
     burned = 19_620 * 0.1 / (300 * 9.81)  # ṁ = T / (Isp · g)
     assert info["fuel_remaining"] == pytest.approx(80.0 - burned, rel=1e-6)
     assert env.model.body_mass[env._body] == pytest.approx(mass0 - burned, rel=1e-6)
-    _, *_, info = env.step(np.array([-1.0, 0.0, 0.0]))  # éteint : rien ne brûle
+    _, *_, info = env.step(np.array([-1.0, 0, 0, 0, 0, 0]))  # éteint : rien ne brûle
     assert info["fuel_remaining"] == pytest.approx(80.0 - burned, rel=1e-6)
 
 
@@ -224,6 +224,19 @@ def test_phase2_empty_tank_stops_the_engine():
     env = RocketLandingEnv(EnvConfig(phase=2))
     env.reset(seed=0)
     env._fuel = 0.05  # moins qu'une décision à pleine poussée
-    env.step(np.array([1.0, 0.0, 0.0]))
+    env.step(np.array([1.0, 0, 0, 0, 0, 0]))
     assert env._fuel == 0.0 and not env.data.xfrc_applied.any()
     assert env._thrust(1.0) == 0.0
+
+
+def test_rcs_from_phase_2_turn_the_rocket_without_fuel():
+    """RCS (proposition de contrat v2) : 3 actions de plus dès la phase 2, un couple pur sans carburant."""
+    assert RocketLandingEnv(EnvConfig(phase=1)).action_space.shape == (3,)
+    assert RocketLandingEnv(EnvConfig(phase=2, rcs_phase=4)).action_space.shape == (3,)
+    env = RocketLandingEnv(EnvConfig(phase=2))
+    assert env.action_space.shape == (6,)
+    obs, _ = env.reset(seed=0)
+    omega0 = decode(obs)["angular_velocity"]
+    obs, *_, info = env.step(np.array([-1.0, 0, 0, 1.0, 0, 0]))  # moteur éteint, RCS en tangage
+    assert info["fuel_remaining"] == 80.0 and info["ignitions"] == 0
+    assert decode(obs)["angular_velocity"][0] - omega0[0] > 0.005  # 1 000 N·m pendant 0,1 s

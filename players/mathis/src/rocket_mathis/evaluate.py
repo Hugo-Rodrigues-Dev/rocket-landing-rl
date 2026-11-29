@@ -14,7 +14,7 @@ from collections.abc import Callable
 import numpy as np
 
 from rocket_mathis.config import EnvConfig, add_config_args, config_from_args
-from rocket_mathis.env import RocketLandingEnv
+from rocket_mathis.env import RocketLandingEnv, action_size
 
 EVAL_SEEDS = range(10_000, 10_100)  # réservées à l'évaluation : ne jamais entraîner dessus
 
@@ -57,9 +57,9 @@ def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS) 
     }
 
 
-def random_policy(seed: int = 0) -> Policy:
+def random_policy(seed: int = 0, size: int = 3) -> Policy:
     rng = np.random.default_rng(seed)
-    return lambda obs: rng.uniform(-1, 1, size=3)
+    return lambda obs: rng.uniform(-1, 1, size=size)
 
 
 def main():
@@ -77,7 +77,7 @@ def main():
 
         policy = SingleBurnController(config)
     elif args.policy == "random":
-        policy = random_policy()
+        policy = random_policy(size=action_size(config))
     else:
         from rocket_mathis.video import load_policy
 

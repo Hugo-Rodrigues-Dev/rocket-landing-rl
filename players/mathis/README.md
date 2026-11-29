@@ -151,6 +151,16 @@ Ce que ça montre :
 - Les échecs (10 à 15 %) sont des fusées qui touchent avec de la vitesse latérale et basculent. Ils ne dépendent plus du carburant au-delà de ~55 kg.
 - Sans RCS, la fusée allume avec l'inclinaison prise en chute libre et perd du temps à se réorienter : c'est l'argument pour avancer les RCS en phase 2 (proposition de contrat v2).
 
+**RCS** (proposition de contrat v2, `rcs_phase = 2` ; `--set rcs_phase=4` pour le contrat actuel). Trois actions de plus, des couples purs dans le repère de la fusée (± 1 000 N·m en tangage et en lacet, ± 100 N·m en roulis), sans carburant, coupés au contact comme le moteur. Les deux PD s'en servent d'abord, et la tuyère complète. Avec les RCS, la fusée s'oriente pendant la chute libre et allume déjà dans le bon axe :
+
+| PD (100 épisodes, avec RCS) | 80 kg | 60 kg | 50 kg | 40 kg |
+|---|---|---|---|---|
+| Impulsions | 100 % | 97 % | 80 % | 27 % |
+| Un seul allumage | **95 %** (90 % sans RCS) | 88 % | **87 %** | 85 % |
+
+- Avec 50 kg, le carburant départage les stratégies : le PD économe valide la phase (≥ 85 %), le PD qui rallume sans cesse échoue (80 %).
+- Les modèles de phase 2 entraînés avant les RCS commandent 3 actions au lieu de 6 : ils se rejouent avec `--set rcs_phase=4`.
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.

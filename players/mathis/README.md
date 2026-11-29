@@ -160,3 +160,8 @@ Retirés : variantes v1 à v5, coût par pas (remplacé par l'échec au temps é
 
 Essais courts du 29/11, avant le correctif du curriculum (niveaux donc surestimés) : TD3 atteint la difficulté 0,3 en 117 000 pas (73 % posées), SAC 60 % au niveau 0 en 150 000 pas, PPO 0,4 en 1,1 M pas. En v5 au même nombre de pas : TD3 22 % et SAC 40 % au niveau 0, PPO 0,1 à 844 000 pas. Contrat : 0 % partout, aucun n'a vu de départ à 80–120 m. Le PD reste à 100 % en phases 0 et 1 à 10 Hz (précision 0,32 m et 1,18 m).
 
+PPO après 1,5 M de pas (niveau 0,4), sur les 100 départs du contrat : **1 posé**, 62 à l'eau, 36 hors zone. Le premier atterrissage depuis un départ du contrat. Diagnostic : la descente est apprise, pas le guidage horizontal. Après 3 s, l'agent ne va vers le pont que dans ~50 % des cas ; parti à 20 m du pont, il finit à 42 m (eau) ou 92 m (hors zone), en 9 s de vol seulement.
+
+| PPO, difficulté 0,4 (~50 m) : eau, hors zone, posée | PPO, départs du contrat : posée (10 087), eau, hors zone |
+|---|---|
+| ![PPO 0,4](docs/captures/etape-6/ppo-difficulte-04.gif) | ![PPO contrat](docs/captures/etape-6/ppo-contrat.gif) |

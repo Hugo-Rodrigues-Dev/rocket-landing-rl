@@ -6,8 +6,10 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 
 | Phase | Validée | Taux de réussite | Précision (médiane) | Vitesse au contact | Algorithme |
 |---|---|---|---|---|---|
-| 0 | ✅ (seuil 95 %) | 100 % | 0,64 m | −0,39 m/s | PPO, 1,5 M pas, 35 min sur un Mac ([modèle](models/ppo-phase0.zip)) |
-| 1 | ✅ (seuil 90 %) | 99 % | 1,28 m | −0,46 m/s | le même modèle, jamais entraîné sur la barge mobile |
+| 0 | ✅ (seuil 95 %) | 100 % | 0,22 m | −0,77 m/s | PPO + notre réseau `grouped`, 1,5 M pas ([modèle](models/ppo-grouped-phase0.zip)) |
+| 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
+| 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
+| 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -108,23 +110,9 @@ MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///run
 uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
 ```
 
-## Suivi des expériences partagé (MLflow)
+## Suivi des expériences
 
-Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte) et dans MLflow ([`tracking.py`](src/rocket_mathis/tracking.py)). Sans réglage, MLflow est local (`runs/mlflow.db`). Pour un serveur commun à l'équipe, sur DagsHub (gratuit, MLflow hébergé pour chaque dépôt) :
-
-1. Une personne crée un compte [DagsHub](https://dagshub.com), puis *Create → New repository → Connect a repository* avec `Hugo-Rodrigues-Dev/rocket-landing-rl`. Le serveur MLflow est créé avec le dépôt.
-2. Elle ajoute les deux autres comme collaborateurs (*Settings → Collaborators*) ; chacun a son propre compte DagsHub.
-3. Chacun crée un jeton (*User settings → Tokens*) et écrit à la racine du dépôt un fichier `.env` (ignoré par git, ne jamais le commiter) :
-
-   ```
-   MLFLOW_TRACKING_URI=https://dagshub.com/<compte>/rocket-landing-rl.mlflow
-   MLFLOW_TRACKING_USERNAME=<son nom d'utilisateur DagsHub>
-   MLFLOW_TRACKING_PASSWORD=<son jeton>
-   ```
-
-4. Les runs vont alors sur le serveur commun (`train.py` affiche « MLflow : serveur partagé ») ; l'interface est sur DagsHub, onglet *Experiments*. Les runs sont distingués par le tag `group` (prénom).
-
-Le dépôt GitHub étant public, le dépôt DagsHub et ses expériences le seront aussi. Hugo et Quentin peuvent reprendre `tracking.py` dans leur paquet (ou on le déplace dans un paquet commun).
+Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte) et dans MLflow, avec le suivi commun de [`rocket_common`](../../common/README.md). Sans `.env`, MLflow est local (`runs/mlflow.db`) ; le serveur partagé de l'équipe se règle comme expliqué dans ce README commun.
 
 ## Notes
 
@@ -199,4 +187,13 @@ TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, 
 | PPO, départs du contrat : 100 / 100 | PPO, barge mobile : 99 / 100 |
 |---|---|
 | ![PPO contrat](docs/captures/etape-6/ppo-contrat-reussi.gif) | ![PPO phase 1](docs/captures/etape-6/ppo-phase1.gif) |
+
+**Réseau personnalisé** (29/11, [`networks.py`](src/rocket_mathis/networks.py)) : un encodeur Linear–LayerNorm–SiLU par groupe d'observations (guidage, attitude, contexte), puis une fusion, partagée par la politique et la valeur. Mêmes conditions que le MLP de SB3 (PPO, graine 0, 1,5 M pas) :
+
+| Réseau | Paramètres | Atteint le départ du contrat | Contrat phase 0 | Précision | Phase 1 |
+|---|---|---|---|---|---|
+| MLP de SB3 (2 × 256) | 146 000 | 881 000 pas | 100 % | 0,64 m | 99 % (1,28 m) |
+| `grouped` | 185 000 | 316 000 pas | 100 % | 0,22 m | 99 % (0,95 m) |
+
+Une seule graine par réseau : à confirmer sur plusieurs graines avant de conclure.
 

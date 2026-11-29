@@ -1,4 +1,4 @@
-"""Entraînement avec Stable-Baselines3, suivi dans WandB et MLflow (voir tracking.py).
+"""Entraînement avec Stable-Baselines3, suivi dans WandB et MLflow (rocket_common.tracking).
 
     uv run python -m rocket_mathis.train --algo ppo --phase 0 --steps 3000000
     uv run python -m rocket_mathis.train --algo sac --phase 0 --steps 500000 --device cuda
@@ -33,11 +33,11 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.noise import NormalActionNoise
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
+from rocket_common.tracking import TRACKERS, RunInfo, start_trackers
 from rocket_mathis.config import add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import evaluate
 from rocket_mathis.networks import ARCHITECTURES, policy_kwargs
-from rocket_mathis.tracking import TRACKERS, RunInfo, start_trackers
 
 RUNS_DIR = Path.cwd() / "runs"
 OUTCOMES = ("landed", "hard_landing", "crash", "water", "out_of_bounds", "timeout")
@@ -174,6 +174,7 @@ def main():
         name=name,
         run_dir=run_dir,
         params={**vars(args), "n_envs": n_envs, "env": asdict(config)},
+        group="mathis",
         tags=[f"phase{config.phase}", args.algo, args.arch, *(["ablation"] if args.set else [])],
     )
     trackers = start_trackers(args.track, info, RUNS_DIR, wandb=args.wandb)

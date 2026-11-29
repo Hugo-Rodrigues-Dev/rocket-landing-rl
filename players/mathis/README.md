@@ -110,6 +110,25 @@ MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///run
 uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
 ```
 
+## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
+
+Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.
+
+| Suite | Runs | Contenu |
+|---|---|---|
+| `principal` | 6 | PPO, réseau `grouped` et MLP de SB3, graines 0 à 2 |
+| `ablations` | 9 | PPO `grouped` sans repère de cap, sans cône, sans curriculum, graines 0 à 2 |
+| `algos` | 6 | SAC (`grouped`, MLP) et TD3 (`grouped`), 1 M de pas, graines 0 et 1 |
+| `nuit` | 21 | les trois, les plus importants d'abord |
+
+```bash
+uv run python -m rocket_mathis.campaign nuit --dry-run      # liste des runs, sans rien lancer
+uv run python -m rocket_mathis.campaign nuit --jobs 3       # lance ou reprend (≈ 5 h avec 3 runs en parallèle)
+uv run python -m rocket_mathis.campaign nuit --summary      # tableau : runs/campagnes/nuit/resume.md
+```
+
+`--jobs` : nombre de runs en parallèle (chaque PPO utilise `--n-envs 4` cœurs). Pendant la campagne, l'interface MLflow est sur http://127.0.0.1:5000. Penser à empêcher la mise en veille du PC.
+
 ## Suivi des expériences
 
 Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte) et dans MLflow, avec le suivi commun de [`rocket_common`](../../common/README.md). Sans `.env`, MLflow est local (`runs/mlflow.db`) ; le serveur partagé de l'équipe se règle comme expliqué dans ce README commun.

@@ -10,7 +10,7 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
-| 2 | ✅ (seuil 85 %, contrat v2) | 96 % (50 kg, RCS) ; 94 % depuis l'étape 8 | 1,93 m | −0,90 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
+| 2 | ✅ (seuil 85 %, contrat v2) | 96 % (50 kg, RCS) ; 94 % depuis l'étape 8 ; 84 % ± 9 % sur 4 graines | 1,93 m | −0,90 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -207,6 +207,17 @@ Résultats (30/11/2026), 100 vols du contrat à 50 kg, une graine par poids :
 - **Phase 2 validée** (≥ 85 %) avec un coût de 1 par kg, contre 55 % sans coût ni sélection à 50 kg. Échecs : 2 atterrissages durs, 1 crash, 1 hors zone. Le meilleur modèle est choisi sur des graines d'entraînement, jamais sur celles du contrat.
 - **Toujours pas un seul allumage** : 14 allumages par vol, et 3,8 kg restants. L'agent dose le carburant au plus juste au lieu d'apprendre le freinage en une fois ; un coût plus fort (2) réduit les allumages mais fait rater plus de vols.
 - Une seule graine par poids : l'écart entre 96 % et 86 % est à confirmer sur plusieurs graines.
+
+**Confirmation sur 4 graines** (`campaign phase2-graines`, 1/kg, simulation de l'étape 8, 28 min par run sur le PC) :
+
+| Graine | 0 | 1 | 2 | 3 | Moyenne |
+|---|---|---|---|---|---|
+| Réussite | 93 % | 83 % | 88 % | 73 % | **84 % ± 9 %** |
+| Allumages | 9,8 | 7,3 | 13,0 | 9,6 | 9,9 |
+| Carburant restant | 7,4 kg | 11,7 kg | 4,4 kg | 8,5 kg | 8,0 kg |
+
+- Les 96 % venaient d'une bonne graine : la moyenne est juste sous le seuil de 85 %, et 2 graines sur 4 le passent. La phase 2 est validée par notre meilleur modèle, pas encore de façon robuste.
+- Les échecs varient d'une graine à l'autre : atterrissages durs (graine 1 : 17), basculements et chutes à l'eau (graine 3).
 
 ## Phase 3 : les vagues
 

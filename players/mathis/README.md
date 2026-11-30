@@ -250,6 +250,17 @@ Le PD à impulsions reste à 73 % : ses échecs sont des atterrissages durs (24)
 
 Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 
+**PPO de bout en bout en phase 3** (`grouped`, réglages de la phase 2, 3 M de pas, 4 graines, ~40 min par run sur le PC) :
+
+| Campagne | Niveau du curriculum atteint | Réussite au contrat | Échecs principaux |
+|---|---|---|---|
+| `phase3` : vagues du contrat dès le départ facile | 0,2 à 0,5 | **17 % ± 10 %** (2, 20, 22, 25 %) | atterrissages durs (3,5 m/s), chutes à l'eau |
+| `phase3-vagues` : amplitude des vagues qui grandit avec le curriculum | 0,2 à 0,7 | **17 % ± 9 %** (22, 21, 4, 21 %) | idem |
+
+- En phase 2, les mêmes réglages atteignaient les départs du contrat vers 775 000 pas. Ici, aucune graine ne dépasse le niveau 0,7 en 3 M de pas.
+- Le curriculum sur les vagues fait monter un peu plus haut, sans changer le score : même avec 20 % de l'amplitude, PPO stagne. Les vagues ne sont donc pas le seul frein.
+- Le modèle de phase 2, sans réentraînement et sans voir le pont (ses 27 observations seulement), fait 94 % en phase 3 sans vagues, 96 % à 20 % d'amplitude et **71 %** avec les vagues du contrat. La simulation n'est pas en cause : c'est l'apprentissage depuis zéro qui échoue. Piste : repartir du modèle de phase 2.
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.

@@ -76,3 +76,13 @@ def test_phase3_waves_suite_uses_the_wave_curriculum():
     assert [r.name for r in runs] == [f"phase3-vagues-vagues-s{s}" for s in range(4)]
     assert "wave_curriculum=false" not in runs[0].command(8)
     assert "wave_curriculum=false" in campaign.plan("phase3", None, 1.0)[0].command(8)
+
+
+def test_transfer_suites_start_from_the_phase2_model():
+    from rocket_mathis import campaign
+
+    assert campaign.PHASE2_MODEL.exists()
+    plain = campaign.plan("phase3-transfert", None, 1.0)[0].command(8)
+    level1 = campaign.plan("phase3-transfert-n1", None, 1.0)[0].command(8)
+    assert "--init" in plain and "--curriculum-start" not in plain
+    assert level1[level1.index("--curriculum-start") + 1] == "1"

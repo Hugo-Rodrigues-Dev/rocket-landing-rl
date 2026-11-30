@@ -68,13 +68,17 @@ class CurriculumCallback(BaseCallback):
         judge_envs: list[RocketLandingEnv] | None = None,
         judge_episodes=20,
         judge_every=20_000,
+        start=0.0,
     ):
         super().__init__()
         self.enabled = enabled
         self.threshold, self.increment = threshold, increment
         self.recent = deque(maxlen=window)  # toutes les issues, pour le suivi
         self.top = deque(maxlen=window)  # tranche haute, pour monter de niveau
-        self.difficulty = 0.0 if self.enabled else 1.0
+        # start : niveau de départ. 1 pour un modèle repris d'une phase précédente, qui sait déjà
+        # voler depuis les départs du contrat : repartir de 0 le lui faisait oublier (transfert
+        # phase 2 → 3 : de 71 % à 5-25 %).
+        self.difficulty = start if self.enabled else 1.0
         self.judge_envs, self.judge_episodes, self.judge_every = judge_envs, judge_episodes, judge_every
         self._next_judge = judge_every
         self._judge_seed = 2_000_000  # loin des graines d'entraînement et de celles du contrat
@@ -236,6 +240,12 @@ def main():
     parser.add_argument(
         "--init", default=None, help="repartir d'un modèle (.zip), par exemple celui de la phase précédente"
     )
+    parser.add_argument(
+        "--curriculum-start",
+        type=float,
+        default=0.0,
+        help="niveau de départ du curriculum (1 : départs du contrat)",
+    )
     args = parser.parse_args()
 
     torch.set_num_threads(1)  # petits réseaux : 1 thread est 2× plus rapide que la valeur par défaut
@@ -284,7 +294,9 @@ def main():
     callbacks = CallbackList(
         [
             CurriculumCallback(
-                enabled=not args.no_curriculum, judge_envs=[RocketLandingEnv(config) for _ in range(BATCH)]
+                enabled=not args.no_curriculum,
+                judge_envs=[RocketLandingEnv(config) for _ in range(BATCH)],
+                start=args.curriculum_start,
             ),
             # départs du contrat, graines d'entraînement : jamais celles de l'évaluation finale
             ContractEvalCallback(

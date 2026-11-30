@@ -9,6 +9,7 @@
     uv run python -m rocket_mathis.campaign phase3 --jobs 4 --n-envs 8   # vagues, 4 graines
     uv run python -m rocket_mathis.campaign phase3-vagues --jobs 4 --n-envs 8   # + curriculum sur les vagues
     uv run python -m rocket_mathis.campaign phase3-transfert --jobs 4 --n-envs 8   # depuis la phase 2
+    uv run python -m rocket_mathis.campaign phase3-transfert-n1 --jobs 4 --n-envs 8   # + niveau 1
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
@@ -125,6 +126,19 @@ SUITES: dict[str, list[Config]] = {
     "phase3-transfert": [
         Config(
             "depuis-phase2", "ppo", "grouped", 3_000_000, ("--init", str(PHASE2_MODEL)), (0, 1, 2, 3), phase=3
+        )
+    ],
+    # Idem, curriculum au niveau 1 dès le départ : le modèle repris ne repasse pas par les seuls
+    # départs faciles (oubli catastrophique de la campagne précédente).
+    "phase3-transfert-n1": [
+        Config(
+            "depuis-phase2-niveau1",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--init", str(PHASE2_MODEL), "--curriculum-start", "1"),
+            (0, 1, 2, 3),
+            phase=3,
         )
     ],
 }

@@ -10,7 +10,7 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
-| 2 | ❌ (seuil 85 %) | 82 % (80 kg) · 55 % (50 kg) | 2,05 m | −1,29 m/s | PPO + `grouped`, RCS, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
+| 2 | ✅ (seuil 85 %, contrat v2) | 96 % (50 kg, RCS) | 1,93 m | −0,90 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -31,7 +31,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 4 | Récompense, vérifiée avec un contrôleur PD de référence | ✅ |
 | 5 | Premiers apprentissages : cinq versions, cinq échecs instructifs | ✅ |
 | 6 | Refonte de la récompense et de l'observation, sans versions héritées | ✅ phases 0 et 1 validées par PPO |
-| 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | 🟡 PPO à 82 %, seuil 85 % |
+| 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | ✅ PPO à 96 % (contrat v2 : 50 kg, RCS) |
 
 ## Journal visuel
 
@@ -175,7 +175,7 @@ Ce que ça montre :
 | bloqué au niveau 0,2 | départs du contrat atteints en **400 000 pas** |
 | 49 % au contrat (80 kg) | **82 %** à 80 kg · **55 %** à 50 kg |
 
-| PPO | PD un seul allumage |
+| PPO (96 %, 3 vols réussis) | PD un seul allumage |
 |---|---|
 | ![PPO phase 2](docs/captures/phase-2/ppo-phase2.gif) | ![PD un seul allumage](docs/captures/phase-2/pd-un-allumage.gif) |
 
@@ -188,8 +188,21 @@ Ce qui reste :
 **Coût du carburant** (`w_fuel`, par kg brûlé, 1 par défaut) et **50 kg par défaut** (contrat v2 ; `--set fuel_mass=80` pour le contrat actuel), pour que le meilleur modèle soit aussi choisi à 50 kg. Comparaison de quatre poids, en parallèle sur le PC, l'ordinateur gardé éveillé le temps de la campagne :
 
 ```bash
-uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 3
+uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 8   # ≈ 45 min sur le PC (4 runs en parallèle)
 ```
+
+Résultats (30/11/2026), 100 vols du contrat à 50 kg, une graine par poids :
+
+| Coût du carburant (par kg) | Réussite | Précision | Vitesse au contact | Allumages | Carburant restant | Pas pour atteindre le contrat |
+|---|---|---|---|---|---|---|
+| 0 | 81 % | 1,87 m | −1,24 m/s | 8,9 | 10,0 kg | 540 000 |
+| 0,5 | 86 % | 1,99 m | −1,03 m/s | 9,6 | 8,8 kg | 700 000 |
+| **1** | **96 %** | 1,93 m | **−0,90 m/s** | 14,2 | 3,8 kg | 680 000 |
+| 2 | 82 % | 2,43 m | −1,50 m/s | 6,7 | 12,4 kg | 760 000 |
+
+- **Phase 2 validée** (≥ 85 %) avec un coût de 1 par kg, contre 55 % sans coût ni sélection à 50 kg. Échecs : 2 atterrissages durs, 1 crash, 1 hors zone. Le meilleur modèle est choisi sur des graines d'entraînement, jamais sur celles du contrat.
+- **Toujours pas un seul allumage** : 14 allumages par vol, et 3,8 kg restants. L'agent dose le carburant au plus juste au lieu d'apprendre le freinage en une fois ; un coût plus fort (2) réduit les allumages mais fait rater plus de vols.
+- Une seule graine par poids : l'écart entre 96 % et 86 % est à confirmer sur plusieurs graines.
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

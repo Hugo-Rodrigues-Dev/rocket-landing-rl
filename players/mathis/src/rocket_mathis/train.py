@@ -32,6 +32,7 @@ from stable_baselines3.common.callbacks import BaseCallback, CallbackList
 from stable_baselines3.common.logger import HumanOutputFormat, Logger
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.noise import NormalActionNoise
+from stable_baselines3.common.utils import get_schedule_fn
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from rocket_common.tracking import TRACKERS, RunInfo, start_trackers
@@ -177,6 +178,23 @@ class ContractEvalCallback(BaseCallback):
         return True
 
 
+def freeze_policy(model, frozen: bool) -> list[str]:
+    """Fige (ou libère) tout ce qui décide de l'action : seul le critique (la valeur) apprend.
+
+    Pour reprendre un modèle d'une phase précédente : son critique ne connaît pas la nouvelle tâche,
+    et ses premières estimations fausses abîment la politique (transfert phase 2 → 3 : de 71 % à
+    ~40 %). On l'échauffe d'abord, la politique figée. L'extracteur de caractéristiques, partagé
+    par la politique et la valeur avec PPO, reste figé lui aussi. Rend les paramètres qui apprennent.
+    """
+    learning = []
+    for name, param in model.policy.named_parameters():
+        critic = name.startswith(("value_net.", "mlp_extractor.value_net.", "vf_features_extractor."))
+        param.requires_grad = critic or not frozen
+        if param.requires_grad:
+            learning.append(name)
+    return learning
+
+
 def make_model(algo: str, env, gamma: float, seed: int, arch: str, ent_coef: float, device: str):
     """Algorithme `algo` avec le réseau `arch` (voir networks.py)."""
     net = policy_kwargs(arch)
@@ -240,6 +258,13 @@ def main():
     parser.add_argument(
         "--init", default=None, help="repartir d'un modèle (.zip), par exemple celui de la phase précédente"
     )
+    parser.add_argument(
+        "--critic-warmup",
+        type=int,
+        default=0,
+        help="pas d'échauffement du critique, politique figée (avec --init)",
+    )
+    parser.add_argument("--lr", type=float, default=None, help="taux d'apprentissage (après l'échauffement)")
     parser.add_argument(
         "--curriculum-start",
         type=float,
@@ -308,7 +333,22 @@ def main():
     )
 
     start = time.time()
-    model.learn(total_timesteps=args.steps, callback=callbacks, progress_bar=False)
+    if args.critic_warmup:
+        learning = freeze_policy(model, True)
+        print(
+            f"échauffement du critique ({args.critic_warmup:,} pas) : {len(learning)} paramètres", flush=True
+        )
+        model.learn(total_timesteps=args.critic_warmup, callback=callbacks, progress_bar=False)
+        freeze_policy(model, False)
+    if args.lr is not None:
+        model.learning_rate = args.lr
+        model.lr_schedule = get_schedule_fn(args.lr)
+    model.learn(
+        total_timesteps=args.steps - args.critic_warmup,
+        callback=callbacks,
+        progress_bar=False,
+        reset_num_timesteps=not args.critic_warmup,
+    )
     model.save(run_dir / "final")
     print(f"Entraînement terminé en {(time.time() - start) / 60:.1f} min")
 

@@ -121,3 +121,26 @@ def test_transfer_from_phase2_acts_the_same(arch):
     values_new = new.policy.predict_values(torch.as_tensor(obs))
     values_old = old.policy.predict_values(torch.as_tensor(obs[:, :27]))
     np.testing.assert_allclose(values_new.detach().numpy(), values_old.detach().numpy(), atol=1e-4)
+
+
+@pytest.mark.parametrize("arch", list(ARCHITECTURES))
+def test_critic_warmup_leaves_the_policy_untouched(arch):
+    """Politique figée : après apprentissage, mêmes actions ; seul le critique a changé."""
+    from rocket_mathis.train import freeze_policy
+
+    env = DummyVecEnv([lambda: RocketLandingEnv(EnvConfig(phase=3))])
+    model = make_model("ppo", env, 0.998, 0, arch, 0.005, "cpu")
+    model.n_steps, model.batch_size = 64, 32
+    model._setup_model()
+    obs = torch.randn(16, 32).numpy()
+    actions = model.predict(obs, deterministic=True)[0]
+    before = {k: v.clone() for k, v in model.policy.state_dict().items()}
+    learning = freeze_policy(model, True)
+    assert learning and all("value" in name or name.startswith("vf_") for name in learning)
+    model.learn(total_timesteps=128)
+    np.testing.assert_array_equal(model.predict(obs, deterministic=True)[0], actions)
+    after = model.policy.state_dict()
+    changed = {k for k in after if not torch.equal(after[k], before[k])}
+    assert changed and all("value" in k or k.startswith("vf_") for k in changed)
+    freeze_policy(model, False)
+    assert all(p.requires_grad for p in model.policy.parameters())

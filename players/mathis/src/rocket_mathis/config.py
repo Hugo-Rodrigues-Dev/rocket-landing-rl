@@ -39,7 +39,9 @@ AGENT_FIELDS = {
 
 @dataclass(frozen=True)
 class EnvConfig:
-    phase: int = 0  # 0 : barge immobile, 1 : barge mobile, 2 : + carburant, poussée minimale, RCS
+    phase: int = (
+        0  # 0 : barge immobile, 1 : barge mobile, 2 : + carburant, poussée minimale, RCS, 3 : + vagues
+    )
 
     # Temps. 10 Hz plutôt que 20 : deux fois moins de décisions entre un choix et ses
     # conséquences, sans perte de contrôle (le PD réussit toujours 100 %).
@@ -74,6 +76,13 @@ class EnvConfig:
     # n'agit alors plus. Le contrat actuel les donne en phase 4 (`--set rcs_phase=4`).
     rcs_phase: int = 2
     rcs_torque: tuple[float, float, float] = (1000.0, 1000.0, 100.0)  # N·m
+
+    # Phase 3 (contrat) : vagues. Le pont monte et descend, et bascule autour de son centre en
+    # roulis et en tangage ; mouvements sinusoïdaux, phases tirées au hasard à chaque épisode.
+    wave_heave: float = 0.5  # m, amplitude verticale
+    wave_heave_period: float = 8.0  # s
+    wave_tilt_deg: float = 3.0  # amplitude en roulis et en tangage
+    wave_tilt_period: tuple[float, float] = (6.0, 10.0)  # s, tirée au hasard pour chaque axe
 
     # Fins d'épisode. Le moteur s'éteint au premier contact d'un pied, comme le Falcon 9.
     landed_speed: float = 0.2  # m/s
@@ -133,6 +142,11 @@ class EnvConfig:
     @property
     def has_rcs(self) -> bool:
         return self.phase >= self.rcs_phase
+
+    @property
+    def has_waves(self) -> bool:
+        """Pont qui monte, descend et bascule : à partir de la phase 3."""
+        return self.phase >= 3
 
     @property
     def has_fuel(self) -> bool:

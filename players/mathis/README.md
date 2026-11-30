@@ -20,6 +20,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 1 | 100 % | 1,02 m | −0,60 m/s | 2,3° | — |
 | 2 (RCS, 80 kg) | 100 % | 1,52 m | −0,76 m/s | 2,0° | 32,8 kg |
 | 2, un seul allumage | 95 % | 1,67 m | −1,05 m/s | 2,6° | 41,4 kg |
+| 3 (vagues, 50 kg), un seul allumage | 78 % | 2,0 m | −1,16 m/s | 2,9° | 14,1 kg |
 
 ## Avancement de l'environnement
 
@@ -34,6 +35,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | ✅ PPO à 96 % (contrat v2 : 50 kg, RCS) |
 | 8 | Moteur, RCS et barge en actionneurs MuJoCo : simulation ×3,5 à ×4,7 | ✅ entraînement PPO ×1,4 |
 | 9 | Évaluations jouées en lot, lecture des contacts accélérée | ✅ entraînement PPO ×2,3 (×3 depuis l'étape 7) |
+| 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | 🟡 PD à 78 %, seuil 80 % |
 
 ## Journal visuel
 
@@ -205,6 +207,29 @@ Résultats (30/11/2026), 100 vols du contrat à 50 kg, une graine par poids :
 - **Phase 2 validée** (≥ 85 %) avec un coût de 1 par kg, contre 55 % sans coût ni sélection à 50 kg. Échecs : 2 atterrissages durs, 1 crash, 1 hors zone. Le meilleur modèle est choisi sur des graines d'entraînement, jamais sur celles du contrat.
 - **Toujours pas un seul allumage** : 14 allumages par vol, et 3,8 kg restants. L'agent dose le carburant au plus juste au lieu d'apprendre le freinage en une fois ; un coût plus fort (2) réduit les allumages mais fait rater plus de vols.
 - Une seule graine par poids : l'écart entre 96 % et 86 % est à confirmer sur plusieurs graines.
+
+## Phase 3 : les vagues
+
+Contrat : le pont monte et descend de ± 0,5 m (période 8 s) et bascule de ± 3° en roulis et en tangage (périodes de 6 à 10 s), phases au hasard. S'y ajoutent la barge mobile (phase 1), le carburant et les RCS (phase 2).
+
+**Simulation** ([`scene.xml`](src/rocket_mathis/assets/scene.xml), [`env.py`](src/rocket_mathis/env.py)) :
+
+- La barge a trois articulations de plus : montée, roulis et tangage autour du centre du pont. Ses cinq actionneurs reçoivent une commande par décision, calculée avec la matrice de masse de la barge entière. Calculées axe par axe, les forces ne faisaient suivre la vague au tangage qu'à 4 % près, car le centre de masse est 1 m sous le pivot. Le pont suit maintenant la vague à 1,3 mm et 0,002° près.
+- Le poids de la barge est compensé et la poussée d'Archimède la rappelle vers sa flottaison : raideurs hydrostatiques ρ·g·S en hauteur et ρ·g·L·B³/12 en roulis et en tangage, amorties. La fusée posée l'enfonce de 4 mm. On ne réimpose jamais la position du pont : un saut de quelques mm sous une fusée posée la ferait rebondir.
+- La vitesse relative se mesure par rapport au **point du pont sous la fusée** (projeté sur le pont, ramené à ses bords). Un premier essai prolongeait la rotation du pont jusqu'à la fusée : à 100 m de haut, une bascule de 0,055 rad/s faisait croire à un mouvement de 5 m/s, et les PD tombaient à 61 % et 28 %.
+- Observation : 32 valeurs, soit 5 de plus que la phase 2. Ce sont l'inclinaison du pont (sa normale), sa vitesse verticale et sa vitesse angulaire, ce qu'un capteur sur la barge mesure, jamais le mouvement à venir. Dans `grouped`, elles rejoignent le groupe « contexte ».
+- Les phases 0 à 2 sont inchangées : mêmes scores des PD et de PPO, à 0,002 m près sur la précision. Six tests dans [`test_waves.py`](tests/test_waves.py) vérifient l'amplitude, les périodes, le suivi sans saut, une fusée posée qui reste posée et la vitesse relative d'un point du pont.
+
+**PD** (100 graines du contrat, 50 kg, RCS) :
+
+| PD | Phase 2 | Phase 3 | Phase 3, aligné sur le pont sous 3 m |
+|---|---|---|---|
+| À impulsions | 81 % | 72 % | 76 % |
+| Un seul allumage | 87 % | 68 % | **78 %** |
+
+- Les échecs du PD à un seul allumage sont presque tous des basculements après le contact (inclinaison > 60°, compté « hors zone »). Ceux qui basculent touchent avec 4,6° d'inclinaison par rapport au pont, ceux qui se posent avec 2,8° : le PD visait la verticale, alors que le pont penche jusqu'à 4,2°. Il vise maintenant la normale du pont dans les 3 derniers mètres (`deck_align_height`, de 0 à 6 m essayés).
+- Durcir l'attitude (`attitude_freq` 3,5) ou adoucir l'approche latérale plus tôt (`fade_height` 20 m) fait pire, en phase 2 comme en phase 3.
+- **78 % reste sous le seuil de 80 %.** Le contrat v2 demande qu'un PD simple valide chaque phase. Soit on améliore encore le contact (la fusée touche en tournant encore à ~0,4 rad/s), soit on propose 75 % pour la phase 3.
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

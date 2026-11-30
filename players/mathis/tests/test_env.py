@@ -137,7 +137,7 @@ def test_barge_moves_in_phase_1():
     assert np.linalg.norm(barge_position(env) - start) > 0.5
     assert np.linalg.norm(velocities, axis=1).max() <= 3.0 + 1e-6
     assert accelerations.max() <= env.config.barge_max_accel + 1e-3  # pas d'à-coups
-    assert barge_position(env)[2] == 0.0
+    assert barge_position(env)[2] == pytest.approx(0.0, abs=1e-3)  # pas de vagues avant la phase 3
 
 
 def test_barge_still_in_phase_0(env):

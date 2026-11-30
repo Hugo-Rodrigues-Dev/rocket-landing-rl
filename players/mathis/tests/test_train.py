@@ -28,12 +28,12 @@ def test_algorithms_run(algo, arch):
     assert action.shape == (1, 3)
 
 
-@pytest.mark.parametrize("phase", [0, 2])
+@pytest.mark.parametrize("phase", [0, 2, 3])
 def test_groups_cover_the_observation_once(phase):
-    """26 valeurs, 27 avec le carburant : chaque valeur dans exactement un groupe."""
+    """26 valeurs, 27 avec le carburant, 32 avec les vagues : chaque valeur dans exactement un groupe."""
     n_obs = RocketLandingEnv(EnvConfig(phase=phase)).observation_space.shape[0]
     indices = sorted(i for group in OBS_GROUPS.values() for i in group_indices(group, n_obs))
-    assert indices == list(range(n_obs)) and n_obs == (27 if phase == 2 else 26)
+    assert indices == list(range(n_obs)) and n_obs == {0: 26, 2: 27, 3: 32}[phase]
     assert set().union(*OBS_GROUPS.values()) == set(OBS_LAYOUT)
 
 

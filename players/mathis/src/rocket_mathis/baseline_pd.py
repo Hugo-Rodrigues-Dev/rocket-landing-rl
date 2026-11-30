@@ -33,12 +33,14 @@ class PDController:
         max_horizontal_accel=2.5,  # m/s², soit environ 14° d'inclinaison
         attitude_freq=2.5,  # rad/s
         attitude_damping=0.9,
+        deck_align_height=3.0,  # m, phase 3 : s'aligner sur le pont sous cette hauteur (0 = jamais)
     ):
         self.config = config or EnvConfig()
         self._pulse = 0.0  # accumulateur de la modulation (phase 2)
         self.kv = vertical_gain
         self.kp, self.kd = position_gain, velocity_gain
         self.max_horizontal_accel = max_horizontal_accel
+        self.deck_align_height = deck_align_height
         self.att_kp = INERTIA * attitude_freq**2
         self.att_kd = 2 * attitude_damping * attitude_freq * INERTIA
 
@@ -76,6 +78,14 @@ class PDController:
         """4. attitude : la tuyère incline la fusée vers la direction de poussée voulue `f`."""
         x_axis, z_axis, omega = o["x_axis"], o["z_axis"], o["angular_velocity"]
         z_target = f / np.linalg.norm(f)
+        if "deck_tilt" in o and self.deck_align_height > 0:
+            # vagues (phase 3) : dans les derniers mètres, se présenter parallèle au pont incliné,
+            # sinon un seul pied touche et la fusée bascule (inclinaison relative au contact)
+            tilt = o["deck_tilt"]
+            normal = np.array([tilt[0], tilt[1], np.sqrt(max(1.0 - tilt @ tilt, 0.0))])
+            w = np.clip(1.0 - o["position"][2] / self.deck_align_height, 0.0, 1.0)
+            z_target = (1 - w) * z_target + w * normal
+            z_target /= np.linalg.norm(z_target)
         # rotation qui amène l'axe actuel sur l'axe voulu, exprimée dans la fusée
         rotation = np.column_stack([x_axis, np.cross(z_axis, x_axis), z_axis])
         error = rotation.T @ np.cross(z_axis, z_target)

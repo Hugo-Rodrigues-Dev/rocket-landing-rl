@@ -28,13 +28,22 @@ from rocket_mathis.env import OBS_LAYOUT
 OBS_GROUPS = {
     "guidage": ("position", "velocity", "velocity_error", "log_altitude"),  # où aller, à quelle vitesse
     "attitude": ("x_axis", "z_axis", "angular_velocity"),  # orientation et rotation de la fusée
-    "contexte": ("barge_velocity", "feet", "time_left", "fuel"),  # barge, contact, temps, carburant
+    # barge, contact, temps, carburant, vagues
+    "contexte": (
+        "barge_velocity",
+        "feet",
+        "time_left",
+        "fuel",
+        "deck_tilt",
+        "deck_heave_velocity",
+        "deck_angular_velocity",
+    ),
 }
 
 
 def group_indices(group: tuple[str, ...], n_obs: int = 27) -> list[int]:
     """Indices de l'observation couverts par un groupe, parmi les n_obs premières valeurs
-    (26 en phases 0 et 1, 27 avec le carburant)."""
+    (26 en phases 0 et 1, 27 avec le carburant, 32 avec les vagues)."""
     return [
         i for name in group for i in range(OBS_LAYOUT[name][0].start, OBS_LAYOUT[name][0].stop) if i < n_obs
     ]
@@ -55,7 +64,7 @@ class GroupedEncoder(BaseFeaturesExtractor):
     def __init__(self, observation_space: gym.spaces.Box, group_dim: int = 64, features_dim: int = 256):
         super().__init__(observation_space, features_dim)
         self.names = list(OBS_GROUPS)
-        n_obs = observation_space.shape[0]  # 26, ou 27 avec le carburant (phase 2)
+        n_obs = observation_space.shape[0]  # 26, 27 avec le carburant (phase 2), 32 avec les vagues
         indices = {name: group_indices(fields, n_obs) for name, fields in OBS_GROUPS.items()}
         for name, idx in indices.items():
             self.register_buffer(f"idx_{name}", torch.tensor(idx), persistent=False)

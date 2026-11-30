@@ -59,3 +59,11 @@ def test_phase2_seeds_suite_repeats_the_best_fuel_cost():
     runs = campaign.plan("phase2-graines", None, 1.0)
     assert [r.name for r in runs] == [f"phase2-graines-carburant-1-s{s}" for s in range(4)]
     assert all(r.config.phase == 2 and r.steps == 3_000_000 for r in runs)
+
+
+def test_phase3_suite_is_end_to_end_ppo_on_four_seeds():
+    from rocket_mathis import campaign
+
+    runs = campaign.plan("phase3", None, 1.0)
+    assert [r.name for r in runs] == [f"phase3-base-s{s}" for s in range(4)]
+    assert all(r.config.phase == 3 and r.config.algo == "ppo" for r in runs)

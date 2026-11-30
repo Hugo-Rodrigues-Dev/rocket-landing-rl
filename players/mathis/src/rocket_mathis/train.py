@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from stable_baselines3 import PPO, SAC, TD3
-from stable_baselines3.common.callbacks import BaseCallback, CallbackList, EvalCallback
+from stable_baselines3.common.callbacks import BaseCallback, CallbackList
 from stable_baselines3.common.logger import HumanOutputFormat, Logger
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.noise import NormalActionNoise
@@ -37,7 +37,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 from rocket_common.tracking import TRACKERS, RunInfo, start_trackers
 from rocket_mathis.config import add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
-from rocket_mathis.evaluate import evaluate
+from rocket_mathis.evaluate import BATCH, evaluate, play
 from rocket_mathis.networks import ARCHITECTURES, policy_kwargs
 
 RUNS_DIR = Path.cwd() / "runs"
@@ -51,7 +51,7 @@ class CurriculumCallback(BaseCallback):
     """Monte la difficulté du départ quand l'agent réussit, et journalise les issues des épisodes.
 
     Deux façons de juger s'il faut monter :
-    - `judge_env` donné : tous les `judge_every` pas, `judge_episodes` vols **déterministes**
+    - `judge_envs` donnés : tous les `judge_every` pas, `judge_episodes` vols **déterministes**
       (l'action moyenne, comme à l'évaluation du contrat) au niveau atteint. En phase 2, le bruit
       d'exploration fait clignoter le moteur (allumé / éteint) : jugé sur les épisodes
       d'entraînement, l'agent restait bloqué à un niveau qu'il réussissait sans bruit.
@@ -65,7 +65,7 @@ class CurriculumCallback(BaseCallback):
         threshold=0.8,
         increment=0.1,
         window=100,
-        judge_env: RocketLandingEnv | None = None,
+        judge_envs: list[RocketLandingEnv] | None = None,
         judge_episodes=20,
         judge_every=20_000,
     ):
@@ -75,7 +75,7 @@ class CurriculumCallback(BaseCallback):
         self.recent = deque(maxlen=window)  # toutes les issues, pour le suivi
         self.top = deque(maxlen=window)  # tranche haute, pour monter de niveau
         self.difficulty = 0.0 if self.enabled else 1.0
-        self.judge_env, self.judge_episodes, self.judge_every = judge_env, judge_episodes, judge_every
+        self.judge_envs, self.judge_episodes, self.judge_every = judge_envs, judge_episodes, judge_every
         self._next_judge = judge_every
         self._judge_seed = 2_000_000  # loin des graines d'entraînement et de celles du contrat
 
@@ -87,23 +87,16 @@ class CurriculumCallback(BaseCallback):
             self._set()
 
     def _judge(self) -> float:
-        """Taux de réussite de vols déterministes au niveau atteint (haut de la tranche)."""
-        env = self.judge_env
-        env.set_difficulty(self.difficulty)
-        landed = 0
-        for _ in range(self.judge_episodes):
-            obs, _ = env.reset(seed=self._judge_seed)
-            self._judge_seed += 1
-            done = False
-            while not done:
-                action, _ = self.model.predict(obs, deterministic=True)
-                obs, _, terminated, truncated, info = env.step(action)
-                done = terminated or truncated
-            landed += info["outcome"] == "landed"
-        return landed / self.judge_episodes
+        """Taux de réussite de vols déterministes au niveau atteint (haut de la tranche), joués en lot."""
+        for env in self.judge_envs:
+            env.set_difficulty(self.difficulty)
+        seeds = range(self._judge_seed, self._judge_seed + self.judge_episodes)
+        self._judge_seed += self.judge_episodes
+        episodes = play(deterministic(self.model), self.judge_envs, seeds)
+        return sum(info["outcome"] == "landed" for _, info in episodes) / self.judge_episodes
 
     def _ready(self) -> bool:
-        if self.judge_env is None:
+        if self.judge_envs is None:
             full = len(self.top) == self.top.maxlen
             return full and sum(self.top) / len(self.top) >= self.threshold
         if self.num_timesteps < self._next_judge:
@@ -136,6 +129,48 @@ class CurriculumCallback(BaseCallback):
 
 
 # ---------------------------------------------------------------------------- modèles
+
+
+def deterministic(model):
+    """Politique en lot du modèle SB3 : l'action moyenne, sans tirage."""
+    return lambda observations: model.predict(observations, deterministic=True)[0]
+
+
+class ContractEvalCallback(BaseCallback):
+    """Tous les `eval_every` pas : `episodes` vols déterministes depuis les départs du contrat,
+    joués en lot, et sauvegarde du meilleur modèle (retour moyen), comme l'EvalCallback de SB3.
+
+    Graines propres à l'évaluation périodique (jamais celles du contrat, 10 000 à 10 099), nouvelles
+    à chaque fois. Journal : eval/mean_reward, eval/mean_ep_length, eval/success_rate.
+    """
+
+    def __init__(
+        self, envs: list[RocketLandingEnv], save_dir: Path, first_seed: int, episodes=20, eval_every=25_000
+    ):
+        super().__init__()
+        self.envs, self.save_dir, self.episodes, self.eval_every = envs, save_dir, episodes, eval_every
+        self._seed = first_seed
+        self._next = eval_every
+        self.best = -np.inf
+
+    def _on_step(self) -> bool:
+        if self.num_timesteps < self._next:
+            return True
+        self._next += self.eval_every
+        seeds = range(self._seed, self._seed + self.episodes)
+        self._seed += self.episodes
+        episodes = play(deterministic(self.model), self.envs, seeds)
+        returns = [total for total, _ in episodes]
+        mean = float(np.mean(returns))
+        self.logger.record("eval/mean_reward", mean)
+        self.logger.record("eval/mean_ep_length", float(np.mean([info["length"] for _, info in episodes])))
+        self.logger.record("eval/success_rate", float(np.mean([info["is_success"] for _, info in episodes])))
+        self.logger.record("time/total_timesteps", self.num_timesteps, exclude="tensorboard")
+        self.logger.dump(self.num_timesteps)
+        if mean > self.best:
+            self.best = mean
+            self.model.save(self.save_dir / "best_model")
+        return True
 
 
 def make_model(algo: str, env, gamma: float, seed: int, arch: str, ent_coef: float, device: str):
@@ -228,9 +263,6 @@ def main():
     vec_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
     train_env = vec_cls([make_env(i) for i in range(n_envs)])
     train_env.seed(args.seed)
-    eval_env = DummyVecEnv([lambda: Monitor(RocketLandingEnv(config.contract()))])  # départs du contrat
-    eval_env.seed(args.seed + 1_000)  # graines d'entraînement, jamais celles de l'évaluation finale
-
     device = args.device
     if device == "auto":  # PPO avec un MLP : le CPU est plus rapide (recommandation de SB3)
         device = "cuda" if args.algo != "ppo" and torch.cuda.is_available() else "cpu"
@@ -243,14 +275,14 @@ def main():
     model.set_logger(Logger(folder=None, output_formats=writers))
     callbacks = CallbackList(
         [
-            CurriculumCallback(enabled=not args.no_curriculum, judge_env=RocketLandingEnv(config)),
-            EvalCallback(
-                eval_env,
-                n_eval_episodes=20,
-                eval_freq=max(25_000 // n_envs, 1),
-                best_model_save_path=str(run_dir),
-                deterministic=True,
-                verbose=0,
+            CurriculumCallback(
+                enabled=not args.no_curriculum, judge_envs=[RocketLandingEnv(config) for _ in range(BATCH)]
+            ),
+            # départs du contrat, graines d'entraînement : jamais celles de l'évaluation finale
+            ContractEvalCallback(
+                [RocketLandingEnv(config.contract()) for _ in range(BATCH)],
+                run_dir,
+                1_000_000 + 100_000 * args.seed,
             ),
         ]
     )
@@ -263,7 +295,7 @@ def main():
     # Évaluation du contrat sur le meilleur modèle (sinon le dernier), sur la vraie tâche
     best_path = run_dir / "best_model.zip"
     best = model.__class__.load(best_path if best_path.exists() else run_dir / "final.zip", device=device)
-    results = evaluate(lambda obs: best.predict(obs, deterministic=True)[0], config.contract())
+    results = evaluate(deterministic(best), config.contract(), batch=True)
     report = json.dumps(results, indent=2, ensure_ascii=False)
     (run_dir / "evaluation.json").write_text(report, encoding="utf-8")
     print(json.dumps(results, indent=2, ensure_ascii=False))
@@ -275,7 +307,6 @@ def main():
         tracker.artifact(run_dir / "evaluation.json")
         tracker.finish()
     train_env.close()
-    eval_env.close()
 
 
 if __name__ == "__main__":

@@ -132,6 +132,8 @@ class RocketLandingEnv(MujocoEnv):
         self._feet = np.array([m.geom(name).id for name in FEET])
         rocket_geoms = np.flatnonzero((m.geom_bodyid == self._body) & (m.geom_contype > 0))
         self._hull = np.setdiff1d(rocket_geoms, self._feet)  # tout sauf les pieds
+        self._foot_of = {int(g): i for i, g in enumerate(self._feet)}  # géométrie → numéro du pied
+        self._hull_set = {int(g) for g in self._hull}
         self._barge_vel = np.zeros(2)
         self._barge_mass = float(m.body_mass[self._barge_body])
         first = m.actuator("barge_x").id  # barge_x puis barge_y
@@ -412,19 +414,29 @@ class RocketLandingEnv(MujocoEnv):
         return over_deck & (bottom < 0.01)
 
     def _contacts(self):
-        """(pieds sur le pont [4], crash, à l'eau) d'après les contacts du pas courant."""
-        feet_on_deck = np.zeros(4, dtype=bool)
-        crash = water = False
-        for con in self.data.contact[: self.data.ncon]:
-            pair = {con.geom1, con.geom2}
-            for i, foot in enumerate(self._feet):
-                if pair == {foot, self._deck}:
-                    feet_on_deck[i] = True
-                elif pair == {foot, self._sea}:
-                    water = True
-            if pair & set(self._hull) and pair & {self._deck, self._sea}:
-                crash = True
-        return feet_on_deck, crash, water
+        """(pieds sur le pont [4], crash, à l'eau) d'après les contacts du pas courant.
+
+        Appelée à chaque sous-pas une fois la fusée posée : écrite pour aller vite (paires d'entiers
+        Python, tables précalculées). L'ancienne version, avec un ensemble construit par contact,
+        prenait plus de la moitié du temps d'une évaluation.
+        """
+        feet, crash, water = [False] * 4, False, False
+        deck, sea = self._deck, self._sea
+        for g1, g2 in self.data.contact.geom.tolist():
+            if g1 == deck or g1 == sea:
+                ground, other = g1, g2
+            elif g2 == deck or g2 == sea:
+                ground, other = g2, g1
+            else:
+                continue
+            foot = self._foot_of.get(other)
+            if foot is None:
+                crash |= other in self._hull_set
+            elif ground == deck:
+                feet[foot] = True
+            else:
+                water = True
+        return np.array(feet), crash, water
 
     def _outcome(self, events, s: _State) -> str | None:
         c = self.config

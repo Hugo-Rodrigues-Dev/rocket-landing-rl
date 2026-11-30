@@ -133,3 +133,13 @@ def test_single_burn_lands_with_one_ignition():
     burn = evaluate(SingleBurnController(config), config, range(10_000, 10_010))
     assert burn["success_rate"] >= 0.8
     assert burn["ignitions_mean"] == 1.0
+
+
+def test_flights_played_in_batch_match_one_by_one():
+    """Jouer les vols en lot (évaluations de l'entraînement) donne les mêmes résultats qu'un par un."""
+    from rocket_mathis.evaluate import batched, evaluate
+
+    pd, seeds = PDController(), range(10_000, 10_012)  # en phases 0 et 1, le PD n'a pas d'état
+    one_by_one = evaluate(pd, EnvConfig(phase=1), seeds)
+    in_batch = evaluate(batched(pd), EnvConfig(phase=1), seeds, batch=True)
+    assert in_batch == one_by_one

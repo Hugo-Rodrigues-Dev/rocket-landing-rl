@@ -33,6 +33,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 6 | Refonte de la récompense et de l'observation, sans versions héritées | ✅ phases 0 et 1 validées par PPO |
 | 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | ✅ PPO à 96 % (contrat v2 : 50 kg, RCS) |
 | 8 | Moteur, RCS et barge en actionneurs MuJoCo : simulation ×3,5 à ×4,7 | ✅ entraînement PPO ×1,4 |
+| 9 | Évaluations jouées en lot, lecture des contacts accélérée | ✅ entraînement PPO ×2,3 (×3 depuis l'étape 7) |
 
 ## Journal visuel
 
@@ -337,3 +338,20 @@ Les petits écarts viennent de l'ordre des calculs : l'ancienne poussée utilisa
 | Entraînement PPO, 8 env., phase 2 | ≈ 970 pas/s | **≈ 1 370** (×1,4) |
 
 L'entraînement ne gagne que ×1,4 : la simulation n'est plus le goulot. Sur 8 192 pas, la collecte prend ~1,7 s et la mise à jour du réseau ~1,1 s ; le reste part dans les évaluations (40 vols tous les 20 000 à 25 000 pas, une fusée à la fois) et les échanges entre processus.
+
+### Étape 9 : évaluations en lot ([`evaluate.py`](src/rocket_mathis/evaluate.py), [`train.py`](src/rocket_mathis/train.py), [`env.py`](src/rocket_mathis/env.py))
+
+Après l'étape 8, un profil de l'entraînement montrait deux pertes :
+
+- **Les évaluations** (20 vols pour le curriculum tous les 20 000 pas, 20 vols du contrat tous les 25 000 pas, 100 à la fin) se jouaient une fusée à la fois, avec un appel au réseau par décision. `play()` joue maintenant jusqu'à 20 vols en même temps : un seul appel au réseau par décision pour tous. L'`EvalCallback` de SB3 est remplacé par `ContractEvalCallback`, qui fait la même chose (même journal `eval/…`, meilleur modèle au retour moyen) avec des graines propres, nouvelles à chaque évaluation. Les PD, qui gardent un état d'un pas à l'autre, restent joués un vol à la fois.
+- **La lecture des contacts** (`_contacts`), appelée à chaque sous-pas une fois la fusée posée, construisait un ensemble Python par contact : ~47 µs par appel, plus de la moitié du temps d'une évaluation. Avec des tables précalculées : ~2,4 µs.
+
+Résultats identiques : mêmes issues sur les 100 vols du contrat (PPO phase 2 : 94 %, un par un ou en lot ; seuls les arrondis du réseau changent, ~1e-6 m sur la précision). Un test compare les deux façons de jouer.
+
+| Mac, PPO phase 2, 8 env., 131 000 pas (3 mesures) | Avant | Après |
+|---|---|---|
+| Pas par seconde (SB3) | 1 100 à 1 380 | **2 300 à 3 300** (×2,3) |
+| Durée totale, évaluation finale comprise | 102 à 128 s | **47 à 67 s** (×2,1) |
+| Évaluation du contrat, 100 vols de PPO | 26,7 s | **8,4 s** (×3,2) |
+
+Le reste du temps : la collecte (aller-retour entre processus à chaque décision) et la mise à jour du réseau (~1,1 s pour 8 192 pas, un seul thread). Pour aller plus loin, il faut les deux sur GPU (étape suivante, MJX ou MuJoCo Warp).

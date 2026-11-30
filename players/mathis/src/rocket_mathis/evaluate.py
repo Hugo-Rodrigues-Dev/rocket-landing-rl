@@ -18,20 +18,51 @@ from rocket_mathis.env import RocketLandingEnv, action_size
 
 EVAL_SEEDS = range(10_000, 10_100)  # réservées à l'évaluation : ne jamais entraîner dessus
 
-Policy = Callable[[np.ndarray], np.ndarray]
+Policy = Callable[[np.ndarray], np.ndarray]  # une observation → une action
+BatchPolicy = Callable[[np.ndarray], np.ndarray]  # observations (n, obs) → actions (n, action)
+BATCH = 20  # vols joués en même temps
 
 
-def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS) -> dict:
-    env = RocketLandingEnv(config)
+def batched(policy: Policy) -> BatchPolicy:
+    """Politique d'une observation (le PD) → politique en lot."""
+    return lambda observations: np.stack([policy(obs) for obs in observations])
+
+
+def play(policy: BatchPolicy, envs: list[RocketLandingEnv], seeds) -> list[tuple[float, dict]]:
+    """Un épisode déterministe par graine, len(envs) à la fois, en lockstep : la politique est
+    appelée une fois par décision pour tous les vols en cours, et non une fois par vol.
+    Les vols sont indépendants : le résultat est le même que joués un par un.
+    Rend (retour, info finale) pour chaque graine, dans l'ordre des graines ; info["length"] est
+    le nombre de décisions de l'épisode."""
+    seeds, results = list(seeds), []
+    for start in range(0, len(seeds), len(envs)):
+        chunk = list(zip(envs, seeds[start : start + len(envs)], strict=False))
+        obs = np.stack([env.reset(seed=seed)[0] for env, seed in chunk])
+        totals, lengths, infos = np.zeros(len(chunk)), [0] * len(chunk), [None] * len(chunk)
+        running = list(range(len(chunk)))
+        while running:
+            actions = policy(obs[running])
+            for i, action in zip(running, actions, strict=True):
+                obs[i], reward, terminated, truncated, info = chunk[i][0].step(action)
+                totals[i] += reward
+                lengths[i] += 1
+                if terminated or truncated:
+                    infos[i] = {**info, "length": lengths[i]}
+            running = [i for i in running if infos[i] is None]
+        results += zip(totals.tolist(), infos, strict=True)
+    return results
+
+
+def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS, batch: bool = False) -> dict:
+    """Mesures du contrat. `batch=True` : `policy` reçoit les observations en lot (modèle SB3).
+    Sinon un vol à la fois : les PD gardent un état d'un pas à l'autre (allumage verrouillé)."""
+    envs = [RocketLandingEnv(config) for _ in range(min(BATCH, len(seeds)) if batch else 1)]
+    episodes = play(policy if batch else batched(policy), envs, seeds)
+    for env in envs:
+        env.close()
     outcomes, returns, distances, impact_speeds, impact_tilts = Counter(), [], [], [], []
     fuel, ignitions = [], []
-    for seed in seeds:
-        obs, _ = env.reset(seed=seed)
-        total, done = 0.0, False
-        while not done:
-            obs, reward, terminated, truncated, info = env.step(policy(obs))
-            total += reward
-            done = terminated or truncated
+    for total, info in episodes:
         outcomes[info["outcome"]] += 1
         returns.append(total)
         if info["is_success"]:
@@ -42,7 +73,6 @@ def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS) 
         if "impact_speed" in info:
             impact_speeds.append(info["impact_speed"])
             impact_tilts.append(info["impact_tilt_deg"])
-    env.close()
     n = len(returns)
     return {
         "episodes": n,

@@ -62,3 +62,35 @@ def test_policy_kwargs_are_copies():
     kwargs = policy_kwargs("grouped")
     kwargs["net_arch"].append(1)
     assert ARCHITECTURES["grouped"]["net_arch"] == [256]
+
+
+def test_contract_eval_logs_and_saves_the_best_model(tmp_path):
+    """L'évaluation périodique, jouée en lot : journal comme l'EvalCallback de SB3, meilleur modèle."""
+    from stable_baselines3.common.logger import KVWriter, Logger
+
+    from rocket_mathis.train import ContractEvalCallback
+
+    env = DummyVecEnv([RocketLandingEnv])
+    model = make_model("ppo", env, gamma=0.995, seed=0, arch="mlp", ent_coef=0.005, device="cpu")
+    model.n_steps, model.batch_size = 64, 32
+    model._setup_model()
+
+    class Memory(KVWriter):  # format de journal qui garde ce qu'on lui écrit
+        def __init__(self):
+            self.rows = []
+
+        def write(self, values, key_excluded, step=0):
+            self.rows.append(dict(values))
+
+        def close(self):
+            pass
+
+    memory = Memory()
+    model.set_logger(Logger(folder=None, output_formats=[memory]))
+    envs = [RocketLandingEnv(EnvConfig()) for _ in range(2)]
+    callback = ContractEvalCallback(envs, tmp_path, first_seed=1_000_000, episodes=3, eval_every=64)
+    model.learn(total_timesteps=128, callback=callback)
+    evals = [row for row in memory.rows if "eval/success_rate" in row]
+    assert len(evals) == 2 and callback._seed == 1_000_006  # 3 vols par évaluation, graines neuves
+    assert all(row["eval/mean_ep_length"] >= 1 for row in evals)
+    assert (tmp_path / "best_model.zip").exists()

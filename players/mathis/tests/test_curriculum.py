@@ -85,7 +85,7 @@ def test_curriculum_ignores_easy_successes():
 
 
 def test_curriculum_judged_on_deterministic_flights():
-    """Avec judge_env, on monte sur des vols sans bruit, et seulement tous les judge_every pas."""
+    """Avec judge_envs, on monte sur des vols sans bruit, et seulement tous les judge_every pas."""
     from rocket_mathis.baseline_pd import PDController
     from rocket_mathis.config import EnvConfig
     from rocket_mathis.env import RocketLandingEnv
@@ -109,12 +109,13 @@ def test_curriculum_judged_on_deterministic_flights():
         def logger(self):
             return self
 
-        def predict(self, obs, deterministic=False):
+        def predict(self, obs, deterministic=False):  # en lot, comme SB3
             assert deterministic
-            return pd(obs), None
+            return np.stack([pd(o) for o in obs]), None
 
     model = Fake()
-    cb = CurriculumCallback(judge_env=RocketLandingEnv(EnvConfig()), judge_episodes=3, judge_every=1_000)
+    envs = [RocketLandingEnv(EnvConfig()) for _ in range(3)]
+    cb = CurriculumCallback(judge_envs=envs, judge_episodes=3, judge_every=1_000)
     cb.init_callback(model)
     cb.difficulty = 0.5
     crash = {"outcome": "crash", "start_difficulty": 0.5}  # l'entraînement bruité échoue…

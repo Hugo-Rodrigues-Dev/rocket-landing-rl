@@ -20,8 +20,8 @@ def sim():
 
 
 def fly(model, data, engine, seconds, thrust, gimbal):
+    engine.apply(data, thrust, gimbal)  # une commande suffit : les actionneurs tournent avec la fusée
     while data.time < seconds:
-        engine.apply(data, thrust, gimbal)
         mujoco.mj_step(model, data)
 
 
@@ -67,10 +67,9 @@ def test_gimbal_torque_sign_and_magnitude(sim, axis):
 def test_commands_are_clipped(sim):
     model, data, engine = sim
     engine.apply(data, 10 * T_MAX, [1.0, -1.0])
-    force = np.linalg.norm(data.xfrc_applied[model.body("fusee").id, :3])
-    assert force == pytest.approx(T_MAX)
+    assert np.linalg.norm(data.ctrl[engine.actuators][:3]) == pytest.approx(T_MAX)
     engine.apply(data, -5.0, [0, 0])
-    assert not data.xfrc_applied.any()
+    assert not data.ctrl.any()
 
 
 def test_rcs_give_a_pure_torque_in_the_rocket_frame(sim):
@@ -79,9 +78,9 @@ def test_rcs_give_a_pure_torque_in_the_rocket_frame(sim):
     body = model.body("fusee").id
     inertia = model.body_inertia[body][0]
     com0 = data.subtree_com[body].copy()
+    engine.command(0.0, [0, 0], rcs_torque=[1000.0, 0.0, 0.0])
+    engine.push(data)
     while data.time < 0.5:
-        engine.command(0.0, [0, 0], rcs_torque=[1000.0, 0.0, 0.0])
-        engine.push(data)
         mujoco.mj_step(model, data)
     omega = data.qvel[3:6]  # repère de la fusée pour un freejoint
     assert omega[0] == pytest.approx(1000.0 / inertia * 0.5, rel=0.02)

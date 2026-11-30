@@ -116,6 +116,25 @@
     </body>
   </worldbody>
 
+  <!--
+    Actionneurs : MuJoCo applique les forces à chaque sous-pas, en C (étape 8).
+      poussée : force sur le site « moteur », dans le repère de la fusée (N) ; engine.py en fixe
+                les trois composantes selon la poussée et l'orientation de la tuyère ;
+      RCS     : couple pur dans le repère de la fusée (N·m) ;
+      barge   : force sur les glissières (N), masse × accélération visée (env.py).
+    Pas de bornes ici : engine.py et env.py bornent déjà les commandes selon le contrat.
+  -->
+  <actuator>
+    <motor name="poussee_x" site="moteur" gear="1 0 0 0 0 0"/>
+    <motor name="poussee_y" site="moteur" gear="0 1 0 0 0 0"/>
+    <motor name="poussee_z" site="moteur" gear="0 0 1 0 0 0"/>
+    <motor name="rcs_x" site="centrale" gear="0 0 0 1 0 0"/>
+    <motor name="rcs_y" site="centrale" gear="0 0 0 0 1 0"/>
+    <motor name="rcs_z" site="centrale" gear="0 0 0 0 0 1"/>
+    <motor name="barge_x" joint="barge_x"/>
+    <motor name="barge_y" joint="barge_y"/>
+  </actuator>
+
   <!-- La coque flotte : pas de contact (ni de frottement) entre la barge et la mer. -->
   <contact>
     <exclude body1="world" body2="barge"/>

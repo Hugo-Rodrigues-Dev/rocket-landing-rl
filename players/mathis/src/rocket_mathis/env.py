@@ -42,6 +42,7 @@ from rocket_mathis.scene import DECK_TOP_Z, FEET, SCENE_XML
 
 DECK_HALF = 7.5  # demi-côté du pont (m)
 BASE_DEPTH = 6.1  # distance de l'origine de la fusée au bas des pieds (m)
+MAX_ACCEL = 40.0  # borne de l'accélération de la fusée (m/s²) : poussée max à vide + g, avec marge
 
 # Disposition de l'observation : nom → (tranche, échelle). `decode` rend les unités physiques.
 OBS_LAYOUT = {
@@ -132,6 +133,13 @@ class RocketLandingEnv(MujocoEnv):
         rocket_geoms = np.flatnonzero((m.geom_bodyid == self._body) & (m.geom_contype > 0))
         self._hull = np.setdiff1d(rocket_geoms, self._feet)  # tout sauf les pieds
         self._barge_vel = np.zeros(2)
+        self._barge_mass = float(m.body_mass[self._barge_body])
+        first = m.actuator("barge_x").id  # barge_x puis barge_y
+        self._barge_actuators = slice(first, first + 2)
+        # Rayon de la fusée autour de son origine, géométries de contact comprises : en dessous de
+        # cette distance du pont, un contact devient possible pendant la décision.
+        reach = np.linalg.norm(m.geom_pos[rocket_geoms], axis=1) + m.geom_rbound[rocket_geoms]
+        self._reach = float(reach.max())
         self._max_steps = round(self.config.max_time / self.config.control_dt)
         self._buf = np.zeros((3, 3))  # tampons de _relative_velocity
         self._dry_mass = float(m.body_mass[self._body])
@@ -221,34 +229,41 @@ class RocketLandingEnv(MujocoEnv):
         self._ignitions += thrust > 0.0 and not self._engine_on
         self._engine_on = thrust > 0.0
         self.engine.command(thrust, gimbal, rcs)
+        self.engine.push(self.data)
         fuel_before = self._fuel
         burn = thrust * self.model.opt.timestep / (self.config.isp * G) if self.config.has_fuel else 0.0
         self._update_barge_target(self.config.control_dt)
+        self._command_barge()
         vz_before = 0.0
-        for _ in range(self.frame_skip):
-            self._move_barge(self.model.opt.timestep)
-            self.engine.push(self.data)
-            # vitesse d'impact : celle du bas des pieds par rapport à la barge, pas du centre de
-            # masse (une fusée qui tourne touche plus ou moins vite). Calculée près du pont seulement.
-            if not self._touched and self.data.site_xpos[self._base, 2] < DECK_TOP_Z + 1.0:
-                vz_before = self._relative_velocity()[2]
-            mujoco.mj_step(self.model, self.data)
-            if burn > 0.0:
-                self._fuel -= burn
-                if self._fuel <= 0.0:  # réservoir vide : moteur éteint
-                    self._fuel, burn = 0.0, 0.0
-                    self.engine.command(0.0, gimbal, rcs)  # les RCS n'en dépendent pas
-            if self.data.ncon == 0:
-                continue
+        if self._far_from_deck() and burn * self.frame_skip <= self._fuel:
+            # Aucun contact possible d'ici la prochaine décision : tous les sous-pas d'un bloc, en C.
+            mujoco.mj_step(self.model, self.data, nstep=self.frame_skip)
+            self._fuel -= burn * self.frame_skip
+        else:
+            for _ in range(self.frame_skip):
+                # vitesse d'impact : celle du bas des pieds par rapport à la barge, pas du centre de
+                # masse (une fusée qui tourne touche plus ou moins vite). Calculée près du pont seulement.
+                if not self._touched and self.data.site_xpos[self._base, 2] < DECK_TOP_Z + 1.0:
+                    vz_before = self._relative_velocity()[2]
+                mujoco.mj_step(self.model, self.data)
+                if burn > 0.0:
+                    self._fuel -= burn
+                    if self._fuel <= 0.0:  # réservoir vide : moteur éteint
+                        self._fuel, burn = 0.0, 0.0
+                        self.engine.command(0.0, gimbal, rcs)  # les RCS n'en dépendent pas
+                        self.engine.push(self.data)
+                if self.data.ncon == 0:
+                    continue
 
-            feet_on_deck, crash, water = self._contacts()
-            events["crash"] |= crash
-            events["water"] |= water
-            if feet_on_deck.any() and not self._touched:
-                self._touched = True
-                self._impact = {"impact_speed": vz_before, "impact_tilt_deg": self._tilt_deg()}
-                self.engine.command(0.0, gimbal)
-                burn = 0.0
+                feet_on_deck, crash, water = self._contacts()
+                events["crash"] |= crash
+                events["water"] |= water
+                if feet_on_deck.any() and not self._touched:
+                    self._touched = True
+                    self._impact = {"impact_speed": vz_before, "impact_tilt_deg": self._tilt_deg()}
+                    self.engine.command(0.0, gimbal)
+                    self.engine.push(self.data)
+                    burn = 0.0
 
         self._steps += 1
         self._update_mass()
@@ -453,19 +468,24 @@ class RocketLandingEnv(MujocoEnv):
             )
             self._barge_target = _clip_norm(v, c.barge_max_speed)
 
-    def _move_barge(self, dt: float):
-        """La barge rejoint la vitesse visée avec une accélération limitée.
+    def _command_barge(self):
+        """La barge rejoint la vitesse visée avec une accélération limitée, constante pendant la
+        décision, appliquée par ses actionneurs (force = masse × accélération).
 
-        Vitesse réimposée à chaque sous-pas : la fusée qui se pose ne doit pas pousser la barge.
+        Vitesse réimposée à chaque décision : la fusée qui se pose ne doit pas pousser la barge.
         """
-        # Calcul en flottants Python : appelé à chaque sous-pas, numpy y coûtait cher.
-        vx, vy = self._barge_vel
-        dx, dy = self._barge_target[0] - vx, self._barge_target[1] - vy
-        norm, max_step = math.hypot(dx, dy), self.config.barge_max_accel * dt
-        if norm > max_step:
-            dx, dy = dx * max_step / norm, dy * max_step / norm
-        self._barge_vel = np.array([vx + dx, vy + dy])
+        dt = self.frame_skip * self.model.opt.timestep
+        dv = _clip_norm(self._barge_target - self._barge_vel, self.config.barge_max_accel * dt)
         self.data.qvel[self._barge_dofs] = self._barge_vel
+        self.data.ctrl[self._barge_actuators] = self._barge_mass * dv / dt
+        self._barge_vel = self._barge_vel + dv
+
+    def _far_from_deck(self) -> bool:
+        """Vrai si aucun contact n'est possible avant la prochaine décision, ni la vitesse d'impact
+        à mesurer : la fusée reste plus haut que 1 m au-dessus du pont même en accélérant au maximum."""
+        dt = self.frame_skip * self.model.opt.timestep
+        travel = (abs(self.data.qvel[2]) + MAX_ACCEL * dt) * dt
+        return self.data.xpos[self._body, 2] - self._reach - travel > DECK_TOP_Z + 1.0
 
 
 def _uniform_disk(rng: np.random.Generator, radius: float) -> np.ndarray:

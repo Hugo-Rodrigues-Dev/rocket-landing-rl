@@ -174,7 +174,7 @@ def test_engine_cuts_off_at_touchdown(env):
         if terminated:
             break
     assert info["outcome"] == "landed"
-    assert not env.data.xfrc_applied.any()
+    assert not env.data.ctrl[env.engine.actuators].any()
 
 
 def test_touchdown_at_the_time_limit_can_still_land(env):
@@ -226,7 +226,7 @@ def test_phase2_empty_tank_stops_the_engine():
     env.reset(seed=0)
     env._fuel = 0.05  # moins qu'une décision à pleine poussée
     env.step(np.array([1.0, 0, 0, 0, 0, 0]))
-    assert env._fuel == 0.0 and not env.data.xfrc_applied.any()
+    assert env._fuel == 0.0 and not env.data.ctrl[env.engine.actuators].any()
     assert env._thrust(1.0) == 0.0
 
 
@@ -241,3 +241,27 @@ def test_rcs_from_phase_2_turn_the_rocket_without_fuel():
     obs, *_, info = env.step(np.array([-1.0, 0, 0, 1.0, 0, 0]))  # moteur éteint, RCS en tangage
     assert info["fuel_remaining"] == 50.0 and info["ignitions"] == 0
     assert decode(obs)["angular_velocity"][0] - omega0[0] > 0.005  # 1 000 N·m pendant 0,1 s
+
+
+def test_fast_path_gives_the_same_flight(monkeypatch):
+    """La boucle d'un bloc en C (loin du pont) donne le même vol que les sous-pas un par un."""
+    from rocket_mathis.baseline_pd import SingleBurnController
+
+    def fly(force_slow: bool):
+        env = RocketLandingEnv(EnvConfig(phase=2))
+        if force_slow:
+            monkeypatch.setattr(env, "_far_from_deck", lambda: False)
+        policy = SingleBurnController(env.config)
+        obs, _ = env.reset(seed=10_001)
+        states, done = [], False
+        while not done:
+            obs, reward, terminated, truncated, info = env.step(policy(obs))
+            states.append(np.concatenate([env.data.qpos, env.data.qvel, [reward, env._fuel]]))
+            done = terminated or truncated
+        return np.array(states), info["outcome"]
+
+    fast, outcome = fly(False)
+    slow, slow_outcome = fly(True)
+    assert outcome == slow_outcome
+    # carburant décompté d'un bloc plutôt que sous-pas par sous-pas : écarts d'arrondi seulement
+    np.testing.assert_allclose(fast, slow, rtol=1e-9, atol=1e-9)

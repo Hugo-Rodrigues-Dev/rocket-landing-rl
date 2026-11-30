@@ -10,7 +10,7 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
-| 2 | ✅ (seuil 85 %, contrat v2) | 96 % (50 kg, RCS) | 1,93 m | −0,90 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
+| 2 | ✅ (seuil 85 %, contrat v2) | 96 % (50 kg, RCS) ; 94 % depuis l'étape 8 | 1,93 m | −0,90 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -32,6 +32,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 5 | Premiers apprentissages : cinq versions, cinq échecs instructifs | ✅ |
 | 6 | Refonte de la récompense et de l'observation, sans versions héritées | ✅ phases 0 et 1 validées par PPO |
 | 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | ✅ PPO à 96 % (contrat v2 : 50 kg, RCS) |
+| 8 | Moteur, RCS et barge en actionneurs MuJoCo : simulation ×3,5 à ×4,7 | ✅ entraînement PPO ×1,4 |
 
 ## Journal visuel
 
@@ -238,7 +239,7 @@ Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte)
 
 ### Étape 2 : le moteur ([`engine.py`](src/rocket_mathis/engine.py))
 
-- `Engine.apply(data, poussée, tuyère)` en unités physiques (N, rad), bornées par le contrat (19 620 N, ± 10°). À appeler avant chaque `mj_step`.
+- `Engine.apply(data, poussée, tuyère)` en unités physiques (N, rad), bornées par le contrat (19 620 N, ± 10°). Depuis l'étape 8, une commande par décision suffit (actionneurs MuJoCo).
 - Poussée appliquée au pivot de la tuyère, 3,85 m sous le centre de masse : une tuyère positive fait tourner la fusée autour de −x ou −y.
 - Vérifié : vol stationnaire à T = m·g, +1 g à pleine poussée, couple conforme au calcul.
 - Piège MuJoCo : pour orienter la tuyère et la flamme à la volée, il faut remettre `geom_sameframe` à 0.
@@ -310,3 +311,29 @@ TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, 
 
 Une seule graine par réseau : à confirmer sur plusieurs graines avant de conclure.
 
+### Étape 8 : actionneurs MuJoCo ([`scene.xml`](src/rocket_mathis/assets/scene.xml), [`engine.py`](src/rocket_mathis/engine.py), [`env.py`](src/rocket_mathis/env.py))
+
+Pourquoi : chaque décision faisait 25 sous-pas de 2 ms, et à chacun du Python recalculait la poussée tournée avec la fusée (`xfrc_applied`), la vitesse de la barge, le carburant et les contacts. C'est aussi ce qui empêche de simuler sur GPU (MJX, MuJoCo Warp), qui n'exécutent pas de Python dans la boucle.
+
+- **Poussée** : trois actionneurs de force sur le site « moteur », dans le repère de la fusée ; `engine.py` fixe leurs composantes selon la poussée et la tuyère. **RCS** : trois couples sur le site « centrale ». MuJoCo les fait tourner avec la fusée, en C.
+- **Barge** : un actionneur par glissière, force = masse × accélération visée, constante pendant la décision (≤ 0,5 m/s²). Sa vitesse est réimposée à chaque décision, plus à chaque sous-pas.
+- **Boucle d'un bloc** : tant que la fusée ne peut pas s'approcher à moins de 1 m du pont avant la prochaine décision (son rayon, sa vitesse et l'accélération maximale compris), les 25 sous-pas partent en un appel `mj_step(nstep=25)`. Près du pont, ou si le réservoir se vide pendant la décision, on garde la boucle sous-pas par sous-pas pour les contacts et la vitesse d'impact.
+- Vérifié : un test compare les deux boucles sur un vol complet (écarts d'arrondi seulement, < 1e-9). Scores sur les 100 graines du contrat, avant → après :
+
+| Politique | Réussite | Précision | Vitesse au contact |
+|---|---|---|---|
+| PD, phase 0 | 100 → 100 % | 0,28 → 0,28 m | −0,64 → −0,63 m/s |
+| PD, phase 1 | 100 → 100 % | 1,02 → 1,06 m | −0,60 → −0,61 m/s |
+| PD à impulsions, phase 2 | 80 → 81 % | 1,48 → 1,49 m | −1,72 → −1,71 m/s |
+| PD un seul allumage, phase 2 | 87 → 87 % | 1,96 → 1,94 m | −1,09 → −1,09 m/s |
+| PPO phase 2 (entraîné avant) | 96 → 94 % | 1,93 → 1,89 m | −0,90 → −0,94 m/s |
+
+Les petits écarts viennent de l'ordre des calculs : l'ancienne poussée utilisait l'orientation du sous-pas précédent, et la barge rejoint sa vitesse visée en fin de décision plutôt qu'au sous-pas près. PPO, entraîné sur l'ancienne simulation, y perd 2 vols sur 100.
+
+| Vitesse (Mac, un cœur sauf PPO) | Avant | Après |
+|---|---|---|
+| Environnement seul, phase 0 | 1 019 décisions/s | **3 527** (×3,5) |
+| Environnement seul, phase 2 | 813 décisions/s | **3 814** (×4,7) |
+| Entraînement PPO, 8 env., phase 2 | ≈ 970 pas/s | **≈ 1 370** (×1,4) |
+
+L'entraînement ne gagne que ×1,4 : la simulation n'est plus le goulot. Sur 8 192 pas, la collecte prend ~1,7 s et la mise à jour du réseau ~1,1 s ; le reste part dans les évaluations (40 vols tous les 20 000 à 25 000 pas, une fusée à la fois) et les échanges entre processus.

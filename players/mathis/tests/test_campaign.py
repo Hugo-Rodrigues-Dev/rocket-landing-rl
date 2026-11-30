@@ -51,3 +51,11 @@ def test_phase2_suite_compares_fuel_costs():
     assert command[-2:] == ["--set", "w_fuel=1.0"]
     with campaign.keep_awake():  # ne plante pas, quel que soit le système
         pass
+
+
+def test_phase2_seeds_suite_repeats_the_best_fuel_cost():
+    from rocket_mathis import campaign
+
+    runs = campaign.plan("phase2-graines", None, 1.0)
+    assert [r.name for r in runs] == [f"phase2-graines-carburant-1-s{s}" for s in range(4)]
+    assert all(r.config.phase == 2 and r.steps == 3_000_000 for r in runs)

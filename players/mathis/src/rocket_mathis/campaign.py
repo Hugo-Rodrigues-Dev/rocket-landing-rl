@@ -4,7 +4,8 @@
     uv run python -m rocket_mathis.campaign nuit --dry-run           # affiche les runs sans les lancer
     uv run python -m rocket_mathis.campaign nuit --summary           # tableau des résultats
     uv run python -m rocket_mathis.campaign principal --seeds 0 --steps-scale 0.01   # essai rapide
-    uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 3   # coût du carburant, phase 2
+    uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 8   # coût du carburant, phase 2
+    uv run python -m rocket_mathis.campaign phase2-graines --jobs 4 --n-envs 8   # 1/kg sur 4 graines
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
@@ -106,6 +107,9 @@ SUITES: dict[str, list[Config]] = {
         Config(f"carburant-{w:g}", "ppo", "grouped", 3_000_000, ("--set", f"w_fuel={w}"), (0,), phase=2)
         for w in (0.0, 0.5, 1.0, 2.0)
     ],
+    # Le meilleur poids de « phase2 » (1/kg, la valeur par défaut) sur quatre graines : les 96 %
+    # d'une seule graine tiennent-ils ? Relancé aussi sur la graine 0 avec la simulation de l'étape 8.
+    "phase2-graines": [Config("carburant-1", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=2)],
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
 
@@ -162,6 +166,8 @@ class MlflowServer:
 
     def __exit__(self, *exc):
         if self.process:
+            if sys.platform == "win32":  # mlflow server lance des processus uvicorn : tout l'arbre
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)], capture_output=True)
             self.process.terminate()
             self.process.wait(timeout=30)
             self.log.close()

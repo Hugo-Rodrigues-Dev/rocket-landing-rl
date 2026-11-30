@@ -63,7 +63,9 @@ class EnvConfig:
 
     # Phase 2 (contrat) : carburant limité, la masse diminue ; le moteur tourne à 60 % au moins,
     # le vol stationnaire devient impossible. Réservoir vide = moteur éteint.
-    fuel_mass: float = 80.0  # kg au départ, en plus de la masse à vide
+    # 50 kg : proposition de contrat v2 (80 kg dans le contrat actuel, `--set fuel_mass=80`). Un PD
+    # qui n'allume qu'une fois valide la phase avec 50 kg, un PD qui rallume sans cesse échoue.
+    fuel_mass: float = 50.0  # kg au départ, en plus de la masse à vide
     isp: float = 300.0  # s : consommation ṁ = T / (isp · g)
     min_throttle: float = 0.6  # fraction de T_MAX quand le moteur tourne
 
@@ -117,6 +119,9 @@ class EnvConfig:
     w_tilt: float = 10.0  # par rad
     w_omega: float = 5.0  # par rad/s
     w_feet: float = 2.5  # par pied posé sur le pont
+    # Phase 2 : coût du carburant brûlé. Sans lui, le carburant ne coûte qu'à travers l'échec quand
+    # le réservoir se vide, trop tard pour être appris : PPO pulsait (~9 allumages) et échouait à 50 kg.
+    w_fuel: float = 1.0  # par kg brûlé (un vol à un seul allumage en brûle ~38)
 
     # Fin d'épisode. Un échec n'est pas plat : toucher à 3 m/s vaut mieux que s'écraser.
     landed_reward: float = 100.0

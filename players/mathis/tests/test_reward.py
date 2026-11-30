@@ -120,8 +120,9 @@ def test_braking_profile_only_from_phase_2():
 
 
 def test_pd_lands_in_phase_2_with_fuel_left():
-    """Le PD (impulsions, anticipation du freinage) valide la phase 2 : l'environnement est faisable."""
-    pd = evaluate(PDController(EnvConfig(phase=2)), EnvConfig(phase=2), range(10))
+    """Le PD à impulsions se pose avec 80 kg (contrat actuel) : l'environnement est faisable."""
+    config = EnvConfig(phase=2, fuel_mass=80.0)
+    pd = evaluate(PDController(config), config, range(10))
     assert pd["success_rate"] >= 0.9
     assert pd["fuel_remaining_mean_kg"] > 10.0
 

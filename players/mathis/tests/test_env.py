@@ -214,10 +214,11 @@ def test_phase2_thrust_has_a_floor_and_burns_fuel():
     mass0 = env.model.body_mass[env._body]
     obs, *_, info = env.step(np.array([1.0, 0, 0, 0, 0, 0]))  # 0,1 s à pleine poussée
     burned = 19_620 * 0.1 / (300 * 9.81)  # ṁ = T / (Isp · g)
-    assert info["fuel_remaining"] == pytest.approx(80.0 - burned, rel=1e-6)
+    assert info["fuel_remaining"] == pytest.approx(50.0 - burned, rel=1e-6)
+    assert info["reward_terms"]["fuel"] == pytest.approx(-burned, rel=1e-6)  # w_fuel = 1 par kg
     assert env.model.body_mass[env._body] == pytest.approx(mass0 - burned, rel=1e-6)
     _, *_, info = env.step(np.array([-1.0, 0, 0, 0, 0, 0]))  # éteint : rien ne brûle
-    assert info["fuel_remaining"] == pytest.approx(80.0 - burned, rel=1e-6)
+    assert info["fuel_remaining"] == pytest.approx(50.0 - burned, rel=1e-6)
 
 
 def test_phase2_empty_tank_stops_the_engine():
@@ -238,5 +239,5 @@ def test_rcs_from_phase_2_turn_the_rocket_without_fuel():
     obs, _ = env.reset(seed=0)
     omega0 = decode(obs)["angular_velocity"]
     obs, *_, info = env.step(np.array([-1.0, 0, 0, 1.0, 0, 0]))  # moteur éteint, RCS en tangage
-    assert info["fuel_remaining"] == 80.0 and info["ignitions"] == 0
+    assert info["fuel_remaining"] == 50.0 and info["ignitions"] == 0
     assert decode(obs)["angular_velocity"][0] - omega0[0] > 0.005  # 1 000 N·m pendant 0,1 s

@@ -39,3 +39,15 @@ def test_summary_averages_over_seeds(tmp_path, monkeypatch):
     assert "| ppo-grouped | 2 | 95% ± 7% |" in table
     assert "300 000 ± 0" in table
     assert (log_dir / "resume.csv").exists() and (log_dir / "resume.md").exists()
+
+
+def test_phase2_suite_compares_fuel_costs():
+    from rocket_mathis import campaign
+
+    runs = campaign.plan("phase2", None, 1.0)
+    assert [r.name for r in runs] == [f"phase2-carburant-{w}-s0" for w in ("0", "0.5", "1", "2")]
+    command = runs[2].command(3)
+    assert command[command.index("--phase") + 1] == "2"
+    assert command[-2:] == ["--set", "w_fuel=1.0"]
+    with campaign.keep_awake():  # ne plante pas, quel que soit le système
+        pass

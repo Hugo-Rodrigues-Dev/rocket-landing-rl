@@ -221,6 +221,7 @@ class RocketLandingEnv(MujocoEnv):
         self._ignitions += thrust > 0.0 and not self._engine_on
         self._engine_on = thrust > 0.0
         self.engine.command(thrust, gimbal, rcs)
+        fuel_before = self._fuel
         burn = thrust * self.model.opt.timestep / (self.config.isp * G) if self.config.has_fuel else 0.0
         self._update_barge_target(self.config.control_dt)
         vz_before = 0.0
@@ -254,11 +255,12 @@ class RocketLandingEnv(MujocoEnv):
         state = self._measure()
         outcome = self._outcome(events, state)
         shaping, final = self._reward(outcome, state)
+        fuel_cost = self.config.w_fuel * (fuel_before - self._fuel)
         info = {
             "outcome": outcome or "flying",
             "is_success": outcome == "landed",
             "distance_to_center": math.hypot(*state.rel_pos[:2]),
-            "reward_terms": {"shaping": shaping, "final": final},
+            "reward_terms": {"shaping": shaping, "final": final, "fuel": -fuel_cost},
             "start_difficulty": self._start_difficulty,
             **({"fuel_remaining": self._fuel, "ignitions": self._ignitions} if self.config.has_fuel else {}),
             **self._impact,
@@ -267,7 +269,7 @@ class RocketLandingEnv(MujocoEnv):
             self.render()
         # Le temps limite fait partie de la tâche (contrat) : c'est un échec, visible dans
         # l'observation, jamais une troncature (Pardo et al. 2018, « Time Limits in RL »).
-        return self._get_obs(state), shaping + final, outcome is not None, False, info
+        return self._get_obs(state), shaping + final - fuel_cost, outcome is not None, False, info
 
     # ------------------------------------------------------------------ récompense
 

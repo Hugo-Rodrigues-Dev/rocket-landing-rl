@@ -4,10 +4,12 @@
     uv run python -m rocket_mathis.campaign nuit --dry-run           # affiche les runs sans les lancer
     uv run python -m rocket_mathis.campaign nuit --summary           # tableau des résultats
     uv run python -m rocket_mathis.campaign principal --seeds 0 --steps-scale 0.01   # essai rapide
+    uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 3   # coût du carburant, phase 2
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
-s'est arrêtée. Après l'entraînement, le meilleur modèle est aussi évalué en phase 1 (barge mobile).
+s'est arrêtée. Après l'entraînement en phase 0, le meilleur modèle est aussi évalué en phase 1
+(barge mobile). Pendant la campagne, l'ordinateur ne se met pas en veille (sans changer ses réglages).
 
 Sorties dans runs/ (ignoré par git) : un dossier par run, les journaux dans runs/campagnes/<suite>/,
 et le résumé (moyenne ± écart-type sur les graines) dans runs/campagnes/<suite>/resume.md et .csv.
@@ -18,6 +20,7 @@ un serveur (DagsHub, voir common/README.md).
 """
 
 import argparse
+import contextlib
 import csv
 import json
 import os
@@ -48,6 +51,7 @@ class Config:
     steps: int
     args: tuple[str, ...] = ()  # options supplémentaires de train.py (--set …, --no-curriculum)
     seeds: tuple[int, ...] = SEEDS
+    phase: int = 0
 
 
 @dataclass(frozen=True)
@@ -69,6 +73,7 @@ class Run:
         c = self.config
         cmd = [sys.executable, "-m", "rocket_mathis.train", "--algo", c.algo, "--arch", c.arch]
         cmd += ["--steps", str(self.steps), "--seed", str(self.seed), "--name", self.name]
+        cmd += ["--phase", str(c.phase)]
         if c.algo == "ppo":
             cmd += ["--n-envs", str(n_envs)]
         return cmd + list(c.args)
@@ -94,6 +99,12 @@ SUITES: dict[str, list[Config]] = {
         Config("sac-grouped", "sac", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
         Config("sac-mlp", "sac", "mlp", OFF_POLICY_STEPS, seeds=(0, 1)),
         Config("td3-grouped", "td3", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
+    ],
+    # Phase 2 (RCS, 50 kg) : poids du coût du carburant brûlé (w_fuel, par kg). 0 = sans coût, PPO
+    # pulsait ; on cherche le poids qui pousse vers un seul allumage sans faire peur d'allumer.
+    "phase2": [
+        Config(f"carburant-{w:g}", "ppo", "grouped", 3_000_000, ("--set", f"w_fuel={w}"), (0,), phase=2)
+        for w in (0.0, 0.5, 1.0, 2.0)
     ],
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
@@ -158,6 +169,32 @@ class MlflowServer:
             CHILD_ENV.pop("MLFLOW_TRACKING_URI", None)
 
 
+# ---------------------------------------------------------------------------- veille
+
+
+@contextlib.contextmanager
+def keep_awake():
+    """Empêche la mise en veille tant que la campagne tourne ; rien n'est changé dans les réglages.
+    Windows : SetThreadExecutionState ; macOS : caffeinate ; ailleurs : rien."""
+    if sys.platform == "win32":
+        import ctypes
+
+        es_continuous, es_system_required = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(es_continuous | es_system_required)
+        try:
+            yield
+        finally:
+            ctypes.windll.kernel32.SetThreadExecutionState(es_continuous)
+    elif sys.platform == "darwin":
+        caffeinate = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+        try:
+            yield
+        finally:
+            caffeinate.terminate()
+    else:
+        yield
+
+
 # ---------------------------------------------------------------------------- exécution
 
 
@@ -174,7 +211,7 @@ def run_one(run: Run, n_envs: int, log_dir: Path) -> str:
     model = run.run_dir / "best_model.zip"  # comme train.py : le meilleur, sinon le dernier
     if not model.exists():
         model = run.run_dir / "final.zip"
-    if model.exists():
+    if model.exists() and run.config.phase == 0:
         evaluation = subprocess.run(
             [sys.executable, "-m", "rocket_mathis.evaluate", str(model), "--phase", "1"],
             capture_output=True,
@@ -192,7 +229,7 @@ def run_one(run: Run, n_envs: int, log_dir: Path) -> str:
 def launch(runs: list[Run], jobs: int, n_envs: int, log_dir: Path) -> None:
     log_dir.mkdir(parents=True, exist_ok=True)
     print(f"{len(runs)} runs, {jobs} en parallèle, PPO sur {n_envs} environnements")
-    with MlflowServer(), ThreadPoolExecutor(max_workers=jobs) as pool:
+    with keep_awake(), MlflowServer(), ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {pool.submit(run_one, run, n_envs, log_dir): run for run in runs}
         for i, future in enumerate(as_completed(futures), 1):
             print(f"[{i}/{len(runs)}] {futures[future].name} : {future.result()}", flush=True)
@@ -213,9 +250,11 @@ class Result:
 
 
 COLUMNS = {  # clé → (titre, format)
-    "phase0": ("Contrat phase 0", "{:.0%}"),
+    "contract": ("Contrat", "{:.0%}"),
     "precision": ("Précision (m)", "{:.2f}"),
     "impact": ("Vitesse au contact (m/s)", "{:.2f}"),
+    "ignitions": ("Allumages", "{:.1f}"),
+    "fuel": ("Carburant restant (kg)", "{:.1f}"),
     "phase1": ("Phase 1", "{:.0%}"),
     "steps_to_contract": ("Pas pour atteindre le contrat", "{:,.0f}"),
     "minutes": ("Durée (min)", "{:.0f}"),
@@ -241,9 +280,11 @@ def summarize(suite: str, runs: list[Run], log_dir: Path) -> str:
         r = results.setdefault(run.config.name, Result(run.config.name))
         r.seeds.append(run.seed)
         e0 = json.loads(evaluation.read_text(encoding="utf-8"))
-        r.add("phase0", e0["success_rate"])
+        r.add("contract", e0["success_rate"])
         r.add("precision", e0["precision_median_m"])
         r.add("impact", e0["impact_speed_mean"])
+        r.add("ignitions", e0.get("ignitions_mean"))
+        r.add("fuel", e0.get("fuel_remaining_mean_kg"))
         phase1 = run.run_dir / "evaluation-phase1.json"
         if phase1.exists():
             r.add("phase1", json.loads(phase1.read_text(encoding="utf-8"))["success_rate"])

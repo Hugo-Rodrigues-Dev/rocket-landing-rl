@@ -185,7 +185,11 @@ Ce qui reste :
 - **Une erreur au lancement.** Les évaluations périodiques, qui choisissent le meilleur modèle, passent par `config.contract()`. Cette fonction remet les champs de la tâche à leurs valeurs par défaut, donc 80 kg. C'est voulu pour les ablations de récompense, jugées sur la vraie tâche. Mais ici le modèle s'entraînait à 50 kg et a été choisi à 80 kg. Pour viser le contrat v2, il faut que 50 kg soit la valeur par défaut, pas un `--set`.
 - La courbe du contrat oscille entre 35 et 95 % d'une évaluation à l'autre, sur 20 vols : la politique reste instable après le dernier niveau.
 
-Prochaines pistes : sélectionner à 50 kg, puis une petite pénalité sur le carburant consommé (une ressource du contrat), qui devrait pousser vers le brûlage unique.
+**Coût du carburant** (`w_fuel`, par kg brûlé, 1 par défaut) et **50 kg par défaut** (contrat v2 ; `--set fuel_mass=80` pour le contrat actuel), pour que le meilleur modèle soit aussi choisi à 50 kg. Comparaison de quatre poids, en parallèle sur le PC, l'ordinateur gardé éveillé le temps de la campagne :
+
+```bash
+uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 3
+```
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

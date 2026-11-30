@@ -184,7 +184,8 @@ def run_one(run: Run, n_envs: int, log_dir: Path) -> str:
         )
         json_start = evaluation.stdout.find("{")
         if evaluation.returncode == 0 and json_start >= 0:
-            (run.run_dir / "evaluation-phase1.json").write_text(evaluation.stdout[json_start:])
+            path = run.run_dir / "evaluation-phase1.json"
+            path.write_text(evaluation.stdout[json_start:], encoding="utf-8")
     return f"fait en {(time.time() - start) / 60:.0f} min"
 
 
@@ -239,13 +240,13 @@ def summarize(suite: str, runs: list[Run], log_dir: Path) -> str:
             continue
         r = results.setdefault(run.config.name, Result(run.config.name))
         r.seeds.append(run.seed)
-        e0 = json.loads(evaluation.read_text())
+        e0 = json.loads(evaluation.read_text(encoding="utf-8"))
         r.add("phase0", e0["success_rate"])
         r.add("precision", e0["precision_median_m"])
         r.add("impact", e0["impact_speed_mean"])
         phase1 = run.run_dir / "evaluation-phase1.json"
         if phase1.exists():
-            r.add("phase1", json.loads(phase1.read_text())["success_rate"])
+            r.add("phase1", json.loads(phase1.read_text(encoding="utf-8"))["success_rate"])
         r.add("steps_to_contract", steps_to_contract(log_dir / f"{run.name}.log"))
         minutes = re.search(r"terminé en ([\d.]+) min", _read(log_dir / f"{run.name}.log"))
         r.add("minutes", minutes.group(1) if minutes else None)

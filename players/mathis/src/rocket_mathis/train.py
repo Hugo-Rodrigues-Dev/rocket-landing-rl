@@ -264,7 +264,8 @@ def main():
     best_path = run_dir / "best_model.zip"
     best = model.__class__.load(best_path if best_path.exists() else run_dir / "final.zip", device=device)
     results = evaluate(lambda obs: best.predict(obs, deterministic=True)[0], config.contract())
-    (run_dir / "evaluation.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    report = json.dumps(results, indent=2, ensure_ascii=False)
+    (run_dir / "evaluation.json").write_text(report, encoding="utf-8")
     print(json.dumps(results, indent=2, ensure_ascii=False))
     summary = {f"contract/{k}": v for k, v in results.items() if not isinstance(v, dict)}
     summary |= {f"contract/outcome_{k}": v for k, v in results["outcomes"].items()}

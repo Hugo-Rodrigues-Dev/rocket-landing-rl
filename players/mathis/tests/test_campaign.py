@@ -31,9 +31,9 @@ def test_summary_averages_over_seeds(tmp_path, monkeypatch):
     for run, success in zip(runs, [1.0, 0.5, 0.9, 0.5], strict=True):
         run.run_dir.mkdir()
         result = {"success_rate": success, "precision_median_m": 0.3, "impact_speed_mean": -0.5}
-        (run.run_dir / "evaluation.json").write_text(json.dumps(result))
+        (run.run_dir / "evaluation.json").write_text(json.dumps(result), encoding="utf-8")
         (log_dir / f"{run.name}.log").write_text(
-            "[curriculum] difficulté → 1.0 (pas 300,000)\nterminé en 30.0 min\n"
+            "[curriculum] difficulté → 1.0 (pas 300,000)\nterminé en 30.0 min\n", encoding="utf-8"
         )
     table = campaign.summarize("principal", runs, log_dir)
     assert "| ppo-grouped | 2 | 95% ± 7% |" in table

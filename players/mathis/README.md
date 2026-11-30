@@ -259,7 +259,18 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 
 - En phase 2, les mêmes réglages atteignaient les départs du contrat vers 775 000 pas. Ici, aucune graine ne dépasse le niveau 0,7 en 3 M de pas.
 - Le curriculum sur les vagues fait monter un peu plus haut, sans changer le score : même avec 20 % de l'amplitude, PPO stagne. Les vagues ne sont donc pas le seul frein.
-- Le modèle de phase 2, sans réentraînement et sans voir le pont (ses 27 observations seulement), fait 94 % en phase 3 sans vagues, 96 % à 20 % d'amplitude et **71 %** avec les vagues du contrat. La simulation n'est pas en cause : c'est l'apprentissage depuis zéro qui échoue. Piste : repartir du modèle de phase 2.
+- Le modèle de phase 2, sans réentraînement et sans voir le pont (ses 27 observations seulement), fait 94 % en phase 3 sans vagues, 96 % à 20 % d'amplitude et **71 %** avec les vagues du contrat. La simulation n'est pas en cause : c'est l'apprentissage depuis zéro qui échoue.
+
+**Transfert depuis le modèle de phase 2** (`--init` : mêmes poids, les 5 entrées du pont à 0, donc mêmes actions au départ ; vérifié par un test) :
+
+| Campagne (4 graines, 3 M de pas) | Réussite au contrat |
+|---|---|
+| Modèle de phase 2, sans réentraînement | **71 %** |
+| `phase3-transfert` : curriculum reparti du niveau 0 | 42 % ± 14 % (60, 40, 40, 27 %) |
+| `phase3-transfert-n1` : curriculum au niveau 1 dès le départ (`--curriculum-start 1`) | 38 % ± 9 % (37, 51, 32, 31 %) |
+
+- Réentraîner fait **perdre** ce que le modèle savait : de 71 % à ~40 %, que le curriculum reparte du niveau 0 ou non. L'oubli ne vient donc pas des départs faciles, mais du réentraînement PPO lui-même.
+- Suspect principal : le critique (la valeur estimée de chaque situation) n'a jamais vu de vagues. Ses premières estimations sont fausses, et les avantages calculés avec elles poussent la politique dans le mauvais sens avant qu'il ne se corrige.
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

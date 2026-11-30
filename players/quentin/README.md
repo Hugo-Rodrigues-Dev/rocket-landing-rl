@@ -4,6 +4,11 @@ Environnement et agents de Quentin. Voir le [contrat](../../CONTRACT.md) pour le
 
 La [méthodologie](METHODOLOGIE.md) explique les essais SAC et PPO, en commande directe et résiduelle.
 
+Les modèles PPO grouped livrés sont le [relais à 0,8 m pour la phase 3](models/ppo-terminal-p3-free.zip)
+(90 poses sur 100) et le [relais à 2 m avec RCS pour la phase 4](models/ppo-terminal-p4.zip)
+(90 poses sur 100). La [méthode et les commandes de reproduction](#reproduire-les-relais-ppo)
+détaillent l'entraînement et le test sur les graines du contrat.
+
 ## Comparatif des agents résiduels
 
 Le pilote seul sert de référence commune à SAC et PPO. Pour chaque
@@ -583,6 +588,404 @@ En tirant chaque commande dans la distribution de PPO, comme pendant
 la collecte, les taux tombent à 56/100 et 54/100. Ce contrôle mesure
 l’effet de l’exploration à poids identiques et éclaire l’écart avec le
 seuil de 80 % utilisé pour changer de palier pendant l’entraînement.
+
+#### PPO grouped avec le protocole de Mathis
+
+Cette expérience compare les géométries de Quentin et de Mathis sous
+le même protocole de PPO. Le profil `quentin` garde notre fusée, son
+centre de masse, sa tuyère et ses jambes en capsules. L'environnement
+de Mathis fournit les 26 observations, la récompense, les départs et le
+mouvement du pont. Les deux profils décident à 10 Hz avec des sous-pas
+MuJoCo de 2 ms. La proximité du pont est mesurée au bout inférieur de
+chaque capsule sur notre profil.
+
+Le réseau [grouped de Mathis](../mathis/src/rocket_mathis/networks.py)
+sépare les observations en trois groupes. Le **guidage** reçoit la
+position, la vitesse, l'écart à la vitesse de référence et l'altitude
+logarithmique. L'**attitude** reçoit les axes de la fusée et sa vitesse
+angulaire. Le **contexte** reçoit la vitesse du pont, les mesures des
+pieds et le temps restant. Chaque groupe passe dans un encodeur
+Linear–LayerNorm–SiLU de 64 unités. La fusion produit 256
+caractéristiques, suivies d'une couche de 256 unités pour chaque tête
+PPO. Le PPO de Mathis partage l'encodeur entre acteur et critique. Le
+[spécialiste terminal](src/rocket_quentin/ppo/settling_policy.py) leur
+donne chacun leur encodeur et étend le groupe contexte avec les mesures
+du pont, de l'appui, du carburant et du moteur, puis du vent en phase 4.
+Le champ de vitesse de Mathis est utilisé dans les observations de base.
+
+Le moteur s'éteint après le premier contact physique avec le pont.
+Un pied compte pour la pose si sa hauteur au-dessus du pont est
+inférieure à 1 cm et si sa projection est dans le pont. Le profil
+expérimental termine à 30 s ou à 32 s si un contact permet une
+stabilisation. Les mesures comptent les poses après 30 s à part.
+Le contrat fixe une troncature à 30 s pour le classement.
+
+Le PPO `grouped` est entraîné sur la barge fixe. Chaque essai demande
+1 500 000 décisions avec quatre environnements. Le checkpoint est
+sélectionné sur le retour moyen de 20 épisodes de développement, toutes
+les 25 000 décisions. Les deux phases sont ensuite évaluées en mode
+déterministe sur les graines 10 000 à 10 099. Le module s'appuie sur les
+paquets Mathis et `rocket_common` du workspace.
+
+```powershell
+uv sync --locked --all-packages
+$env:PYTHONUTF8 = '1'
+uv run --locked python -m rocket_quentin.ppo.train_grouped train --scene quentin --seed 0 --out players/quentin/runs/grouped/quentin-s0
+uv run --locked python -m rocket_quentin.ppo.train_grouped train --scene quentin --seed 1 --out players/quentin/runs/grouped/quentin-s1
+uv run --locked python -m rocket_quentin.ppo.train_grouped train --scene mathis --seed 0 --out players/quentin/runs/grouped/mathis-s0
+uv run --locked python -m rocket_quentin.ppo.train_grouped evaluate players/mathis/models/ppo-grouped-phase0.zip --scene quentin
+```
+
+Résultats sur 100 départs par phase. La distance est la médiane sur
+les poses. La vitesse est la moyenne verticale au premier contact.
+
+| Modèle et scène | Passage à difficulté 1 | Checkpoint | Phase 0 (poses, distance, vitesse) | Phase 1 (poses, distance, vitesse) | Poses de phase 1 après 30 s |
+| --- | ---: | ---: | --- | --- | ---: |
+| Mathis publié sur Mathis | ≈ 316 000 | 1 200 000 | 100/100 · 0,22 m · −0,77 m/s | 99/100 · 0,95 m · −0,64 m/s | 2 |
+| Mathis publié sur Quentin | — | 1 200 000 | 100/100 · 0,22 m · −0,77 m/s | 99/100 · 0,95 m · −0,65 m/s | 4 |
+| Mathis réentraîné, graine 0 | 315 844 | 1 350 000 | 100/100 · 0,13 m · −0,90 m/s | 100/100 · 0,64 m · −0,67 m/s | 1 |
+| Quentin, graine 0 | 360 676 | 1 350 000 | 100/100 · 0,18 m · −0,49 m/s | 100/100 · 0,82 m · −0,47 m/s | 0 |
+| Quentin, graine 1 | 297 932 | 1 100 000 | 100/100 · 0,28 m · −0,86 m/s | 97/100 · 0,66 m · −0,77 m/s | 0 |
+
+Les trois réentraînements se terminent à 1 503 232 décisions, après le
+dernier lot complet de PPO. Les échecs de phase 1 sont tous des temps
+écoulés. À graine 0 et au même nombre de décisions pour le checkpoint,
+les deux scènes atteignent le même taux de réussite. Le modèle de
+Mathis se pose plus près du centre et celui de Quentin touche le pont
+plus doucement. La graine 1 de Quentin montre que le taux sur barge
+mobile dépend aussi de l'entraînement.
+
+#### PPO grouped direct sur barge à vagues
+
+L'agent reprend les poids PPO de Quentin graine 0. Le même réseau commande
+directement le moteur et les deux axes de tuyère. Trois sorties RCS sont
+disponibles en phase 4. Les nouvelles observations décrivent le pont et
+l'état au contact. Leur poids augmente entre 10 et 3 m de hauteur mesurée
+par rapport au pont. Les vents instantanés sont observés en phase 4.
+
+Les épisodes d'entraînement combinent des départs complets et des états
+près du pont enregistrés lors des vols du checkpoint de départ. Le réseau
+apprend avec les récompenses et les nouvelles interactions simulées. La
+reprise de phase 3 commence par entraîner les connexions des nouvelles
+observations de l'acteur. Le critique est entraîné séparément. La phase 4
+peut commencer par entraîner les sorties RCS. L'évaluation se fait
+depuis les départs complets avec les critères du contrat et la
+troncature à 30 s. Le moteur principal est coupé au premier contact.
+
+##### Récompense d'entraînement
+
+Le simulateur commun attribue +100 pour une pose, −100 pour un échec
+physique et 0 aux autres décisions. L'entraînement ajoute les termes
+suivants.
+
+- −0,05 par décision.
+- Près du pont, un coût multiplié par `clip((8 − hauteur) / 7, 0, 1)`.
+  Le coût est `18 × désalignement + 3,5 × rotation relative transverse
+  + 0,8 × vitesse tangentielle relative + 1,4 × max(0, vitesse de descente relative − 1)`.
+  Le désalignement est la norme de la différence entre l'axe de la
+  fusée et la normale du pont.
+- Au premier contact avec le pont, hors atterrissage dur,
+  `12 − min(24, 95 × désalignement + 8 × rotation relative transverse)`.
+- Après une pose, jusqu'à +15 selon l'écart au centre du pont. Le bonus
+  décroît linéairement à zéro à 7,5 m.
+- En cas de temps écoulé, −100 à l'entraînement.
+
+##### Essais en phase 3
+
+La sélection utilise 20 départs de développement (5 100 à 5 119), puis
+60 départs complets distincts (5 200 à 5 259). Les essais PPO directs
+sur les graines 0, 1 et 2 passent respectivement 33, 34 et 34 départs
+sur 60, contre 32 pour le modèle initial. Les deux essais avec repère
+du pont donnent 25/60 chacun. La réduction du bruit sur la poussée
+donne 33/60. Avec les vagues à 55 % pendant l'entraînement et à pleine
+amplitude pendant la mesure, on obtient 34/60. Après poursuite de cet
+entraînement à pleine amplitude, les poids finaux donnent 33/60.
+
+Parmi les checkpoints à 34/60, celui de la graine 2 après 65 536
+décisions a le plus petit écart médian au centre. Sur les graines du
+contrat, il obtient 60/100, un écart médian de 1,00 m et une vitesse de
+1,14 m/s au premier contact. Il compte 37 sorties par inclinaison,
+2 atterrissages durs et 1 temps écoulé. Le modèle initial obtient 61/100
+sur ce lot. Le seuil de 80 % en phase 3 reste à franchir.
+
+```powershell
+$env:PYTHONUTF8 = '1'
+uv run --locked python -m rocket_quentin.ppo.train_settling evaluate players/quentin/runs/grouped/settling-direct/phase3-s2/best_model.zip --phase 3 --split contract
+```
+
+#### Départs terminaux mesurés et apprentissage de la coupure
+
+Le checkpoint Quentin graine 0 a rejoué 256 paires de vols en phase 3
+sur les graines 6 000 à 6 255. Chaque paire utilise les mêmes conditions
+jusqu'au premier contact. Une exécution force la coupure au premier
+contact. L'autre applique la poussée demandée pendant tout le vol.
+Le moteur respecte le seuil de poussée de 60 % dans les deux cas.
+
+Chaque vol fournit un état au premier franchissement descendant de 4 m
+et un à 2 m avant le contact, hauteur mesurée depuis le pied le plus bas
+par rapport au plan instantané du pont. L'écart au centre est mesuré dans
+le plan du pont. Les cellules contiennent la médiane puis le 95ᵉ percentile.
+
+| Mesure | Premier passage à 4 m | Premier passage à 2 m | Tous les pas sous 2 m avant le contact |
+| --- | ---: | ---: | ---: |
+| Rayon autour du centre du pont | 1,69 / 2,86 m | 1,25 / 2,32 m | 1,08 / 2,24 m |
+| Désalignement avec la normale du pont | 7,29 / 12,46° | 5,74 / 10,58° | 4,47 / 9,10° |
+| Vitesse de descente relative | 4,41 / 5,34 m/s | 2,85 / 3,58 m/s | 1,79 / 3,04 m/s |
+| Vitesse latérale relative | 1,81 / 3,24 m/s | 1,36 / 2,32 m/s | 0,84 / 1,90 m/s |
+| Vitesse de rotation relative | 0,14 / 0,26 rad/s | 0,11 / 0,21 rad/s | 0,09 / 0,19 rad/s |
+| Carburant restant | 49,16 / 55,84 kg | 46,65 / 53,25 kg | 44,14 / 51,39 kg |
+
+La dernière colonne regroupe 3 047 mesures à 10 Hz. Sous 2 m avant
+contact, les 90 % centraux des mesures de carburant sont compris entre
+34,95 et 51,39 kg.
+
+```powershell
+$env:PYTHONUTF8 = '1'
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment profile players/quentin/runs/grouped/quentin-s0/best_model.zip --phase 3 --start 6000 --count 256 --jobs 4 --dwell-height 2 --out players/quentin/runs/profil-sous-deux-metres
+```
+
+À 2 m, la vitesse latérale médiane est de 1,27 m/s parmi les poses
+réussies et de 1,52 m/s parmi les basculements sous coupure automatique.
+Les rayons médians sont de 1,29 et 1,18 m respectivement. Ces associations
+motivent la mesure des vitesses et de l'attitude en plus de la distance.
+
+Le modèle initial réussit 161/256 vols avec coupure automatique et
+168/256 en commande libre. Parmi les 37 paires dont l'issue change,
+la commande libre récupère 22 poses et en perd 15. Elle rallume le
+moteur après contact au moins une fois dans 132 vols, dont certains
+se terminent ensuite en pose. Le moteur est éteint à la fin des 168
+poses réussies en commande libre.
+
+La banque contient 512 instantanés. L'entraînement rejoue les états
+complets, y compris la position, les vitesses, le mouvement du pont,
+le carburant, la poussée précédente et le temps restant. L'échantillonnage
+équilibre les deux hauteurs et les issues du pilote d'origine. Le PPO
+direct mélange ces états avec 25 % de départs complets. Le spécialiste
+apprend sur la banque et reçoit la totalité des commandes au premier
+passage sous 4 m avant le contact. Quentin graine 0 assure l'approche
+jusqu'à ce relais. Les réseaux apprennent par récompense.
+
+La récompense d'entraînement ajoute un coût borné sous 5 m pour la
+dérive, l'attitude et la vitesse, puis un bonus pour un premier contact
+aligné et peu rotatif. Une pose rapporte jusqu'à 15 points de précision
+et 8 points si le moteur est éteint. La poussée effective après contact
+coûte des points lorsqu'au moins deux pieds sont en appui. L'évaluation
+reprend les départs complets, les critères de pose du contrat et la
+troncature à 30 s.
+
+##### Comparatif court sur 60 nouveaux vols
+
+Chaque essai PPO dure 49 152 décisions. Les graines servent à entraîner
+deux politiques indépendantes par configuration. La sélection des poids
+utilise les graines 5 100 à 5 119. Le tableau utilise ensuite les
+départs complets des graines 5 200 à 5 259.
+
+| Politique | Moteur | Poses graine 0 | Poses graine 1 |
+| --- | --- | ---: | ---: |
+| Quentin d'origine | Coupure automatique | 32/60 | — |
+| Quentin d'origine | Commande libre | 32/60 | — |
+| PPO direct, départs complets et états proches du pont | Coupure automatique | 33/60 | 31/60 |
+| PPO direct, départs complets et états proches du pont | Commande libre | 34/60 | 36/60 |
+| Relais à 4 m | Coupure automatique | 29/60 | 34/60 |
+| Relais à 4 m | Commande libre | 36/60 | 33/60 |
+| Relais à 4 m, récompense ajustée aux mesures | Commande libre | 36/60 | 37/60 |
+
+Le même spécialiste en commande libre (graine 0, récompense initiale)
+donne 33/60 lorsque son relais passe à 2 m. À 4 m, il donne 36/60.
+Dans le profil avec coupure automatique, le quart des départs les plus
+rapides latéralement à 2 m (au-dessus de 1,78 m/s) donne 24 poses sur 64.
+Le quart le plus lent (jusqu'à 0,94 m/s) donne 49 poses sur 64.
+
+La récompense ajustée accentue le coût de la dérive avant et au moment
+du contact. La pénalité de vitesse de descente suit une enveloppe de
+freinage qui dépend de la hauteur. La commande centrée des spécialistes
+partant de zéro sépare la zone moteur éteint de la zone 60–100 % à
+l'action zéro. Les forces appliquées respectent les mêmes limites.
+
+##### Relais à 0,8 m et à 2 m sur les phases 3 et 4
+
+Le spécialiste de terminaison part de poids aléatoires et apprend par
+PPO sur des instantanés à 0,8 et 0,3 m tirés des graines 6 300 à 6 427.
+Quentin graine 0 commande l'approche jusqu'à ce que le pied le plus bas
+passe sous 0,8 m du pont. Le spécialiste commande ensuite directement
+tous les actionneurs jusqu'à la fin de l'épisode.
+
+Le PPO utilise deux environnements, des rollouts de 512 pas par
+environnement, des lots de 256, six époques et `gamma=0.998` à 10 Hz.
+Le spécialiste avec coupure automatique (graine 0, taux d'apprentissage
+de 0,00030, budget de 98 304 décisions) est sélectionné à 65 536 décisions
+et pose 54/60 fois sur un lot indépendant. Le spécialiste à commande
+libre repart de ces poids (graine 1, taux de 0,00019, budget de 131 072).
+Il est sélectionné à 32 768 décisions et pose 52/60 fois sur le même lot.
+La sélection utilise les graines 5 100 à 5 139. Le lot indépendant
+utilise les graines 5 200 à 5 259.
+
+Le tableau utilise les 100 départs complets du contrat, en mode
+déterministe. La houle et le vent restent actifs dans tous les essais
+de phase 4, y compris lorsque les commandes RCS valent zéro.
+
+| Phase | Politique | Poses | Précision médiane | Vitesse / angle au contact | Carburant | Échecs |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 3 | Quentin d'origine, coupure automatique | 61/100 | 1,04 m | 1,12 m/s / 1,43° | 41,74 kg | 34 hors zone, 5 durs |
+| 3 | Quentin d'origine, libre | 63/100 | 1,02 m | 1,12 m/s / 1,43° | 40,10 kg | 11 hors zone, 16 durs, 3 à l'eau, 7 temps écoulés |
+| 3 | Relais, coupure automatique | 84/100 | 0,79 m | 1,09 m/s / 2,53° | 40,80 kg | 14 hors zone, 1 dur, 1 temps écoulé |
+| 3 | Relais à 0,8 m, coupure apprise, graine 1 | **90/100** | 0,91 m | 1,07 m/s / 3,56° | 40,03 kg | 8 hors zone, 1 dur, 1 temps écoulé |
+| 3 | Relais à 0,8 m, coupure apprise, graine 0 | 88/100 | 0,81 m | 1,11 m/s / 3,11° | 40,51 kg | 11 hors zone, 1 dur |
+| 3 | Relais à 2 m, coupure apprise | 84/100 | 0,95 m | 1,26 m/s / 3,37° | 40,84 kg | 13 hors zone, 3 durs |
+| 4 | Quentin d'origine, coupure automatique, RCS à zéro | 67/100 | 1,05 m | 1,07 m/s / 1,26° | 44,01 kg | 31 hors zone, 1 dur, 1 à l'eau |
+| 4 | Quentin d'origine, libre, RCS à zéro | 65/100 | 1,04 m | 1,07 m/s / 1,26° | 42,93 kg | 6 hors zone, 16 durs, 1 à l'eau, 12 temps écoulés |
+| 4 | Relais, coupure automatique, RCS à zéro | 86/100 | 0,96 m | 1,04 m/s / 2,36° | 43,35 kg | 13 hors zone, 1 à l'eau |
+| 4 | Relais à 0,8 m, coupure apprise, graine 1, RCS à zéro | 88/100 | 1,04 m | 0,98 m/s / 3,53° | 42,51 kg | 11 hors zone, 1 à l'eau |
+| 4 | Relais à 0,8 m, coupure apprise, graine 0, RCS à zéro | 90/100 | 0,89 m | 1,09 m/s / 2,97° | 42,94 kg | 9 hors zone, 1 à l'eau |
+| 4 | Relais à 2 m, coupure apprise, RCS à zéro | 87/100 | 1,05 m | 1,25 m/s / 3,38° | 43,53 kg | 13 hors zone |
+| 4 | Relais à 2 m, coupure apprise, RCS appris | 90/100 | 1,03 m | 1,25 m/s / 3,37° | 43,64 kg | 10 hors zone |
+| 4 | Relais à 0,8 m, réentraînement règles de Mathis, RCS à zéro | **91/100** | 0,96 m | 0,93 m/s / 3,24° | 42,84 kg | 7 hors zone, 1 à l'eau, 1 temps écoulé |
+
+Le moteur est éteint à la fin de chaque pose réussie dans ces essais.
+Pour les spécialistes à 0,8 m, le relais de graine 1 rallume au moins une
+fois sur 53 vols en phase 3 et 52 en phase 4. La graine 0 rallume sur
+38 vols en phase 3 et 36 en phase 4. Le relais à 2 m rallume sur 4 et
+9 vols, respectivement. Sur les vols avec un premier appui souple, le
+temps moteur moyen après cet appui descend à 0,040 s en phase 3 et
+0,052 s en phase 4 pour le relais à 2 m.
+
+Pour la phase 4, le modèle distribué est celui à **2 m avec RCS appris**.
+Il réalise 90 poses avec 11 vols comportant un rallumage après appui.
+Le relais à 0,8 m réglé avec les règles de Mathis réalise une pose de
+plus et rallume sur 49 vols. Sur les poses réussies, ce dernier touche
+le pont plus doucement (0,94 contre 1,23 m/s de vitesse verticale
+relative) et plus près du centre (0,96 contre 1,03 m en médiane).
+Le relais à 2 m conserve 0,80 kg de plus en moyenne.
+
+Le relais à 2 m part d'un spécialiste à 0,8 m entraîné en commande
+libre. Il apprend ensuite sur des instantanés à 2 et 0,8 m, avec un taux
+d'apprentissage de 0,0002. La graine 0 pose 51/60 fois en lot indépendant
+après sélection à 131 072 décisions sur un budget de 163 840. La
+réplication graine 1 pose 42/60 fois. Les deux graines rallument sur 7
+et 3 vols respectivement. Avec RCS appris, le relais à 2 m gagne trois
+poses en phase 4 sur le même checkpoint évalué RCS à zéro (90/100
+contre 87/100). Il rallume sur 11 vols et coupe sur les 90 poses. Le
+checkpoint a été sélectionné à 65 536 décisions pour la graine 1, sur
+98 304 décisions avec un taux d'apprentissage de 0,00016. Le transfert
+garde les commandes principales du spécialiste et entraîne les
+commandes de RCS à partir des instantanés du pont avec vent.
+
+Le meilleur taux de phase 4 provient d'un réentraînement en phase 3
+du spécialiste à 0,8 m, avec les règles de Mathis et un coût de
+2,5 points par rallumage après contact. Le budget était de 65 536
+décisions à 0,00008. La graine 1 a été sélectionnée à 16 384 décisions.
+Son score de phase 4 passe de 91/100 à 93/100 avec les règles de
+Mathis. Les 91 et 93 poses ont le moteur éteint à la fin. Le modèle
+rallume sur 49 vols dans les deux tests. En lot indépendant sous les
+règles de Mathis, il pose 57/60 fois en phase 4, dont une pose avec le
+moteur encore allumé. Le coût de rallumage n'a pas réduit leur fréquence
+de façon régulière d'une graine à l'autre.
+
+À 4 m, le curriculum long pose 33/60 fois en coupure automatique et
+30/60 en commande libre. À 20 Hz, les deux essais à 4 m posent 32/60
+et 38/60 fois. Avec un relais à 0,8 m, les essais de RCS plafonnent à
+83/100 en coupure automatique (86/100 RCS à zéro) et à 88/100 en
+commande libre avec ou sans RCS, sur les checkpoints évalués.
+
+Les checkpoints portables contiennent les deux réseaux et les
+paramètres de relais. L'option `--landing-rules mathis` conserve le
+scénario de Quentin et applique la tolérance de 1 cm aux pieds. Un vol
+ayant touché le pont avant 30 s peut alors se poursuivre jusqu'à 32 s.
+Les mesures du contrat conservent la limite de 30 s et les contacts
+physiques des quatre jambes.
+
+##### Reproduire les relais PPO
+
+Depuis la racine du dépôt, installe les paquets et évalue les deux modèles
+livrés sur 100 départs complets. L'évaluateur utilise l'action
+déterministe des réseaux et produit un résumé et la télémétrie de
+chaque vol. L'ablation en phase 4 rejoue le même réseau avec les trois
+commandes de couple à zéro. Le vent et les vagues restent actifs.
+
+```powershell
+uv sync --locked --all-packages
+$env:PYTHONUTF8 = '1'
+New-Item -ItemType Directory -Force players/quentin/runs | Out-Null
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate players/quentin/models/ppo-terminal-p3-free.zip --phase 3 --split contract --landing-rules contract --out players/quentin/runs/terminal-p3.json
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate players/quentin/models/ppo-terminal-p4.zip --phase 4 --split contract --landing-rules contract --out players/quentin/runs/terminal-p4.json
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate players/quentin/models/ppo-terminal-p4.zip --phase 4 --split contract --landing-rules contract --no-rcs --out players/quentin/runs/terminal-p4-sans-rcs.json
+```
+
+**Collecte des situations de départ.** Le pilote d'approche incorporé
+est le checkpoint Quentin graine 0 sélectionné à 1 350 000 décisions
+sur la scène Quentin. On le rejoue à 10 Hz en phase 3 sur les graines
+6 300 à 6 427 et en phase 4 sur les graines 6 600 à 6 759. On capture
+le premier franchissement descendant de 4, 2, 0,8 et 0,3 m, avant tout
+contact. La hauteur est celle du pied le plus bas par rapport au plan
+du pont. Les instantanés contiennent l'état MuJoCo, les paramètres des
+vagues, le vent en phase 4, la poussée, le carburant et le temps écoulé.
+Pendant l'entraînement, ces états servent aux resets. La banque
+équilibre les hauteurs et les issues observées. PPO choisit les actions
+et apprend de leurs conséquences sur de nouvelles trajectoires. La loi
+de relais choisit un seul pilote par décision.
+
+**Récompense terminale utilisée pour les deux modèles livrés.** La
+pose vaut +100 et l'échec physique ou le temps écoulé −100. Avant le
+premier contact, sous 5 m, on pénalise l'inclinaison et la rotation
+relatives au pont ainsi que la dérive latérale. La pénalité de vitesse
+de descente augmente au-delà de `sqrt(0.65² + 4.5 × hauteur)`. Le
+premier contact souple rapporte jusqu'à 12 points selon l'alignement,
+la rotation et la vitesse latérale. La pose rapporte jusqu'à 15
+points de précision et 8 points si le moteur est alors éteint. Le
+temps et la poussée lorsque deux pieds ou plus sont en appui ont un
+coût. La commande de poussée apprise réserve les actions négatives à
+l'extinction et répartit les actions de 0 à 1 entre 60 % et 100 %
+de poussée.
+
+**Campagne d'entraînement.** Les sondes de sélection utilisent les
+graines 5 100 à 5 139. On classe par nombre de poses, poses moteur
+éteint en commande libre, puis précision. Les graines 5 200 à 5 259
+servent à vérifier les checkpoints retenus. Les graines 10 000 à
+10 099 sont réservées à l'évaluation finale. Le tableau indique les
+étapes utiles à la reproduction des modèles livrés. Les commandes
+ci-dessous couvrent aussi les répétitions du relais à 2 m.
+
+| Étape | Phase, graine | Hauteurs des instantanés (m) | Budget → checkpoint | Poses sur 60 |
+| --- | --- | --- | --- | ---: |
+| Spécialiste initial, coupure automatique | 3, 0 | 0,8 et 0,3 | 98 304 → 65 536 | 54 |
+| Affinage de ce spécialiste en commande libre, modèle phase 3 | 3, 1 | 0,8 et 0,3 | 131 072 → 32 768 | 52 |
+| Spécialiste initial en commande libre, poids aléatoires | 3, 0 | 0,8 et 0,3 | 98 304 → 98 304 | 33 |
+| Affinage du spécialiste libre à 2 m | 3, 0 | 2 et 0,8 | 163 840 → 131 072 | 51 |
+| Affinage du spécialiste libre à 2 m | 3, 1 | 2 et 0,8 | 163 840 → 65 536 | 42 |
+| Transfert du spécialiste à 2 m, graine 0, puis apprentissage RCS | 4, 0 | 2 et 0,8 | 98 304 → 65 536 | 51 |
+| Transfert du spécialiste à 2 m, graine 0, puis apprentissage RCS, modèle phase 4 | 4, 1 | 2 et 0,8 | 98 304 → 65 536 | 54 |
+
+Au dernier palier, les trois commandes de moteur et tuyère du
+spécialiste sont reprises de la phase 3 et gelées pour l'entraînement
+de phase 4. Les trois nouvelles sorties RCS de l'acteur commencent à
+zéro, puis PPO ajuste ces sorties et entraîne le critique. Pendant
+l'approche, Quentin graine 0 commande la poussée et la tuyère et les
+couples RCS valent zéro. Les runs WandB de cette campagne ont été
+enregistrés en mode hors ligne.
+
+```powershell
+$root = 'players/quentin/runs/reproduction-ppo-terminal'
+New-Item -ItemType Directory -Force $root | Out-Null
+$approach = "$root/approche.zip"
+uv run --locked python -c "from pathlib import Path; from stable_baselines3 import PPO; Path('$approach').write_bytes(PPO.load('players/quentin/models/ppo-terminal-p3-free.zip', device='cpu').terminal_approach_checkpoint)"
+
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment profile $approach --phase 3 --start 6300 --count 128 --extra-height 0.8 --extra-height 0.3 --out "$root/banque-p3"
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment profile $approach --phase 4 --start 6600 --count 160 --extra-height 0.8 --extra-height 0.3 --out "$root/banque-p4"
+
+$common = @('--envs','2','--probe-every','32768','--probe-episodes','40','--approach',$approach,'--approach-share','1','--measured-reward')
+$near = @('--phase','3','--bank',"$root/banque-p3/bank.npz",'--bank-height','0.8','--bank-height','0.3','--handover-height','0.8')
+uv run --locked python -m rocket_quentin.ppo.train_settling train $approach @common @near --seed 0 --steps 98304 --motor auto --scratch --centered-throttle --warmup 0 --learning-rate 0.0003 --log-std -1.0 --out "$root/p3-auto-08"
+uv run --locked python -m rocket_quentin.ppo.train_settling train "$root/p3-auto-08/best_model.zip" @common @near --seed 1 --steps 131072 --motor free --warmup 0 --learning-rate 0.00019 --log-std -1.45 --out "$root/p3-libre-08-g1"
+uv run --locked python -m rocket_quentin.ppo.train_settling train $approach @common @near --seed 0 --steps 98304 --motor free --scratch --centered-throttle --warmup 0 --learning-rate 0.0003 --log-std -1.0 --out "$root/p3-initial-libre-08"
+
+foreach ($seed in 0,1) {
+    uv run --locked python -m rocket_quentin.ppo.train_settling train "$root/p3-initial-libre-08/best_model.zip" @common --phase 3 --bank "$root/banque-p3/bank.npz" --bank-height 2 --bank-height 0.8 --handover-height 2 --motor free --seed $seed --steps 163840 --warmup 0 --learning-rate 0.0002 --log-std -1.35 --out "$root/p3-libre-2-g$seed"
+    uv run --locked python -m rocket_quentin.ppo.train_settling train "$root/p3-libre-2-g0/best_model.zip" @common --phase 4 --bank "$root/banque-p4/bank.npz" --bank-height 2 --bank-height 0.8 --handover-height 2 --motor free --seed $seed --steps 98304 --warmup 98304 --learning-rate 0.00016 --log-std -1.7 --throttle-log-std -2.6 --out "$root/p4-rcs-2-g$seed"
+}
+
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate "$root/p3-libre-08-g1/best_model.zip" --approach $approach --phase 3 --split contract --out "$root/resultat-p3.json"
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate "$root/p4-rcs-2-g1/best_model.zip" --approach $approach --phase 4 --split contract --out "$root/resultat-p4.json"
+```
 
 ## Apprentissage par renforcement avec SAC
 

@@ -1,0 +1,389 @@
+"""Profilage et évaluation de politiques directes sur les derniers mètres."""
+
+import argparse
+import json
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from io import BytesIO
+from pathlib import Path
+
+import numpy as np
+import torch
+from stable_baselines3 import PPO
+
+from rocket_quentin.common.evaluation import CONTRACT_SEEDS
+from rocket_quentin.ppo.settling_env import ApproachState
+from rocket_quentin.ppo.terminal_env import TerminalEnv, remap_throttle
+
+HEIGHTS = (4.0, 2.0)
+THRESHOLDS = {3: 0.8, 4: 0.75}
+_TORCH_THREADS = 1
+
+
+def action_for(model, obs, phase):
+    action, _ = model.predict(obs[: model.observation_space.shape[0]], deterministic=True)
+    if getattr(model, "centered_throttle", False):
+        action = remap_throttle(action)
+    return np.pad(action, (0, 3)) if phase == 4 and len(action) == 3 else action
+
+
+def flights(
+    model,
+    seeds,
+    phase,
+    auto_cut,
+    *,
+    collect=False,
+    approach=None,
+    handover=4.0,
+    heights=HEIGHTS,
+    control_hz=None,
+    use_rcs=True,
+    mathis_landing=None,
+    dwell_height=None,
+):
+    rate = getattr(model, "terminal_hz", 10) if control_hz is None else control_hz
+    mathis_landing = getattr(model, "mathis_landing", False) if mathis_landing is None else mathis_landing
+    env = TerminalEnv(phase, auto_cut=auto_cut, control_hz=rate, mathis_landing=mathis_landing)
+    rows, snapshots = [], []
+    try:
+        for seed in seeds:
+            obs, _ = env.reset(seed=seed)
+            previous = env.clearance()
+            entries = {}
+            dwell = {"approach": [], "after_contact": []}
+            handed_over = approach is None
+            handover_time = None
+            total_reward = 0.0
+            ticks_left = 0
+            while True:
+                if dwell_height is not None and previous <= dwell_height:
+                    segment = "approach" if env.contact_time is None else "after_contact"
+                    dwell[segment].append(env.geometry())
+                if not handed_over and 0 < previous <= handover and env.contact_time is None:
+                    handed_over = True
+                    handover_time = float(env.data.time)
+                    ticks_left = 0
+                if not ticks_left:
+                    pilot = model if handed_over else approach
+                    ticks_left = rate // getattr(pilot, "terminal_hz", 10)
+                    if not ticks_left:
+                        raise ValueError("Le réseau demande une fréquence supérieure à celle du simulateur.")
+                    action = action_for(pilot, obs, phase)
+                    if not use_rcs and phase == 4:
+                        action = action.copy()
+                        action[3:] = 0
+                ticks_left -= 1
+                obs, reward, ended, truncated, info = env.step(action)
+                total_reward += reward
+                height = env.clearance()
+                if collect and env.contact_time is None and not (ended or truncated):
+                    for boundary in heights:
+                        if boundary not in entries and previous > boundary >= height > 0:
+                            entries[boundary] = env.geometry()
+                            snapshots.append((seed, boundary, env.capture_approach()))
+                previous = height
+                if ended or truncated:
+                    break
+            rows.append(
+                {
+                    "seed": seed,
+                    "auto_cut": auto_cut,
+                    "outcome": info["outcome"],
+                    "fall_after_contact": bool(
+                        info.get("out_of_bounds_tilt") and env.contact_time is not None
+                    ),
+                    "distance_m": info.get("distance_to_center_m"),
+                    "fuel_kg": info.get("fuel_remaining_kg"),
+                    "impact_speed_m_s": info.get("impact_speed_m_s"),
+                    "impact_tilt_deg": info.get("impact_tilt_deg"),
+                    "handover_time_s": handover_time,
+                    "return": total_reward,
+                    "entries": entries,
+                    **({"below_height_samples": dwell} if dwell_height is not None else {}),
+                    **env.engine_metrics(),
+                }
+            )
+    finally:
+        env.close()
+    return rows, snapshots
+
+
+def summarise(rows):
+    outcomes = Counter(row["outcome"] for row in rows)
+    landings = [row for row in rows if row["outcome"] == "landed"]
+    soft = [row for row in rows if row["impact_speed_m_s"] is not None and row["impact_speed_m_s"] <= 2]
+
+    def measure(records, key, aggregate=np.mean):
+        values = [record[key] for record in records if record[key] is not None]
+        return float(aggregate(values)) if values else None
+
+    return {
+        "episodes": len(rows),
+        "success_rate": len(landings) / len(rows),
+        "outcomes": dict(outcomes),
+        "precision_median_m": measure(landings, "distance_m", np.median),
+        "fuel_remaining_mean_kg": measure(landings, "fuel_kg"),
+        "impact_speed_mean_m_s": measure(rows, "impact_speed_m_s"),
+        "impact_tilt_mean_deg": measure(rows, "impact_tilt_deg"),
+        "soft_contacts": len(soft),
+        "landed_after_soft_contact": sum(row["outcome"] == "landed" for row in soft),
+        "falls_after_contact": sum(row["fall_after_contact"] for row in rows),
+        "motor_off_on_landing": sum(not row["engine_on_at_end"] for row in landings),
+        "post_contact_restarts": sum(row["post_contact_restarts"] for row in rows),
+        "flights_with_restarts": sum(bool(row["post_contact_restarts"]) for row in rows),
+        "powered_after_contact_mean_s": measure(soft, "powered_after_contact_s"),
+        "first_off_after_contact_median_s": measure(soft, "first_off_relative_s", np.median),
+        "last_shutdown_median_relative_s": measure(landings, "last_shutdown_relative_s", np.median),
+        "handover_count": sum(row["handover_time_s"] is not None for row in rows),
+    }
+
+
+def geometry_quantiles(samples):
+    return {
+        "count": len(samples),
+        "statistics": {
+            key: {
+                f"p{p}": float(np.percentile([sample[key] for sample in samples], p))
+                for p in (5, 50, 95)
+            }
+            for key in (samples[0] if samples else {})
+        },
+    }
+
+
+def entry_quantiles(rows, heights=HEIGHTS):
+    result = {}
+    for height in heights:
+        groups = {
+            "all": rows,
+            "landed": [row for row in rows if row["outcome"] == "landed"],
+            "fallen": [row for row in rows if row["fall_after_contact"]],
+        }
+        result[height] = {}
+        for group, data in groups.items():
+            samples = [row["entries"][height] for row in data if height in row["entries"]]
+            result[height][group] = geometry_quantiles(samples)
+    return result
+
+
+def save_bank(path, snapshots, rows, control_hz=10):
+    outcomes = {row["seed"]: row["outcome"] == "landed" for row in rows}
+    seed, height, states = zip(*snapshots, strict=True)
+    np.savez_compressed(
+        path,
+        seeds=seed,
+        control_hz=control_hz,
+        heights=height,
+        success=[outcomes[s] for s in seed],
+        simulation=[s.simulation for s in states],
+        decisions=[s.decisions for s in states],
+        fuel=[s.fuel for s in states],
+        barge_target=[s.barge_target for s in states],
+        wave_frequency=[s.wave_frequency for s in states],
+        wave_phase=[s.wave_phase for s in states],
+        wind_mean=[s.wind_mean if s.wind_mean is not None else np.zeros(2) for s in states],
+        wind_gust=[s.wind_gust if s.wind_gust is not None else np.zeros(2) for s in states],
+        thrust_force=[s.thrust_force for s in states],
+    )
+
+
+def load_bank(path, phase, selected_heights=(), control_hz=10):
+    with np.load(path, allow_pickle=False) as data:
+        if int(data.get("control_hz", 10)) != control_hz:
+            raise ValueError("La banque a été collectée à une autre fréquence.")
+        seeds, heights, success = (data[k] for k in ("seeds", "heights", "success"))
+        if np.any((10000 <= seeds) & (seeds < 10100)):
+            raise ValueError("Le lot contient des graines du contrat.")
+        fields = [
+            data[k]
+            for k in (
+                "simulation",
+                "decisions",
+                "fuel",
+                "barge_target",
+                "wave_frequency",
+                "wave_phase",
+                "wind_mean",
+                "wind_gust",
+                "thrust_force",
+            )
+        ]
+    strata = {}
+    for i, (height, did_land) in enumerate(zip(heights, success, strict=True)):
+        # Le reset standard tire uniformément dans le lot. Répartit les états entre les quatre strates.
+        if selected_heights and height not in selected_heights:
+            continue
+        row = [field[i] for field in fields]
+        if phase == 3:
+            row[-3:-1] = [None, None]
+        strata.setdefault((height, did_land), []).append(ApproachState(*row))
+    if not strata:
+        raise ValueError("Aucun état d'approche aux hauteurs demandées.")
+    size = max(map(len, strata.values()))
+    return tuple(group[i % len(group)] for group in strata.values() for i in range(size))
+
+
+def profile_worker(job):
+    path, seeds, phase, heights, control_hz, dwell_height = job
+    torch.set_num_threads(_TORCH_THREADS)
+    model = PPO.load(path, device="cpu")
+    automatic, snapshots = flights(
+        model,
+        seeds,
+        phase,
+        True,
+        collect=True,
+        heights=heights,
+        control_hz=control_hz,
+        dwell_height=dwell_height,
+    )
+    free, _ = flights(model, seeds, phase, False, control_hz=control_hz, dwell_height=dwell_height)
+    return automatic, free, snapshots
+
+
+def write_json(path, report):
+    text = json.dumps(report, indent=2, ensure_ascii=False)
+    path.write_text(text + "\n", encoding="utf-8")
+
+
+def profile(args):
+    seeds = range(args.start, args.start + args.count)
+    if set(seeds).intersection(CONTRACT_SEEDS):
+        raise ValueError("Le profil d'entraînement utilise des graines indépendantes du contrat.")
+    args.out.mkdir(parents=True, exist_ok=False)
+    heights = tuple(sorted(set((*HEIGHTS, *args.extra_height)), reverse=True))
+    jobs = [
+        (args.checkpoint, seeds[i :: args.jobs], args.phase, heights, args.hz, args.dwell_height)
+        for i in range(args.jobs)
+    ]
+    automatic, free, snapshots = [], [], []
+    with ProcessPoolExecutor(max_workers=args.jobs) as executor:
+        for auto_part, free_part, bank_part in executor.map(profile_worker, jobs):
+            automatic.extend(auto_part)
+            free.extend(free_part)
+            snapshots.extend(bank_part)
+            print(f"{len(automatic)} paires terminées.", flush=True)
+    automatic.sort(key=lambda row: row["seed"])
+    free.sort(key=lambda row: row["seed"])
+    snapshots.sort(key=lambda state: (state[0], -state[1]))
+    write_json(args.out / "flights.json", {"auto": automatic, "free": free})
+    save_bank(args.out / "bank.npz", snapshots, automatic, args.hz)
+    paired_outcomes = Counter(
+        (left["outcome"] == "landed", right["outcome"] == "landed")
+        for left, right in zip(automatic, free, strict=True)
+    )
+    result = {
+        "phase": args.phase,
+        "hz": args.hz,
+        "seeds": [seeds.start, seeds.stop - 1],
+        "auto": summarise(automatic),
+        "free": summarise(free),
+        "entries": entry_quantiles(automatic, heights),
+        "bank_size": len(snapshots),
+        "paired_landings": {
+            "both": paired_outcomes[(True, True)],
+            "auto_only": paired_outcomes[(True, False)],
+            "free_only": paired_outcomes[(False, True)],
+            "neither": paired_outcomes[(False, False)],
+        },
+    }
+    if args.dwell_height is not None:
+        result["below_height_m"] = args.dwell_height
+        result["below_height"] = {
+            motor: {
+                segment: geometry_quantiles(
+                    [sample for row in rows for sample in row["below_height_samples"][segment]]
+                )
+                for segment in ("approach", "after_contact")
+            }
+            for motor, rows in (("auto", automatic), ("free", free))
+        }
+    write_json(args.out / "profile.json", result)
+    print(json.dumps({k: result[k] for k in ("auto", "free", "bank_size")}, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    profiling = commands.add_parser("profile")
+    profiling.add_argument("checkpoint", type=Path)
+    profiling.add_argument("--phase", type=int, choices=THRESHOLDS, default=3)
+    profiling.add_argument("--start", type=int, default=6000)
+    profiling.add_argument("--count", type=int, default=256)
+    profiling.add_argument("--jobs", type=int, default=8)
+    profiling.add_argument("--hz", type=int, choices=(10, 20), default=10)
+    profiling.add_argument("--extra-height", type=float, action="append", default=[])
+    profiling.add_argument("--dwell-height", type=float)
+    profiling.add_argument("--out", type=Path, required=True)
+    testing = commands.add_parser("evaluate")
+    testing.add_argument("checkpoint", type=Path)
+    testing.add_argument("--phase", type=int, choices=THRESHOLDS, default=3)
+    testing.add_argument("--motor", choices=("auto", "free"))
+    testing.add_argument("--approach", type=Path)
+    testing.add_argument("--height", type=float)
+    testing.add_argument("--hz", type=int, choices=(10, 20))
+    testing.add_argument("--no-rcs", action="store_true")
+    testing.add_argument("--landing-rules", choices=("contract", "mathis"))
+    testing.add_argument("--split", choices=("holdout", "contract"), default="holdout")
+    testing.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    if args.command == "profile":
+        if not 1 <= args.jobs <= args.count:
+            parser.error("Nombre de processus incompatible avec le nombre de vols.")
+        if args.dwell_height is not None and (not np.isfinite(args.dwell_height) or args.dwell_height <= 0):
+            parser.error("La hauteur de mesure doit être positive.")
+        profile(args)
+        return
+    torch.set_num_threads(_TORCH_THREADS)
+    model = PPO.load(args.checkpoint, device="cpu")
+    approach_source = args.approach
+    if approach_source is None and getattr(model, "terminal_approach_checkpoint", None):
+        approach_source = BytesIO(model.terminal_approach_checkpoint)
+    approach = PPO.load(approach_source, device="cpu") if approach_source else None
+    if getattr(model, "terminal_specialist", False) and approach is None:
+        parser.error("Le spécialiste exige le checkpoint du pilote d’approche.")
+    handover = getattr(model, "terminal_handover", 4.0) if args.height is None else args.height
+    if not np.isfinite(handover) or handover <= 0:
+        parser.error("La hauteur de relais doit être positive.")
+    auto = getattr(model, "terminal_auto_cut", True) if args.motor is None else args.motor == "auto"
+    seeds = CONTRACT_SEEDS if args.split == "contract" else range(5200, 5260)
+    if args.no_rcs and args.phase != 4:
+        parser.error("Le RCS est disponible en phase 4.")
+    rate = args.hz or getattr(model, "terminal_hz", 10)
+    mathis_landing = (
+        getattr(model, "mathis_landing", False)
+        if args.landing_rules is None
+        else args.landing_rules == "mathis"
+    )
+    rows, _ = flights(
+        model,
+        seeds,
+        args.phase,
+        auto,
+        approach=approach,
+        handover=handover,
+        control_hz=rate,
+        use_rcs=not args.no_rcs,
+        mathis_landing=mathis_landing,
+    )
+    report = {
+        "checkpoint": str(args.checkpoint),
+        "approach": str(args.approach) if args.approach else ("intégré" if approach else None),
+        "phase": args.phase,
+        "split": args.split,
+        "auto_cut": auto,
+        "hz": rate,
+        "rcs_enabled": args.phase == 4 and not args.no_rcs,
+        "landing_rules": "mathis" if mathis_landing else "contract",
+        "handover_height_m": handover if approach is not None else None,
+        **summarise(rows),
+    }
+    if args.split == "contract":
+        report["validated"] = report["success_rate"] >= THRESHOLDS[args.phase]
+    write_json(args.out, {"summary": report, "flights": rows})
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -38,7 +38,7 @@ from rocket_common.tracking import TRACKERS, RunInfo, start_trackers
 from rocket_mathis.config import add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import BATCH, evaluate, play
-from rocket_mathis.networks import ARCHITECTURES, policy_kwargs
+from rocket_mathis.networks import ARCHITECTURES, policy_kwargs, transfer_weights
 
 RUNS_DIR = Path.cwd() / "runs"
 OUTCOMES = ("landed", "hard_landing", "crash", "water", "out_of_bounds", "timeout")
@@ -233,6 +233,9 @@ def main():
     parser.add_argument("--track", choices=TRACKERS, nargs="*", default=list(TRACKERS), help="suivis")
     parser.add_argument("--wandb", choices=["auto", "online", "offline", "disabled"], default="auto")
     parser.add_argument("--name", default=None)
+    parser.add_argument(
+        "--init", default=None, help="repartir d'un modèle (.zip), par exemple celui de la phase précédente"
+    )
     args = parser.parse_args()
 
     torch.set_num_threads(1)  # petits réseaux : 1 thread est 2× plus rapide que la valeur par défaut
@@ -271,6 +274,11 @@ def main():
         flush=True,
     )
     model = make_model(args.algo, train_env, config.gamma, args.seed, args.arch, args.ent_coef, device)
+    if args.init:  # transfert : les entrées nouvelles pour ce modèle partent de poids nuls
+        widened = transfer_weights(model.__class__.load(args.init, device=device).policy, model.policy)
+        print(
+            f"poids repris de {args.init} (couches élargies : {', '.join(widened) or 'aucune'})", flush=True
+        )
     writers = [HumanOutputFormat(sys.stdout), *(t.writer() for t in trackers)]
     model.set_logger(Logger(folder=None, output_formats=writers))
     callbacks = CallbackList(

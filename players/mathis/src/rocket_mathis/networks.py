@@ -95,6 +95,30 @@ def policy_kwargs(arch: str) -> dict:
     return copy.deepcopy(ARCHITECTURES[arch])
 
 
+def transfer_weights(source: nn.Module, target: nn.Module) -> list[str]:
+    """Copie les poids d'un modèle d'une phase précédente dans celui d'une phase qui observe plus.
+
+    Les nouvelles observations sont ajoutées à la fin de chaque groupe (et de l'observation pour
+    `mlp`) : seule la première couche qui les lit s'élargit. Ses colonnes connues sont copiées, les
+    nouvelles mises à 0. Le modèle transféré agit donc exactement comme l'ancien tant qu'il n'a pas
+    appris à se servir des nouvelles entrées. Rend les noms des couches élargies.
+    """
+    old, new = source.state_dict(), target.state_dict()
+    widened = []
+    for name, value in new.items():
+        before = old[name]
+        if before.shape == value.shape:
+            new[name] = before.clone()
+        elif value.dim() == 2 and value.shape[0] == before.shape[0] and value.shape[1] > before.shape[1]:
+            new[name] = torch.zeros_like(value)
+            new[name][:, : before.shape[1]] = before
+            widened.append(name)
+        else:
+            raise ValueError(f"{name} : {tuple(before.shape)} → {tuple(value.shape)}, transfert impossible")
+    target.load_state_dict(new)
+    return widened
+
+
 def count_parameters(module: nn.Module) -> int:
     return sum(p.numel() for p in module.parameters())
 

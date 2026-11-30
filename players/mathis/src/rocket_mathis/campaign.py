@@ -8,6 +8,7 @@
     uv run python -m rocket_mathis.campaign phase2-graines --jobs 4 --n-envs 8   # 1/kg sur 4 graines
     uv run python -m rocket_mathis.campaign phase3 --jobs 4 --n-envs 8   # vagues, 4 graines
     uv run python -m rocket_mathis.campaign phase3-vagues --jobs 4 --n-envs 8   # + curriculum sur les vagues
+    uv run python -m rocket_mathis.campaign phase3-transfert --jobs 4 --n-envs 8   # depuis la phase 2
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
@@ -83,6 +84,7 @@ class Run:
 
 
 PPO_STEPS = 1_500_000
+PHASE2_MODEL = Path(__file__).resolve().parents[2] / "models" / "ppo-grouped-phase2.zip"
 OFF_POLICY_STEPS = 1_000_000
 
 SUITES: dict[str, list[Config]] = {
@@ -119,6 +121,12 @@ SUITES: dict[str, list[Config]] = {
     ],
     # Phase 3 : les vagues grandissent avec le curriculum (0 au départ facile → contrat).
     "phase3-vagues": [Config("vagues", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=3)],
+    # Phase 3 : repartir du modèle de phase 2 (71 % sans réentraînement), entrées du pont à 0.
+    "phase3-transfert": [
+        Config(
+            "depuis-phase2", "ppo", "grouped", 3_000_000, ("--init", str(PHASE2_MODEL)), (0, 1, 2, 3), phase=3
+        )
+    ],
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
 

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 from stable_baselines3.common.vec_env import DummyVecEnv
@@ -94,3 +95,29 @@ def test_contract_eval_logs_and_saves_the_best_model(tmp_path):
     assert len(evals) == 2 and callback._seed == 1_000_006  # 3 vols par évaluation, graines neuves
     assert all(row["eval/mean_ep_length"] >= 1 for row in evals)
     assert (tmp_path / "best_model.zip").exists()
+
+
+@pytest.mark.parametrize("arch", list(ARCHITECTURES))
+def test_transfer_from_phase2_acts_the_same(arch):
+    """Modèle de phase 2 (27 entrées) → phase 3 (32) : mêmes actions, quelles que soient les
+    observations du pont, tant que le nouveau modèle n'a rien appris."""
+    from rocket_mathis.networks import transfer_weights
+
+    old = make_model(
+        "ppo", DummyVecEnv([lambda: RocketLandingEnv(EnvConfig(phase=2))]), 0.998, 0, arch, 0.0, "cpu"
+    )
+    new = make_model(
+        "ppo", DummyVecEnv([lambda: RocketLandingEnv(EnvConfig(phase=3))]), 0.998, 1, arch, 0.0, "cpu"
+    )
+    widened = transfer_weights(old.policy, new.policy)
+    # seule la première couche qui lit les entrées s'élargit (politique et valeur pour mlp, l'encodeur
+    # « contexte » pour grouped, partagé par la politique et la valeur)
+    suffix = "net.0.weight" if arch == "mlp" else "encoders.contexte.0.weight"
+    assert widened and all(name.endswith(suffix) for name in widened)
+    obs = torch.randn(64, 32).numpy()
+    np.testing.assert_allclose(
+        new.predict(obs, deterministic=True)[0], old.predict(obs[:, :27], deterministic=True)[0], atol=1e-5
+    )
+    values_new = new.policy.predict_values(torch.as_tensor(obs))
+    values_old = old.policy.predict_values(torch.as_tensor(obs[:, :27]))
+    np.testing.assert_allclose(values_new.detach().numpy(), values_old.detach().numpy(), atol=1e-4)

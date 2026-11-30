@@ -20,7 +20,8 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 1 | 100 % | 1,02 m | −0,60 m/s | 2,3° | — |
 | 2 (RCS, 80 kg) | 100 % | 1,52 m | −0,76 m/s | 2,0° | 32,8 kg |
 | 2, un seul allumage | 95 % | 1,67 m | −1,05 m/s | 2,6° | 41,4 kg |
-| 3 (vagues, 50 kg), un seul allumage | 78 % | 2,0 m | −1,16 m/s | 2,9° | 14,1 kg |
+| 2 (50 kg), un seul allumage, vitesse latérale annulée près du pont | 96 % | 2,29 m | −1,01 m/s | 1,9° | 14,4 kg |
+| 3 (vagues, 50 kg), idem, aligné sur le pont | 90 % | 2,34 m | −1,01 m/s | 2,1° | 14,3 kg |
 
 ## Avancement de l'environnement
 
@@ -35,7 +36,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | ✅ PPO à 96 % (contrat v2 : 50 kg, RCS) |
 | 8 | Moteur, RCS et barge en actionneurs MuJoCo : simulation ×3,5 à ×4,7 | ✅ entraînement PPO ×1,4 |
 | 9 | Évaluations jouées en lot, lecture des contacts accélérée | ✅ entraînement PPO ×2,3 (×3 depuis l'étape 7) |
-| 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | 🟡 PD à 78 %, seuil 80 % |
+| 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | ✅ PD à 90 %, seuil 80 % ; PPO à faire |
 
 ## Journal visuel
 
@@ -233,14 +234,21 @@ Contrat : le pont monte et descend de ± 0,5 m (période 8 s) et bascule de ± 3
 
 **PD** (100 graines du contrat, 50 kg, RCS) :
 
-| PD | Phase 2 | Phase 3 | Phase 3, aligné sur le pont sous 3 m |
-|---|---|---|---|
-| À impulsions | 81 % | 72 % | 76 % |
-| Un seul allumage | 87 % | 68 % | **78 %** |
+| PD | Phase 2 | Phase 3 | + aligné sur le pont | + vitesse latérale annulée près du pont |
+|---|---|---|---|---|
+| À impulsions | 81 % | 72 % | 73 % | — |
+| Un seul allumage | 87 % | 68 % | 78 % | **96 %** (phase 2) · **90 %** (phase 3) |
 
-- Les échecs du PD à un seul allumage sont presque tous des basculements après le contact (inclinaison > 60°, compté « hors zone »). Ceux qui basculent touchent avec 4,6° d'inclinaison par rapport au pont, ceux qui se posent avec 2,8° : le PD visait la verticale, alors que le pont penche jusqu'à 4,2°. Il vise maintenant la normale du pont dans les 3 derniers mètres (`deck_align_height`, de 0 à 6 m essayés).
-- Durcir l'attitude (`attitude_freq` 3,5) ou adoucir l'approche latérale plus tôt (`fade_height` 20 m) fait pire, en phase 2 comme en phase 3.
-- **78 % reste sous le seuil de 80 %.** Le contrat v2 demande qu'un PD simple valide chaque phase. Soit on améliore encore le contact (la fusée touche en tournant encore à ~0,4 rad/s), soit on propose 75 % pour la phase 3.
+Comment on en est arrivé là :
+
+1. **Diagnostic** : presque tous les échecs du PD à un seul allumage sont des fusées qui touchent puis basculent (inclinaison > 60°, compté « hors zone »). Au contact, elles arrivent plus inclinées par rapport au pont que celles qui se posent (4,6° contre 2,8°), avec deux fois plus de vitesse latérale (1,0 contre 0,6 m/s) et de rotation (0,27 contre 0,14 rad/s).
+2. **S'aligner sur le pont** (`deck_align_height`) : sous 5 m, le PD vise la normale du pont et non plus la verticale, car le pont penche jusqu'à 4,2°. L'inclinaison relative au contact tombe à 1,8°.
+3. **Annuler la vitesse latérale près du pont** (`settle_height`) : le PD visait encore une vitesse vers le centre du pont au moment de toucher, 0,6 m/s par mètre d'écart. Sous 35 m, cette consigne décroît jusqu'à 0. Mieux vaut toucher à 2 m du centre sans glisser que viser le centre en glissant. Ça profite aussi à la phase 2 (87 → 96 %).
+4. **Réglages choisis sur d'autres graines** (20 000 à 20 199, 200 vols), jamais sur celles du contrat, qui ne servent qu'au score final. Optimum net à 30-35 m : en dessous la fusée glisse encore au contact, au-dessus elle n'atteint plus le pont (de 85 à 98 % en phase 2, 68 à 89 % en phase 3, entre 0 et 60 m). L'alignement donne un plateau entre 3 et 8 m. Durcir l'attitude ou adoucir l'approche plus tôt (`fade_height`) fait pire.
+
+Le PD à impulsions reste à 73 % : ses échecs sont des atterrissages durs (24), un autre problème (il rallume près du pont) que ces deux corrections ne touchent pas. Le PD de référence de la phase 3 est donc celui à un seul allumage : **phase 3 validée par un PD simple (90 % ≥ 80 %)**, comme le demande le contrat v2.
+
+Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

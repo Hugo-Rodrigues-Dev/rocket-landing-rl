@@ -33,7 +33,7 @@ class PDController:
         max_horizontal_accel=2.5,  # m/s², soit environ 14° d'inclinaison
         attitude_freq=2.5,  # rad/s
         attitude_damping=0.9,
-        deck_align_height=3.0,  # m, phase 3 : s'aligner sur le pont sous cette hauteur (0 = jamais)
+        deck_align_height=5.0,  # m, phase 3 : s'aligner sur le pont sous cette hauteur (0 = jamais)
     ):
         self.config = config or EnvConfig()
         self._pulse = 0.0  # accumulateur de la modulation (phase 2)
@@ -157,6 +157,7 @@ class SingleBurnController(PDController):
         lateral_accel=3.0,  # m/s², accélération horizontale maximale pendant le brûlage
         attitude_delay=3.0,  # s, marge pour réorienter la fusée après l'allumage
         fade_height=10.0,  # m, l'accélération horizontale diminue sous cette hauteur
+        settle_height=35.0,  # m, sous cette hauteur la vitesse horizontale visée tend vers 0 (0 = jamais)
         **gains,
     ):
         super().__init__(config, **gains)
@@ -165,6 +166,7 @@ class SingleBurnController(PDController):
         self.lateral_accel = lateral_accel
         self.attitude_delay = attitude_delay
         self.fade_height = fade_height
+        self.settle_height = settle_height
         self._lit = False
         self._touched = False
 
@@ -198,7 +200,10 @@ class SingleBurnController(PDController):
         az = max(speed**2 - self.touchdown_speed**2, 0.0) / (2 * height)
 
         # horizontal, adouci près du pont pour toucher bien droit
-        a_xy = 1.2 * (self.lateral_velocity(dp[:2]) - dv[:2])  # rejoindre la vitesse visée en ~1 s
+        v_xy = self.lateral_velocity(dp[:2])
+        if self.settle_height > 0:  # près du pont : toucher sans vitesse latérale plutôt qu'au centre
+            v_xy *= np.clip(dp[2] / self.settle_height, 0.0, 1.0)
+        a_xy = 1.2 * (v_xy - dv[:2])  # rejoindre la vitesse visée en ~1 s
         max_accel = self.lateral_accel * np.clip(dp[2] / self.fade_height, 0.2, 1.0)
         norm = np.linalg.norm(a_xy)
         if norm > max_accel:

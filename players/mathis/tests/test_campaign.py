@@ -67,3 +67,12 @@ def test_phase3_suite_is_end_to_end_ppo_on_four_seeds():
     runs = campaign.plan("phase3", None, 1.0)
     assert [r.name for r in runs] == [f"phase3-base-s{s}" for s in range(4)]
     assert all(r.config.phase == 3 and r.config.algo == "ppo" for r in runs)
+
+
+def test_phase3_waves_suite_uses_the_wave_curriculum():
+    from rocket_mathis import campaign
+
+    runs = campaign.plan("phase3-vagues", None, 1.0)
+    assert [r.name for r in runs] == [f"phase3-vagues-vagues-s{s}" for s in range(4)]
+    assert "wave_curriculum=false" not in runs[0].command(8)
+    assert "wave_curriculum=false" in campaign.plan("phase3", None, 1.0)[0].command(8)

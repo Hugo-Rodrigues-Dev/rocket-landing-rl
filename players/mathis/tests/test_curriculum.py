@@ -19,7 +19,7 @@ def test_difficulty_bounds():
 def test_difficulty_only_changes_the_start():
     full, half = EnvConfig(phase=1), EnvConfig(phase=1).at_difficulty(0.5)
     changed = {k for k in full.__dataclass_fields__ if getattr(full, k) != getattr(half, k)}
-    assert changed <= set(EASY_START)
+    assert changed <= set(EASY_START) | {"wave_heave", "wave_tilt_deg"}  # vagues : phase 3
     assert half.altitude == pytest.approx(((2 + 80) / 2, (6 + 120) / 2))
 
 
@@ -126,3 +126,20 @@ def test_curriculum_judged_on_deterministic_flights():
     model.num_timesteps = 1_000
     cb.on_step()
     assert cb.difficulty == 0.6  # … mais les vols déterministes se posent
+
+
+def test_waves_grow_with_difficulty():
+    """Phase 3 : pont calme au départ facile, vagues du contrat au niveau 1 et à l'évaluation."""
+    full = EnvConfig(phase=3)
+    env = RocketLandingEnv(full)
+    amplitudes = {}
+    for d in (0.0, 0.5, 1.0):
+        env.set_difficulty(d)
+        env.reset(seed=0)
+        amplitudes[d] = env._waves[:, 0].copy()
+    assert not amplitudes[0.0].any()
+    np.testing.assert_allclose(amplitudes[0.5], amplitudes[1.0] / 2)
+    np.testing.assert_allclose(amplitudes[1.0], [0.5, np.radians(3), np.radians(3)])
+    assert full.at_difficulty(0.0).contract().wave_heave == 0.5  # l'évaluation garde les vraies vagues
+    fixed = EnvConfig(phase=3, wave_curriculum=False).at_difficulty(0.0)
+    assert fixed.wave_heave == 0.5 and fixed.wave_tilt_deg == 3.0  # mesure de départ (campagne phase3)

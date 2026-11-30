@@ -34,6 +34,7 @@ AGENT_FIELDS = {
     "hard_landing_slope",
     "heading_frame",
     "rcs_phase",  # actionneurs disponibles : fixent la taille des actions, donc le modèle
+    "wave_curriculum",
 }
 
 
@@ -83,6 +84,11 @@ class EnvConfig:
     wave_heave_period: float = 8.0  # s
     wave_tilt_deg: float = 3.0  # amplitude en roulis et en tangage
     wave_tilt_period: tuple[float, float] = (6.0, 10.0)  # s, tirée au hasard pour chaque axe
+    # Curriculum (choix de l'agent) : l'amplitude des vagues grandit avec la difficulté, de 0 au
+    # départ facile jusqu'au contrat. Sans cela, PPO restait bloqué au niveau 0,2-0,3 : à quelques
+    # mètres d'un pont qui monte et penche, sans vol stationnaire possible, le départ « facile »
+    # ne l'était plus.
+    wave_curriculum: bool = True
 
     # Fins d'épisode. Le moteur s'éteint au premier contact d'un pied, comme le Falcon 9.
     landed_speed: float = 0.2  # m/s
@@ -172,7 +178,8 @@ class EnvConfig:
         return np.array([vx, vy, vz])
 
     def at_difficulty(self, difficulty: float) -> "EnvConfig":
-        """Départ interpolé entre EASY_START (0) et ce config (1). Seul le départ change."""
+        """Départ interpolé entre EASY_START (0) et ce config (1). Seuls le départ et, avec
+        wave_curriculum, l'amplitude des vagues (0 → contrat) changent."""
         d = min(max(difficulty, 0.0), 1.0)
 
         def mix(easy, full):
@@ -180,7 +187,10 @@ class EnvConfig:
                 return tuple(e + d * (f - e) for e, f in zip(easy, full, strict=True))
             return easy + d * (full - easy)
 
-        return replace(self, **{k: mix(v, getattr(self, k)) for k, v in EASY_START.items()})
+        easy = dict(EASY_START)
+        if self.wave_curriculum:
+            easy |= {"wave_heave": 0.0, "wave_tilt_deg": 0.0}
+        return replace(self, **{k: mix(v, getattr(self, k)) for k, v in easy.items()})
 
     def contract(self) -> "EnvConfig":
         """La tâche du contrat (départs, barge, fins d'épisode, temps), avec les choix de l'agent

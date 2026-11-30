@@ -7,6 +7,7 @@
     uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 8   # coût du carburant, phase 2
     uv run python -m rocket_mathis.campaign phase2-graines --jobs 4 --n-envs 8   # 1/kg sur 4 graines
     uv run python -m rocket_mathis.campaign phase3 --jobs 4 --n-envs 8   # vagues, 4 graines
+    uv run python -m rocket_mathis.campaign phase3-vagues --jobs 4 --n-envs 8   # + curriculum sur les vagues
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
@@ -111,8 +112,13 @@ SUITES: dict[str, list[Config]] = {
     # Le meilleur poids de « phase2 » (1/kg, la valeur par défaut) sur quatre graines : les 96 %
     # d'une seule graine tiennent-ils ? Relancé aussi sur la graine 0 avec la simulation de l'étape 8.
     "phase2-graines": [Config("carburant-1", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=2)],
-    # Phase 3 (vagues) : PPO de bout en bout, réglages de la phase 2 inchangés. Mesure de départ.
-    "phase3": [Config("base", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=3)],
+    # Phase 3 (vagues) : PPO de bout en bout, réglages de la phase 2 inchangés, vagues du contrat
+    # dès le départ facile. Mesure de départ (lancée avant wave_curriculum, qui vaut True par défaut).
+    "phase3": [
+        Config("base", "ppo", "grouped", 3_000_000, ("--set", "wave_curriculum=false"), (0, 1, 2, 3), phase=3)
+    ],
+    # Phase 3 : les vagues grandissent avec le curriculum (0 au départ facile → contrat).
+    "phase3-vagues": [Config("vagues", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=3)],
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
 

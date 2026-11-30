@@ -268,9 +268,11 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 | Modèle de phase 2, sans réentraînement | **71 %** |
 | `phase3-transfert` : curriculum reparti du niveau 0 | 42 % ± 14 % (60, 40, 40, 27 %) |
 | `phase3-transfert-n1` : curriculum au niveau 1 dès le départ (`--curriculum-start 1`) | 38 % ± 9 % (37, 51, 32, 31 %) |
+| `phase3-transfert-critique` : idem, critique échauffé 300 000 pas la politique figée (`--critic-warmup`), puis `--lr 1e-4` | 71 % ± 0 % : le meilleur modèle est, pour les 4 graines, celui de l'échauffement (la politique de phase 2 inchangée) |
 
 - Réentraîner fait **perdre** ce que le modèle savait : de 71 % à ~40 %, que le curriculum reparte du niveau 0 ou non. L'oubli ne vient donc pas des départs faciles, mais du réentraînement PPO lui-même.
 - Suspect principal : le critique (la valeur estimée de chaque situation) n'a jamais vu de vagues. Ses premières estimations sont fausses, et les avantages calculés avec elles poussent la politique dans le mauvais sens avant qu'il ne se corrige.
+- Échauffer le critique limite l'oubli (évaluations jusqu'à 60-70 % au lieu de ~40 %), mais aucune politique réentraînée ne fait mieux, en retour moyen sur 20 vols, que la politique de départ : le meilleur modèle retenu est partout celui d'avant le réentraînement, à 71 %. **En phase 3, PPO n'a donc encore rien appris au-delà du modèle de phase 2.**
 
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 

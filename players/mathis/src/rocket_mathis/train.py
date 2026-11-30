@@ -39,6 +39,7 @@ from rocket_common.tracking import TRACKERS, RunInfo, start_trackers
 from rocket_mathis.config import add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import BATCH, evaluate, play
+from rocket_mathis.jumpstart import JumpStart
 from rocket_mathis.networks import ARCHITECTURES, policy_kwargs, transfer_weights
 
 RUNS_DIR = Path.cwd() / "runs"
@@ -259,6 +260,11 @@ def main():
         "--init", default=None, help="repartir d'un modèle (.zip), par exemple celui de la phase précédente"
     )
     parser.add_argument(
+        "--jump-start",
+        action="store_true",
+        help="le PD pilote le début des épisodes, sa part diminue avec le curriculum (jumpstart.py)",
+    )
+    parser.add_argument(
         "--critic-warmup",
         type=int,
         default=0,
@@ -292,9 +298,14 @@ def main():
     )
     trackers = start_trackers(args.track, info, RUNS_DIR, wandb=args.wandb)
 
+    def training_env():
+        """Environnement d'entraînement : avec --jump-start, le PD pilote le début des épisodes."""
+        env = RocketLandingEnv(config)
+        return JumpStart(env) if args.jump_start else env
+
     def make_env(rank: int):
         def _init():
-            return Monitor(RocketLandingEnv(config))
+            return Monitor(training_env())
 
         return _init
 
@@ -320,7 +331,7 @@ def main():
         [
             CurriculumCallback(
                 enabled=not args.no_curriculum,
-                judge_envs=[RocketLandingEnv(config) for _ in range(BATCH)],
+                judge_envs=[training_env() for _ in range(BATCH)],
                 start=args.curriculum_start,
             ),
             # départs du contrat, graines d'entraînement : jamais celles de l'évaluation finale

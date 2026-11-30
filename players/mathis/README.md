@@ -274,6 +274,16 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 - Suspect principal : le critique (la valeur estimée de chaque situation) n'a jamais vu de vagues. Ses premières estimations sont fausses, et les avantages calculés avec elles poussent la politique dans le mauvais sens avant qu'il ne se corrige.
 - Échauffer le critique limite l'oubli (évaluations jusqu'à 60-70 % au lieu de ~40 %), mais aucune politique réentraînée ne fait mieux, en retour moyen sur 20 vols, que la politique de départ : le meilleur modèle retenu est partout celui d'avant le réentraînement, à 71 %. **En phase 3, PPO n'a donc encore rien appris au-delà du modèle de phase 2.**
 
+**Jump start** ([`jumpstart.py`](src/rocket_mathis/jumpstart.py), `--jump-start`, d'après [Uchendu et al. 2023](https://proceedings.mlr.press/v202/uchendu23a.html) et [Jiang et al. 2024](https://arxiv.org/html/2407.15083v1), ce dernier sur l'atterrissage de fusée). Le PD pilote le début de chaque épisode d'entraînement, jusqu'à une altitude de passation tirée entre un plancher et 130 m ; le plancher monte avec le curriculum (3 m au niveau 0, plus de PD au niveau 1). Les départs et les vagues sont ceux du contrat dès le début, et PPO apprend dans des états qu'un vrai vol traverse, au lieu des départs artificiels à quelques mètres du pont. Les décisions du PD ne sont pas dans les données de PPO, et l'évaluation se fait sans lui.
+
+| Campagne `phase3-jumpstart` (PPO depuis zéro, 4 graines, 3 M de pas) | Réussite au contrat |
+|---|---|
+| Graines 0, 1, 2, 3 | 44, 58, 42, 60 % |
+| Moyenne | **51 % ± 9 %** (contre 17 % avec le curriculum de départ) |
+
+- Trois fois mieux que PPO depuis zéro avec le curriculum de départ : c'est le meilleur résultat d'un agent entraîné en phase 3. Il reste sous les 71 % du modèle de phase 2 non réentraîné et sous le seuil de 80 %.
+- Le curriculum avance peu (niveau 0 à 0,6) : à un niveau donné, il faut réussir 80 % des vols, y compris ceux où l'agent reprend la main à 3 m, en plein freinage du PD sur un pont qui bouge. Ces passations basses sont peut-être plus dures qu'un vol entier.
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.

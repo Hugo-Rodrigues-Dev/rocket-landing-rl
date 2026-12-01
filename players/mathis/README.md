@@ -284,6 +284,13 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 - Trois fois mieux que PPO depuis zéro avec le curriculum de départ : c'est le meilleur résultat d'un agent entraîné en phase 3. Il reste sous les 71 % du modèle de phase 2 non réentraîné et sous le seuil de 80 %.
 - Le curriculum avance peu (niveau 0 à 0,6) : à un niveau donné, il faut réussir 80 % des vols, y compris ceux où l'agent reprend la main à 3 m, en plein freinage du PD sur un pont qui bouge. Ces passations basses sont peut-être plus dures qu'un vol entier.
 
+| Campagne `phase3-jumpstart-transfert` (jump start depuis le modèle de phase 2, passation au plus bas à 10 m) | Réussite au contrat |
+|---|---|
+| Graines 0, 1, 2, 3 | 37, 56, 32, 46 % |
+| Moyenne | **43 % ± 10 %** |
+
+- Le jump start n'empêche pas l'oubli : le modèle part de 71 % et finit vers 40 %, comme les autres transferts. Le curriculum reste au niveau 0-0,1.
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.

@@ -9,6 +9,7 @@ from math import isfinite, log
 from pathlib import Path
 from shutil import copyfile
 from statistics import median
+from time import monotonic
 
 import numpy as np
 import torch
@@ -38,6 +39,8 @@ DIRECT_ALGORITHMS = (*ALGORITHMS, *CONTRIB_ALGORITHMS)
 PROMOTION_SCORE = 16
 FULL_CHECK_INTERVAL = 16
 REPLAY_WARMUP_STEPS = 4096
+NIGHT_LOW_SCORE = 5
+NIGHT_LOW_LIMIT = 3
 
 
 # Permet de reprendre l'apprentissage de SAC avec des réglages distincts pour l'acteur.
@@ -180,9 +183,9 @@ def _enable_sac_auto_alpha(model, initial_alpha):
     model.ent_coef_optimizer = torch.optim.Adam([model.log_ent_coef], lr=model.lr_schedule(1))
 
 
-# Reprend un PPO en initialisant à zéro les poids des nouvelles mesures.
-def _resume_ppo(path, env, **overrides):
-    model = PPO.load(path, device="cpu", **overrides)
+# Reprend un agent en initialisant à zéro les poids des nouvelles mesures.
+def _resume_with_observations(algorithm, path, env, **overrides):
+    model = algorithm.load(path, device="cpu", **overrides)
     if model.observation_space.shape == env.observation_space.shape:
         model.set_env(env)
         return model
@@ -192,24 +195,34 @@ def _resume_ppo(path, env, **overrides):
         old_size in (DIRECT_FEATURES + 1, DIRECT_FEATURES + 2) and new_size == DIRECT_FEATURES + 3
     )
     if not compatible:
-        raise ValueError("La reprise attend un PPO direct compatible avec les mesures de la phase.")
+        raise ValueError("La reprise attend un agent direct compatible avec les mesures de la phase.")
 
     weights = model.policy.state_dict()
     model.observation_space = env.observation_space
     model.set_env(env)
-    # Reconstruit le réseau, le tampon PPO et l'optimiseur pour les nouvelles dimensions.
+    # Reconstruit les réseaux, les optimiseurs et les tampons pour les nouvelles dimensions.
     model._setup_model()
+    action_size = env.action_space.shape[0]
     for name, target in model.policy.state_dict().items():
         source = weights[name]
         if source.shape != target.shape:
+            # Les critiques hors politique concatènent les actions après les observations.
+            split = old_size
             if old_size == DIRECT_FEATURES + 1 and new_size == DIRECT_FEATURES + 3:
                 # Un ancien PPO de phase 2 avait le carburant juste après les entrées historiques.
-                prefix = torch.nn.functional.pad(source[:, :DIRECT_FEATURES], (0, 2))
-                weights[name] = torch.cat((prefix, source[:, DIRECT_FEATURES:]), dim=1)
-            else:
-                weights[name] = torch.nn.functional.pad(source, (0, new_size - old_size))
+                split = DIRECT_FEATURES
+            expected_widths = (old_size, old_size + action_size)
+            if source.ndim != 2 or source.shape[1] not in expected_widths:
+                raise ValueError(f"Entrée réseau incompatible avec le transfert : {name}")
+            prefix = torch.nn.functional.pad(source[:, :split], (0, new_size - old_size))
+            weights[name] = torch.cat((prefix, source[:, split:]), dim=1)
     model.policy.load_state_dict(weights)
     return model
+
+
+# Garde le point d'entrée PPO utilisé par les transferts existants.
+def _resume_ppo(path, env, **overrides):
+    return _resume_with_observations(PPO, path, env, **overrides)
 
 
 # Joue le réseau déterministe, sans modifier ses commandes en fonction d'un pilote externe.
@@ -325,7 +338,7 @@ def _save_history(directory, history):
 # Restaure les réseaux et optimiseurs sans remettre à zéro le budget déjà consommé.
 def _restore_off_policy(model, env, path, seed):
     overrides = {}
-    if model.n_steps > 1:
+    if getattr(model, "n_steps", 1) > 1:
         overrides.update(replay_buffer_class=None, replay_buffer_kwargs={})
     restored = type(model).load(path, env=env, device="cpu", seed=seed, **overrides)
     restored.num_timesteps = model.num_timesteps
@@ -336,6 +349,28 @@ def _restore_off_policy(model, env, path, seed):
 # Classe les sauvegardes sur le même lot de départs complets.
 def _full_score(report):
     return report["landed"], report["deck_contacts"], -report["median_final_distance_m"]
+
+
+# Archive le candidat exact avant de le transmettre à la phase suivante.
+def _night_validation(model, args):
+    phase = PHASES[args.phase]
+    report = evaluate_model(model, len(LEVELS) - 1, OFFICIAL_SEEDS, phase=args.phase)
+    name = f"official-{model.num_timesteps}"
+    _save_checkpoint(model, args.out, name)
+    report.update(phase=args.phase, model_steps=model.num_timesteps, checkpoint=f"{name}.zip")
+    report_text = json.dumps(report, indent=2) + "\n"
+    (args.out / f"{name}.json").write_text(report_text, encoding="utf-8")
+    best_report = args.out / "best-official.json"
+    previous = json.loads(best_report.read_text(encoding="utf-8")) if best_report.is_file() else None
+    if previous is None or _full_score(report) > _full_score(previous):
+        pending = args.out / "best-official-in-progress.json"
+        pending.write_text(report_text, encoding="utf-8")
+        _publish_file(pending, best_report)
+    print(f"Phase {args.phase}, contrôle officiel : {report['landed']}/100.", flush=True)
+    if report["landed"] >= phase.success_threshold:
+        _save_checkpoint(model, args.out, "validated")
+        return args.out / "validated.zip"
+    return None
 
 
 # Progresse de palier quand le réseau réussit 16 poses sur 20 en développement.
@@ -373,10 +408,12 @@ def train(args):
         if reward_steps is not None:
             # Le ZIP mémorise la classe de rejeu. Laisse SB3 choisir celle du nouvel horizon.
             overrides.update(n_steps=reward_steps, replay_buffer_class=None, replay_buffer_kwargs={})
+        algorithm = {"sac": DirectSAC, "td3": DirectTD3}.get(args.algo) or get_algorithm(args.algo)
         if args.algo == "ppo" and (args.phase == 2 or args.observe_deck_velocity):
             model = _resume_ppo(args.resume, env, seed=args.seed, **overrides)
+        elif args.phase == 2:
+            model = _resume_with_observations(algorithm, args.resume, env, seed=args.seed, **overrides)
         else:
-            algorithm = {"sac": DirectSAC, "td3": DirectTD3}.get(args.algo) or get_algorithm(args.algo)
             model = algorithm.load(args.resume, env=env, device="cpu", seed=args.seed, **overrides)
         if args.algo == "sac":
             model.policy_warmup = args.sac_policy_warmup
@@ -430,6 +467,7 @@ def train(args):
         "full_check_interval": args.full_check_interval,
         "min_full_score": args.min_full_score,
         "full_recoveries": args.full_recoveries,
+        "night_hours": args.night_hours,
         "sac_ent_coef": model.ent_coef if args.algo == "sac" else None,
         "sac_policy_warmup": args.sac_policy_warmup,
         "contact_focus": args.contact_focus,
@@ -459,7 +497,9 @@ def train(args):
     best_full_stage = (env.level, env.blend)
     failed_full_checks = 0
     recoveries = 0
-    if args.full_recoveries or (args.resume and monitor_full and args.algo in ("ppo", "trpo")):
+    if args.full_recoveries or (
+        args.resume and monitor_full and (args.night_hours or args.algo in ("ppo", "trpo"))
+    ):
         baseline = evaluate_model(
             model, len(LEVELS) - 1, PHASES[args.phase].development_seeds, phase=args.phase
         )
@@ -468,12 +508,18 @@ def train(args):
         _save_best_full(model, args)
     candidate_saved = False
     consecutive_passes = 0
+    low_checks = eligible_checks = 0
+    last_validation = -3
+    validated = None
     blocks = (
         repeat(args.block)
         if args.continuous
         else (min(args.block, remaining) for remaining in range(args.steps, 0, -args.block))
     )
     for index, block in enumerate(blocks, start=1):
+        if args.night_hours and monotonic() >= args.night_deadline:
+            print("Durée de nuit atteinte. Les sauvegardes sont disponibles.", flush=True)
+            break
         model.learn(total_timesteps=block, reset_num_timesteps=False)
         result = evaluate_model(
             model,
@@ -557,6 +603,44 @@ def train(args):
                     f"{development['landed']}/20 poses, {development['deck_contacts']} contacts",
                     flush=True,
                 )
+                if args.night_hours:
+                    # Aux premiers paliers, les départs hauts mesurent le transfert sans sanctionner l'agent.
+                    at_target = env.level == target_level and env.blend == 1
+                    monitored_score = development["landed"] if at_target else result["landed"]
+                    low_checks = low_checks + 1 if monitored_score <= NIGHT_LOW_SCORE else 0
+                    metrics["low_checks"] = low_checks
+                    if low_checks:
+                        print(
+                            f"Contrôle faible : {monitored_score}/20 ({low_checks}/{NIGHT_LOW_LIMIT}).",
+                            flush=True,
+                        )
+                        if low_checks == NIGHT_LOW_LIMIT:
+                            print("Arrêt de nuit. La meilleure sauvegarde est conservée.", flush=True)
+                            break
+                        checkpoint = args.out / ("best-full.zip" if at_target else "best.zip")
+                        recovery_seed = (args.seed + index) % 1000
+                        if args.algo in ("sac", "td3", "tqc"):
+                            model = _restore_off_policy(model, env, checkpoint, recovery_seed)
+                        else:
+                            recovered = type(model).load(
+                                checkpoint, env=env, device="cpu", seed=recovery_seed
+                            )
+                            recovered.num_timesteps = model.num_timesteps
+                            model = recovered
+                        _save_checkpoint(model, args.out, "latest")
+                        eligible_checks = consecutive_passes = 0
+                        metrics["recovery_seed"] = recovery_seed
+                        _save_history(args.out, history)
+                        continue
+
+                    phase = PHASES[args.phase]
+                    required = (phase.success_threshold * len(phase.development_seeds) + 99) // 100
+                    eligible_checks = eligible_checks + 1 if development["landed"] >= required else 0
+                    if eligible_checks >= 2 and index >= last_validation + 3:
+                        last_validation = index
+                        validated = _night_validation(model, args)
+                        if validated is not None:
+                            break
                 below_floor = args.min_full_score is not None and development["landed"] < args.min_full_score
                 failed_full_checks = failed_full_checks + 1 if below_floor else 0
                 allowed_failures = 2 if args.full_recoveries else 1
@@ -584,14 +668,46 @@ def train(args):
             consecutive_passes = 0
             if env.blend < 1:
                 env.blend = 1.0
+                low_checks = 0
             elif env.level < target_level:
                 if args.braking or env.reference:
                     model.save(args.out / f"passed-level-{env.level}.zip")
                 env.level += 1
                 env.blend = 0.5 if args.bridge else 1.0
+                low_checks = 0
         _save_history(args.out, history)
     model.save(args.out / "final.zip")
     _save_history(args.out, history)
+    return validated
+
+
+# Une seule durée couvre toute la suite de phases et chaque transfert repart du ZIP validé.
+def _train_night(args):
+    root = args.out
+    root.mkdir(parents=True, exist_ok=False)
+    args.night_deadline = monotonic() + 3600 * args.night_hours
+    args.continuous = True
+    while monotonic() < args.night_deadline:
+        args.out = root / f"phase-{args.phase}"
+        validated = train(args)
+        if validated is None:
+            return
+        if args.phase + 1 not in PHASES:
+            print(f"Phase {args.phase} validée. La phase suivante reste à implémenter.", flush=True)
+            return
+        if monotonic() >= args.night_deadline:
+            print("Durée de nuit atteinte après la validation.", flush=True)
+            return
+        args.phase += 1
+        args.level = 6 if args.phase == 1 else 4
+        args.resume = validated
+        args.init_from_ppo = None
+        args.bridge = False
+        args.moving_deck_practice = args.phase == 1
+        args.moving_deck_practice_share = 0.2 if args.moving_deck_practice else None
+        if args.gif_seed is not None:
+            args.gif_seed = PHASES[args.phase].development_seeds.start
+        print(f"Phase précédente validée. Démarrage de la phase {args.phase}.", flush=True)
 
 
 # Sépare le lancement d'un entraînement de l'évaluation d'un fichier sauvegardé.
@@ -605,6 +721,7 @@ def main(argv=None):
     budget.add_argument(
         "--continuous", action="store_true", help="Entraîne sans limite de décisions, jusqu'à Ctrl+C."
     )
+    budget.add_argument("--night-hours", type=float, help="Durée totale avec reprise et passage de phase.")
     parser.add_argument("--block", type=int, default=16384)
     parser.add_argument("--full-check-interval", type=int, default=FULL_CHECK_INTERVAL)
     parser.add_argument(
@@ -746,6 +863,16 @@ def main(argv=None):
         "--contact-focus", action="store_true", help="Récompense le contact et la stabilisation."
     )
     args = parser.parse_args(argv)
+    if args.night_hours is not None and (
+        not isfinite(args.night_hours)
+        or args.night_hours <= 0
+        or args.model
+        or not (args.high_starts or args.cone_guidance)
+        or args.min_full_score is not None
+    ):
+        parser.error(
+            "--night-hours exige une durée positive et des contrôles complets, avec son propre seuil."
+        )
     if args.gif_seed is not None and (args.model or not (args.high_starts or args.cone_guidance)):
         parser.error("--gif-seed exige un entraînement avec --high-starts ou --cone-guidance.")
     if args.observe_deck_velocity and (args.algo != "ppo" or args.phase not in (1, 2) or args.model):
@@ -873,14 +1000,17 @@ def main(argv=None):
             parser.error("--development et --official exigent --model.")
         if args.out is None or not 0 <= args.seed < 1000:
             parser.error("L'entraînement exige --out et une graine entre 0 et 999.")
-        if args.steps is None and not args.continuous:
+        if args.steps is None and not (args.continuous or args.night_hours):
             args.steps = 131072
         if args.block <= 0 or args.block % 1024:
             parser.error("--block doit être un multiple positif de 1024.")
         if args.steps is not None and (args.steps <= 0 or args.steps % 1024):
             parser.error("--steps doit être un multiple positif de 1024.")
         try:
-            train(args)
+            if args.night_hours:
+                _train_night(args)
+            else:
+                train(args)
         except KeyboardInterrupt:
             latest = args.out / "latest.zip"
             if latest.is_file():

@@ -72,6 +72,24 @@ la durée, la distance au centre, la vitesse d'impact et la télémétrie finale
 Les GIF et leurs rapports se trouvent dans le sous-dossier `gifs/` du run.
 En cas d'échec du rendu, l'apprentissage continue.
 
+### Entraînement de nuit
+
+`train_direct --night-hours 9` réserve environ neuf heures au même agent
+sur ses phases successives. Après deux contrôles de développement au niveau
+requis, le lanceur évalue le candidat sur les 100 départs du contrat. Seul un
+checkpoint validé déclenche le transfert. La phase 2 ajoute le carburant aux
+observations et initialise à zéro les poids correspondants. La chaîne se
+termine après la dernière phase implémentée.
+
+Dans un même palier, un score de 5/20 ou moins déclenche une reprise du
+meilleur checkpoint. Le troisième contrôle faible consécutif arrête le run.
+Avant le palier final, cette surveillance juge le palier travaillé. Au
+palier final, elle utilise les départs complets à 80–120 m. Le budget de temps
+est vérifié entre les blocs. Chaque phase écrit ses modèles et rapports sous
+`phase-0/`, `phase-1/` ou `phase-2/` dans le dossier du run. Chaque
+contrôle officiel conserve son ZIP. `best-official.json` désigne le
+checkpoint le mieux classé sur les 100 départs, même sous le seuil.
+
 ### Suivre la validation de PPO en phase 1
 
 Dans un terminal séparé, passe à `watch_ppo` le dossier de ton PPO de phase 1

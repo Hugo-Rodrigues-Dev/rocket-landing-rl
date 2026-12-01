@@ -987,6 +987,47 @@ uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate "$root
 uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate "$root/p4-rcs-2-g1/best_model.zip" --approach $approach --phase 4 --split contract --out "$root/resultat-p4.json"
 ```
 
+##### Accélérer la simulation et les évaluations
+
+Deux optimisations de la branche de Mathis ont été adaptées au
+simulateur de Quentin. Le produit vectoriel de la poussée passe par
+MuJoCo et les contacts sont lus par identifiants avec un index
+précalculé des jambes. Les vitesses du pont et l'angle d'impact sont
+calculés aux sous-pas qui en ont besoin. La méthode conserve la
+simulation sous-pas par sous-pas, le calcul du carburant et les
+critères du contrat.
+
+Les sondes PPO terminales et l'évaluation sur le lot indépendant
+jouent par défaut jusqu'à 20 vols en lot. À chaque décision, les
+observations sont regroupées par pilote avant son appel. Chaque
+fusée passe le relais à sa propre hauteur et garde sa propre
+simulation. L'option `--eval-batch-size 1` rétablit les sondes
+séquentielles pour la reproduction des anciennes campagnes.
+
+Sur les 40 graines de développement en phase 4, le rejeu du modèle à
+2 m prend 31,5 s avant optimisation, 20,5 s après optimisation avec un
+vol à la fois, puis 17,0 s par lots de 20. Les 40 issues restent les
+mêmes. Sur les 100 graines du contrat, le lot de 20 donne les mêmes
+90 poses que le rejeu séquentiel, avec une précision médiane de 1,04 m
+contre 1,03 m. Les calculs neuronaux par lots peuvent modifier les
+arrondis et les trajectoires. Le rejeu séquentiel des 100 graines a
+reproduit les trajectoires enregistrées. Il reste le mode par défaut
+pour le contrat. `--batch-size 20` active le mode en lot dans
+l'évaluateur terminal.
+
+Un réentraînement de contrôle en phase 4, sur 4 096 décisions, deux
+environnements et deux sondes de 20 vols, est passé de 57,7 s à
+40,8 s sur ce PC. Cette mesure inclut les sondes et la sauvegarde du
+checkpoint.
+
+Le portage des actionneurs et des sous-pas groupés de Mathis demanderait
+une validation physique à part, en particulier pour la barge, les
+vagues, le vent et la masse variable. Son `jump start` fait jouer le
+début des épisodes d'entraînement par un contrôleur PD, avec une
+passation qui monte progressivement. Notre curriculum démarre sur des
+états enregistrés avec le PPO d'approche et garde le relais en
+évaluation. Les deux méthodes s'appliquent à des objectifs différents.
+
 ## Apprentissage par renforcement avec SAC
 
 Le parcours actif entraîne SAC à partir de poids aléatoires. L’agent choisit ses actions, observe leurs conséquences dans Gymnasium et apprend à partir des récompenses. Le curriculum adapte la difficulté des départs aux performances mesurées sur des graines de développement. Les graines du contrat sont réservées au test final.

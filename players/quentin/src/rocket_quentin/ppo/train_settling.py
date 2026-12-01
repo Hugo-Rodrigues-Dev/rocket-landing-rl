@@ -19,7 +19,7 @@ from rocket_quentin.common.evaluation import CONTRACT_SEEDS, evaluate_policy
 from rocket_quentin.ppo.settling_env import BASE_OBSERVATIONS, GAMMA, SettlingEnv
 from rocket_quentin.ppo.settling_policy import SettlingEncoder, warm_start
 from rocket_quentin.ppo.terminal_env import TerminalEnv
-from rocket_quentin.ppo.terminal_experiment import flights, load_bank, summarise
+from rocket_quentin.ppo.terminal_experiment import EVALUATION_BATCH_SIZE, flights, load_bank, summarise
 from rocket_quentin.ppo.train_grouped import write_result
 
 DEV_SEEDS = range(5100, 5120)
@@ -94,10 +94,12 @@ class SelectCheckpoint(BaseCallback):
         approach=None,
         probe_episodes=20,
         handover=4.0,
+        eval_batch_size=EVALUATION_BATCH_SIZE,
     ):
         self.terminal = terminal
         self.approach = approach
         self.handover = handover
+        self.eval_batch_size = eval_batch_size
         self.probe_seeds = range(DEV_SEEDS.start, DEV_SEEDS.start + probe_episodes)
         super().__init__()
         self.phase, self.interval, self.out, self.trackers = phase, interval, out, trackers
@@ -175,6 +177,7 @@ class SelectCheckpoint(BaseCallback):
                 self.terminal,
                 approach=self.approach,
                 handover=self.handover,
+                batch_size=self.eval_batch_size,
             )
             metrics = summarise(rows)
         distance = metrics["precision_median_m"]
@@ -287,6 +290,7 @@ def train(args):
             "scratch": args.scratch,
             "centered_throttle": centered,
             "probe_episodes": args.probe_episodes,
+            "eval_batch_size": args.eval_batch_size if args.bank else None,
             "approach": str(args.approach) if args.approach else None,
             "approach_share": args.approach_share,
             "warmup": args.warmup,
@@ -376,6 +380,7 @@ def train(args):
             approach,
             args.probe_episodes,
             args.handover_height,
+            args.eval_batch_size,
         )
         model.learn(args.steps, callback=select)
         model.save(args.out / "final.zip")
@@ -409,6 +414,7 @@ def main():
     learning.add_argument("--centered-throttle", action="store_true")
     learning.add_argument("--probe-every", type=int)
     learning.add_argument("--probe-episodes", type=int, default=20)
+    learning.add_argument("--eval-batch-size", type=int, default=EVALUATION_BATCH_SIZE)
     learning.add_argument("--measured-reward", action="store_true")
     learning.add_argument("--motor", choices=("auto", "free"), default="auto")
     learning.add_argument("--approach", type=Path)
@@ -447,6 +453,7 @@ def main():
             or not np.isfinite(args.handover_height)
             or args.handover_height <= 0
             or not 1 <= args.probe_episodes <= 100
+            or args.eval_batch_size < 1
             or (
                 args.probe_every is not None
                 and (args.probe_every <= 0 or args.probe_every % (args.envs * 512))

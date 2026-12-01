@@ -18,6 +18,7 @@ WAVES_SCENE_PATH = SCENE_PATH.with_name("scene_phase3.xml")
 DECISION_INTERVAL = 0.05
 MAX_DECISIONS = 600
 MAX_FLIGHT_TILT_DEG = 60.0
+MAX_FLIGHT_TILT_COS = cos(radians(MAX_FLIGHT_TILT_DEG))
 OBSERVATION_SIZES = (19, 21, 22, 29, 31)
 ACTION_SIZES = (3, 3, 3, 3, 6)
 LEG_NAMES = ("leg_ne", "leg_nw", "leg_se", "leg_sw")
@@ -78,6 +79,7 @@ class RocketLandingEnv(gym.Env):
         self._deck_height = float(deck.pos[2] + deck.size[2])
         self._deck_half_size = deck.size[:2].copy()
         self._legs = [self.model.geom(name).id for name in LEG_NAMES]
+        self._leg_index = {geom: index for index, geom in enumerate(self._legs)}
         self._decisions = 0
         self._impact_speed = None
         self._impact_tilt = None
@@ -292,37 +294,43 @@ class RocketLandingEnv(gym.Env):
     def _check_outcome(self):
         contacts = np.zeros(4, dtype=bool)
         rotation = self._rocket.xmat.reshape(3, 3)
-        tilt = float(np.degrees(np.arccos(np.clip(rotation[2, 2], -1, 1))))
         velocity = self._joint.qvel[:3]
         angular_velocity = self._joint.qvel[3:]
         deck_rotation = self._deck_geom.xmat.reshape(3, 3)
         normal = deck_rotation[:, 2]
-        deck_angular, deck_linear = self._deck_motion() if self._waves is not None else (None, None)
+        deck_motion = None
         crash = False
         impact_speeds = []
-        for contact in self.data.contact:
-            first, second = contact.geom
-            pair = (first, second)
-            if self._hull_id in pair and (self._deck_id in pair or self._sea_id in pair):
+        physics_contacts = self.data.contact
+        for contact_no, (first, second) in enumerate(physics_contacts.geom.tolist()):
+            if first == self._deck_id or first == self._sea_id:
+                ground, other = first, second
+            elif second == self._deck_id or second == self._sea_id:
+                ground, other = second, first
+            else:
+                continue
+            if other == self._hull_id:
                 crash = True
-            if self._deck_id not in pair or abs(contact.frame[:3] @ normal) <= 0.5:
+            if ground != self._deck_id or (index := self._leg_index.get(other)) is None:
                 continue
-            leg = second if first == self._deck_id else first
-            if leg not in self._legs or (contact.pos - self._deck_geom.xpos) @ normal < 0:
+            contact = physics_contacts[contact_no]
+            if abs(contact.frame[:3] @ normal) <= 0.5 or (contact.pos - self._deck_geom.xpos) @ normal < 0:
                 continue
-            index = self._legs.index(leg)
             contacts[index] = True
             if not self._contacts[index]:
                 lever = contact.pos - self._rocket.xpos
                 point_velocity = velocity + np.cross(rotation @ angular_velocity, lever)
-                if deck_angular is not None:
+                if self._waves is not None:
+                    if deck_motion is None:
+                        deck_motion = self._deck_motion()
+                    deck_angular, deck_linear = deck_motion
                     point_velocity -= deck_linear + np.cross(deck_angular, contact.pos - self._deck_geom.xpos)
                 impact_speeds.append(float(-point_velocity[2]))
 
         self._contacts = contacts
         if impact_speeds and self._impact_speed is None:
             self._impact_speed = max(impact_speeds)
-            self._impact_tilt = tilt
+            self._impact_tilt = float(np.degrees(np.arccos(np.clip(rotation[2, 2], -1, 1))))
         if crash:
             return contacts, "crash"
         if max(impact_speeds, default=0.0) > 2.0:
@@ -330,7 +338,8 @@ class RocketLandingEnv(gym.Env):
         if contacts.all():
             relative_velocity = velocity.copy()
             relative_angular = angular_velocity
-            if deck_angular is not None:
+            if self._waves is not None:
+                deck_angular, deck_linear = deck_motion if deck_motion is not None else self._deck_motion()
                 relative_velocity -= deck_linear + np.cross(
                     deck_angular, self._rocket.xpos - self._deck_geom.xpos
                 )
@@ -348,6 +357,10 @@ class RocketLandingEnv(gym.Env):
         if below and np.any(np.abs(offset) > self._deck_half_size):
             return contacts, "water"
         radius = np.linalg.norm(self._joint.qpos[:2] - self._deck_position[:2])
-        if radius > 100 or self._altitude() > 200 or tilt > MAX_FLIGHT_TILT_DEG:
+        # Pour les attitudes proches de la verticale, évite l'arccos à chaque sous-pas.
+        overtilt = rotation[2, 2] <= MAX_FLIGHT_TILT_COS and (
+            float(np.degrees(np.arccos(np.clip(rotation[2, 2], -1, 1)))) > MAX_FLIGHT_TILT_DEG
+        )
+        if radius > 100 or self._altitude() > 200 or overtilt:
             return contacts, "out_of_bounds"
         return contacts, None

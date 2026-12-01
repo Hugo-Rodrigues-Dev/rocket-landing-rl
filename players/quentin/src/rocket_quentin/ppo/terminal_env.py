@@ -12,8 +12,12 @@ from rocket_quentin.ppo.settling_env import SettlingEnv
 def remap_throttle(action):
     """Place l'extinction sous zéro, puis répartit les commandes de 60 à 100 %."""
     action = np.asarray(action, dtype=np.float64).copy()
-    throttle = float(np.clip(action[0], -1, 1))
-    action[0] = -1.0 if throttle < 0 else 0.2 + 0.8 * throttle
+    if action.ndim == 1:
+        throttle = min(max(action[0], -1.0), 1.0)
+        action[0] = -1.0 if throttle < 0 else 0.2 + 0.8 * throttle
+    else:
+        throttle = np.clip(action[..., 0], -1, 1)
+        action[..., 0] = np.where(throttle < 0, -1.0, 0.2 + 0.8 * throttle)
     return action
 
 

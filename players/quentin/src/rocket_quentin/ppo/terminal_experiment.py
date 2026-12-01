@@ -4,7 +4,10 @@ import argparse
 import json
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import ExitStack
+from dataclasses import dataclass, field
 from io import BytesIO
+from itertools import batched
 from pathlib import Path
 
 import numpy as np
@@ -18,13 +21,51 @@ from rocket_quentin.ppo.terminal_env import TerminalEnv, remap_throttle
 HEIGHTS = (4.0, 2.0)
 THRESHOLDS = {3: 0.8, 4: 0.75}
 _TORCH_THREADS = 1
+EVALUATION_BATCH_SIZE = 20
 
 
 def action_for(model, obs, phase):
-    action, _ = model.predict(obs[: model.observation_space.shape[0]], deterministic=True)
+    action, _ = model.predict(obs[..., :model.observation_space.shape[0]], deterministic=True)
     if getattr(model, "centered_throttle", False):
         action = remap_throttle(action)
-    return np.pad(action, (0, 3)) if phase == 4 and len(action) == 3 else action
+    if phase == 4 and action.shape[-1] == 3:
+        action = np.pad(action, [(0, 0)] * (action.ndim - 1) + [(0, 3)])
+    return action
+
+
+@dataclass
+class _Flight:
+    env: TerminalEnv
+    seed: int
+    obs: np.ndarray
+    height: float
+    action: np.ndarray | None = None
+    ticks_left: int = 0
+    handover_time: float | None = None
+    total_reward: float = 0.0
+    entries: dict = field(default_factory=dict)
+    dwell: dict = field(default_factory=lambda: {"approach": [], "after_contact": []})
+    snapshots: list = field(default_factory=list)
+    result: dict | None = None
+
+    def finish(self, info, auto_cut, dwell_height):
+        self.result = {
+            "seed": self.seed,
+            "auto_cut": auto_cut,
+            "outcome": info["outcome"],
+            "fall_after_contact": bool(
+                info.get("out_of_bounds_tilt") and self.env.contact_time is not None
+            ),
+            "distance_m": info.get("distance_to_center_m"),
+            "fuel_kg": info.get("fuel_remaining_kg"),
+            "impact_speed_m_s": info.get("impact_speed_m_s"),
+            "impact_tilt_deg": info.get("impact_tilt_deg"),
+            "handover_time_s": self.handover_time,
+            "return": self.total_reward,
+            "entries": self.entries,
+            **({"below_height_samples": self.dwell} if dwell_height is not None else {}),
+            **self.env.engine_metrics(),
+        }
 
 
 def flights(
@@ -41,71 +82,72 @@ def flights(
     use_rcs=True,
     mathis_landing=None,
     dwell_height=None,
+    batch_size=1,
 ):
     rate = getattr(model, "terminal_hz", 10) if control_hz is None else control_hz
     mathis_landing = getattr(model, "mathis_landing", False) if mathis_landing is None else mathis_landing
-    env = TerminalEnv(phase, auto_cut=auto_cut, control_hz=rate, mathis_landing=mathis_landing)
+    if batch_size < 1:
+        raise ValueError("La taille du lot de vols doit être positive.")
+    seeds = tuple(seeds)
     rows, snapshots = [], []
-    try:
-        for seed in seeds:
-            obs, _ = env.reset(seed=seed)
-            previous = env.clearance()
-            entries = {}
-            dwell = {"approach": [], "after_contact": []}
-            handed_over = approach is None
-            handover_time = None
-            total_reward = 0.0
-            ticks_left = 0
-            while True:
-                if dwell_height is not None and previous <= dwell_height:
-                    segment = "approach" if env.contact_time is None else "after_contact"
-                    dwell[segment].append(env.geometry())
-                if not handed_over and 0 < previous <= handover and env.contact_time is None:
-                    handed_over = True
-                    handover_time = float(env.data.time)
-                    ticks_left = 0
-                if not ticks_left:
-                    pilot = model if handed_over else approach
-                    ticks_left = rate // getattr(pilot, "terminal_hz", 10)
-                    if not ticks_left:
+    with ExitStack() as cleanup:
+        envs = []
+        for _ in range(min(batch_size, len(seeds))):
+            env = TerminalEnv(phase, auto_cut=auto_cut, control_hz=rate, mathis_landing=mathis_landing)
+            cleanup.callback(env.close)
+            envs.append(env)
+        for chunk in batched(seeds, batch_size):
+            group = []
+            for env, seed in zip(envs, chunk, strict=False):
+                obs, _ = env.reset(seed=seed)
+                group.append(_Flight(env, seed, obs, env.clearance()))
+            active = group
+            while active:
+                pending = {}
+                for flight in active:
+                    env = flight.env
+                    if dwell_height is not None and flight.height <= dwell_height:
+                        segment = "approach" if env.contact_time is None else "after_contact"
+                        flight.dwell[segment].append(env.geometry())
+                    if (
+                        approach is not None and flight.handover_time is None
+                        and 0 < flight.height <= handover and env.contact_time is None
+                    ):
+                        flight.handover_time = float(env.data.time)
+                        flight.ticks_left = 0
+                    if not flight.ticks_left:
+                        pilot = approach if approach is not None and flight.handover_time is None else model
+                        pending.setdefault(pilot, []).append(flight)
+                for pilot, ready in pending.items():
+                    ticks = rate // getattr(pilot, "terminal_hz", 10)
+                    if not ticks:
                         raise ValueError("Le réseau demande une fréquence supérieure à celle du simulateur.")
-                    action = action_for(pilot, obs, phase)
-                    if not use_rcs and phase == 4:
-                        action = action.copy()
-                        action[3:] = 0
-                ticks_left -= 1
-                obs, reward, ended, truncated, info = env.step(action)
-                total_reward += reward
-                height = env.clearance()
-                if collect and env.contact_time is None and not (ended or truncated):
-                    for boundary in heights:
-                        if boundary not in entries and previous > boundary >= height > 0:
-                            entries[boundary] = env.geometry()
-                            snapshots.append((seed, boundary, env.capture_approach()))
-                previous = height
-                if ended or truncated:
-                    break
-            rows.append(
-                {
-                    "seed": seed,
-                    "auto_cut": auto_cut,
-                    "outcome": info["outcome"],
-                    "fall_after_contact": bool(
-                        info.get("out_of_bounds_tilt") and env.contact_time is not None
-                    ),
-                    "distance_m": info.get("distance_to_center_m"),
-                    "fuel_kg": info.get("fuel_remaining_kg"),
-                    "impact_speed_m_s": info.get("impact_speed_m_s"),
-                    "impact_tilt_deg": info.get("impact_tilt_deg"),
-                    "handover_time_s": handover_time,
-                    "return": total_reward,
-                    "entries": entries,
-                    **({"below_height_samples": dwell} if dwell_height is not None else {}),
-                    **env.engine_metrics(),
-                }
-            )
-    finally:
-        env.close()
+                    observations = np.stack([flight.obs for flight in ready])
+                    actions = action_for(pilot, observations, phase)
+                    if phase == 4 and not use_rcs:
+                        actions = actions.copy()
+                        actions[:, 3:] = 0
+                    for flight, action in zip(ready, actions, strict=True):
+                        flight.action = action
+                        flight.ticks_left = ticks
+                for flight in active:
+                    env = flight.env
+                    flight.ticks_left -= 1
+                    flight.obs, reward, ended, truncated, info = env.step(flight.action)
+                    flight.total_reward += reward
+                    if ended or truncated:
+                        flight.finish(info, auto_cut, dwell_height)
+                        continue
+                    height = env.clearance()
+                    if collect and env.contact_time is None:
+                        for boundary in heights:
+                            if boundary not in flight.entries and flight.height > boundary >= height > 0:
+                                flight.entries[boundary] = env.geometry()
+                                flight.snapshots.append((flight.seed, boundary, env.capture_approach()))
+                    flight.height = height
+                active = [flight for flight in active if flight.result is None]
+            rows.extend(flight.result for flight in group)
+            snapshots.extend(snapshot for flight in group for snapshot in flight.snapshots)
     return rows, snapshots
 
 
@@ -326,6 +368,11 @@ def main():
     testing.add_argument("--no-rcs", action="store_true")
     testing.add_argument("--landing-rules", choices=("contract", "mathis"))
     testing.add_argument("--split", choices=("holdout", "contract"), default="holdout")
+    testing.add_argument(
+        "--batch-size",
+        type=int,
+        help="Vols par lot (par défaut : 1 pour le contrat, 20 pour le lot indépendant).",
+    )
     testing.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "profile":
@@ -350,6 +397,8 @@ def main():
     seeds = CONTRACT_SEEDS if args.split == "contract" else range(5200, 5260)
     if args.no_rcs and args.phase != 4:
         parser.error("Le RCS est disponible en phase 4.")
+    if args.batch_size is not None and args.batch_size < 1:
+        parser.error("La taille du lot de vols doit être positive.")
     rate = args.hz or getattr(model, "terminal_hz", 10)
     mathis_landing = (
         getattr(model, "mathis_landing", False)
@@ -366,6 +415,7 @@ def main():
         control_hz=rate,
         use_rcs=not args.no_rcs,
         mathis_landing=mathis_landing,
+        batch_size=args.batch_size or (1 if args.split == "contract" else EVALUATION_BATCH_SIZE),
     )
     report = {
         "checkpoint": str(args.checkpoint),

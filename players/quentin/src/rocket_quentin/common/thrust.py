@@ -21,9 +21,9 @@ def apply_thrust(
     Les angles sont mesurés autour des axes x et y de la fusée. Réappeler
     la fonction avant chaque pas pour suivre l'orientation de la fusée.
     """
-    thrust = np.clip(thrust_n, 0.0, MAX_THRUST_N)
-    angle_x = radians(np.clip(tilt_x_deg, -MAX_GIMBAL_DEG, MAX_GIMBAL_DEG))
-    angle_y = radians(np.clip(tilt_y_deg, -MAX_GIMBAL_DEG, MAX_GIMBAL_DEG))
+    thrust = min(max(thrust_n, 0.0), MAX_THRUST_N)
+    angle_x = radians(min(max(tilt_x_deg, -MAX_GIMBAL_DEG), MAX_GIMBAL_DEG))
+    angle_y = radians(min(max(tilt_y_deg, -MAX_GIMBAL_DEG), MAX_GIMBAL_DEG))
 
     # La poussée pointe vers +z dans le repère fusée quand les angles sont nuls.
     # On tourne ce vecteur autour de x, puis autour de y.
@@ -32,7 +32,8 @@ def apply_thrust(
 
     rocket_id = model.body("rocket").id
     lever_local = model.site("nozzle").pos - model.body_ipos[rocket_id]
-    torque_local = np.cross(lever_local, force_local)
+    torque_local = np.empty(3)
+    mujoco.mju_cross(torque_local, lever_local, force_local)
 
     # MuJoCo attend la force et le couple au centre de masse, dans le repère monde.
     # Le quaternion de l'articulation libre donne l'orientation du pas courant.

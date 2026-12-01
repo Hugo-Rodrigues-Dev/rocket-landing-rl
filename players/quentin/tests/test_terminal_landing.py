@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from rocket_quentin.ppo.terminal_env import TerminalEnv
-from rocket_quentin.ppo.terminal_experiment import load_bank, save_bank
+from rocket_quentin.ppo.terminal_experiment import flights, load_bank, save_bank
 
 
 @pytest.mark.parametrize("auto_cut", [True, False])
@@ -112,3 +112,37 @@ def test_mathis_grace_period_requires_contact_and_resets_per_episode(touched):
         assert env._max_decisions == 300
     finally:
         env.close()
+
+
+def test_batched_flights_keep_seed_order_and_switch_pilots(monkeypatch):
+    class Pilot:
+        def __init__(self, action, hz, observation_space):
+            self.action = action
+            self.terminal_hz = hz
+            self.observation_space = observation_space
+            self.batch_sizes = []
+
+        def predict(self, obs, deterministic):
+            assert deterministic
+            self.batch_sizes.append(len(obs))
+            return np.repeat([self.action], len(obs), axis=0), None
+
+    original_reset = TerminalEnv.reset
+
+    def vertical_reset(self, *, seed):
+        return original_reset(self, seed=seed, options={"vertical_demo": True})
+
+    monkeypatch.setattr(TerminalEnv, "reset", vertical_reset)
+    env = TerminalEnv(4)
+    approach = Pilot([-1, 0, 0], 10, env.observation_space)
+    specialist = Pilot([-1, 0, 0, 0.1, 0.1, 0.1], 20, env.observation_space)
+    env.close()
+    options = dict(approach=approach, handover=8, use_rcs=False, collect=True, heights=(30,))
+    seeds = [42, 9, 42]
+    singles, single_snapshots = flights(specialist, seeds, 4, False, batch_size=1, **options)
+    batch, batch_snapshots = flights(specialist, seeds, 4, False, batch_size=2, **options)
+    assert singles == batch
+    assert [row["seed"] for row in batch] == seeds
+    assert all(row["handover_time_s"] is not None for row in batch)
+    assert [seed for seed, _, _ in single_snapshots] == [seed for seed, _, _ in batch_snapshots] == seeds
+    assert 2 in approach.batch_sizes and 2 in specialist.batch_sizes

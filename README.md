@@ -16,6 +16,7 @@ Nous sommes trois. Chacun construit **son propre environnement et ses propres ag
 ```
 CONTRACT.md, AGENTS.md, docs/   commun : modifié seulement par PR validée à trois
 pyproject.toml, uv.lock          commun : l'espace de travail Python
+common/                          commun : paquet rocket_common (suivi des expériences)
 players/
   hugo/      → Hugo
   quentin/   → Quentin
@@ -24,7 +25,8 @@ players/
 
 - Chacun travaille **dans son dossier** `players/<prenom>/` et **sur ses branches** `<prenom>/<sujet>` (par exemple `hugo/env-phase0`).
 - On intègre sur `main` par **pull request**. Une PR personnelle ne touche que son propre dossier.
-- Toute modification d'un fichier commun (contrat, dépendances, CI) passe par une PR relue par les deux autres.
+- Toute modification d'un fichier commun (contrat, dépendances, CI, `common/`) passe par une PR relue par les deux autres.
+- Le code utile à tous va dans le paquet `rocket_common` (`common/`) : par exemple le suivi des expériences dans WandB et MLflow, voir [`common/README.md`](common/README.md).
 
 ## Démarrer
 

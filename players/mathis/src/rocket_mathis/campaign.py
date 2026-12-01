@@ -1,0 +1,306 @@
+"""Campagnes d'expériences : plusieurs graines, ablations et algorithmes, en une commande.
+
+    uv run python -m rocket_mathis.campaign nuit --jobs 3            # lance (ou reprend) la campagne
+    uv run python -m rocket_mathis.campaign nuit --dry-run           # affiche les runs sans les lancer
+    uv run python -m rocket_mathis.campaign nuit --summary           # tableau des résultats
+    uv run python -m rocket_mathis.campaign principal --seeds 0 --steps-scale 0.01   # essai rapide
+
+Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
+Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
+s'est arrêtée. Après l'entraînement, le meilleur modèle est aussi évalué en phase 1 (barge mobile).
+
+Sorties dans runs/ (ignoré par git) : un dossier par run, les journaux dans runs/campagnes/<suite>/,
+et le résumé (moyenne ± écart-type sur les graines) dans runs/campagnes/<suite>/resume.md et .csv.
+
+Les runs parallèles écrivent dans MLflow par un serveur local que la campagne démarre elle-même
+(SQLite ne supporte pas bien plusieurs écrivains), sauf si MLFLOW_TRACKING_URI pointe déjà vers
+un serveur (DagsHub, voir common/README.md).
+"""
+
+import argparse
+import csv
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from pathlib import Path
+
+RUNS_DIR = Path.cwd() / "runs"
+SEEDS = (0, 1, 2)
+# Sous-processus en UTF-8 : sous Windows, une sortie redirigée vers un fichier serait en cp1252
+# et les « é » ou « → » de train.py feraient planter le run.
+CHILD_ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+
+
+@dataclass(frozen=True)
+class Config:
+    """Une configuration d'entraînement, répétée sur plusieurs graines."""
+
+    name: str
+    algo: str
+    arch: str
+    steps: int
+    args: tuple[str, ...] = ()  # options supplémentaires de train.py (--set …, --no-curriculum)
+    seeds: tuple[int, ...] = SEEDS
+
+
+@dataclass(frozen=True)
+class Run:
+    suite: str
+    config: Config
+    seed: int
+    steps: int
+
+    @property
+    def name(self) -> str:
+        return f"{self.suite}-{self.config.name}-s{self.seed}"
+
+    @property
+    def run_dir(self) -> Path:
+        return RUNS_DIR / self.name
+
+    def command(self, n_envs: int) -> list[str]:
+        c = self.config
+        cmd = [sys.executable, "-m", "rocket_mathis.train", "--algo", c.algo, "--arch", c.arch]
+        cmd += ["--steps", str(self.steps), "--seed", str(self.seed), "--name", self.name]
+        if c.algo == "ppo":
+            cmd += ["--n-envs", str(n_envs)]
+        return cmd + list(c.args)
+
+
+PPO_STEPS = 1_500_000
+OFF_POLICY_STEPS = 1_000_000
+
+SUITES: dict[str, list[Config]] = {
+    # Le résultat principal, sur plusieurs graines : notre réseau contre celui de SB3.
+    "principal": [
+        Config("ppo-grouped", "ppo", "grouped", PPO_STEPS),
+        Config("ppo-mlp", "ppo", "mlp", PPO_STEPS),
+    ],
+    # Ablations de l'étape 6 : on retire un seul changement à la fois (réseau grouped).
+    "ablations": [
+        Config("sans-cap", "ppo", "grouped", PPO_STEPS, ("--set", "heading_frame=false")),
+        Config("sans-cone", "ppo", "grouped", PPO_STEPS, ("--set", "ref_cone_slope=0")),
+        Config("sans-curriculum", "ppo", "grouped", PPO_STEPS, ("--no-curriculum",)),
+    ],
+    # Les autres algorithmes sur la nouvelle base (GPU utilisé s'il y en a un).
+    "algos": [
+        Config("sac-grouped", "sac", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
+        Config("sac-mlp", "sac", "mlp", OFF_POLICY_STEPS, seeds=(0, 1)),
+        Config("td3-grouped", "td3", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
+    ],
+}
+SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
+
+
+def label(suite: str, steps_scale: float) -> str:
+    """Nom des runs : un essai raccourci ne doit jamais passer pour un run complet déjà fait."""
+    return suite if steps_scale == 1 else f"{suite}-essai{steps_scale:g}"
+
+
+def plan(suite: str, seeds: list[int] | None, steps_scale: float) -> list[Run]:
+    """Runs de la suite, dans l'ordre (les plus importants d'abord), graines entrelacées."""
+    configs, name = SUITES[suite], label(suite, steps_scale)
+    max_seeds = max(len(c.seeds) for c in configs)
+    runs = []
+    for i in range(max_seeds):  # graine 0 de toutes les configs, puis graine 1… : résultats utiles tôt
+        for c in configs:
+            if i < len(c.seeds) and (seeds is None or c.seeds[i] in seeds):
+                runs.append(Run(name, c, c.seeds[i], max(2048, int(c.steps * steps_scale))))
+    return runs
+
+
+# ---------------------------------------------------------------------------- serveur MLflow
+
+
+class MlflowServer:
+    """Serveur MLflow local devant la base SQLite, le temps de la campagne."""
+
+    def __init__(self, port: int = 5000):
+        self.port, self.process = port, None
+
+    def __enter__(self):
+        if os.environ.get("MLFLOW_TRACKING_URI"):
+            print(f"MLflow : serveur existant {os.environ['MLFLOW_TRACKING_URI'].split('@')[-1]}")
+            return self
+        RUNS_DIR.mkdir(exist_ok=True)
+        env = {**CHILD_ENV, "MLFLOW_DISABLE_TELEMETRY": "true", "DO_NOT_TRACK": "true"}
+        cmd = [sys.executable, "-m", "mlflow", "server", "--port", str(self.port)]
+        cmd += ["--backend-store-uri", f"sqlite:///{RUNS_DIR / 'mlflow.db'}"]
+        cmd += ["--artifacts-destination", str(RUNS_DIR / "mlflow-artifacts")]
+        self.log = open(RUNS_DIR / "mlflow-server.log", "a", encoding="utf-8")
+        self.process = subprocess.Popen(cmd, stdout=self.log, stderr=subprocess.STDOUT, env=env)
+        url = f"http://127.0.0.1:{self.port}"
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(f"{url}/health", timeout=1)
+                break
+            except OSError:
+                time.sleep(1)
+        else:
+            raise RuntimeError(f"le serveur MLflow ne répond pas, voir {RUNS_DIR / 'mlflow-server.log'}")
+        os.environ["MLFLOW_TRACKING_URI"] = CHILD_ENV["MLFLOW_TRACKING_URI"] = url
+        print(f"MLflow : serveur local {url} (interface ouverte pendant la campagne)")
+        return self
+
+    def __exit__(self, *exc):
+        if self.process:
+            self.process.terminate()
+            self.process.wait(timeout=30)
+            self.log.close()
+            os.environ.pop("MLFLOW_TRACKING_URI", None)
+            CHILD_ENV.pop("MLFLOW_TRACKING_URI", None)
+
+
+# ---------------------------------------------------------------------------- exécution
+
+
+def run_one(run: Run, n_envs: int, log_dir: Path) -> str:
+    """Entraîne, puis évalue en phase 1. Renvoie l'état : fait, sauté, échec."""
+    if (run.run_dir / "evaluation.json").exists():
+        return "sauté (déjà fait)"
+    log = log_dir / f"{run.name}.log"
+    start = time.time()
+    with open(log, "w", encoding="utf-8") as out:
+        code = subprocess.call(run.command(n_envs), stdout=out, stderr=subprocess.STDOUT, env=CHILD_ENV)
+    if code != 0:
+        return f"échec (code {code}, voir {log})"
+    model = run.run_dir / "best_model.zip"  # comme train.py : le meilleur, sinon le dernier
+    if not model.exists():
+        model = run.run_dir / "final.zip"
+    if model.exists():
+        evaluation = subprocess.run(
+            [sys.executable, "-m", "rocket_mathis.evaluate", str(model), "--phase", "1"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=CHILD_ENV,
+        )
+        json_start = evaluation.stdout.find("{")
+        if evaluation.returncode == 0 and json_start >= 0:
+            (run.run_dir / "evaluation-phase1.json").write_text(evaluation.stdout[json_start:])
+    return f"fait en {(time.time() - start) / 60:.0f} min"
+
+
+def launch(runs: list[Run], jobs: int, n_envs: int, log_dir: Path) -> None:
+    log_dir.mkdir(parents=True, exist_ok=True)
+    print(f"{len(runs)} runs, {jobs} en parallèle, PPO sur {n_envs} environnements")
+    with MlflowServer(), ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {pool.submit(run_one, run, n_envs, log_dir): run for run in runs}
+        for i, future in enumerate(as_completed(futures), 1):
+            print(f"[{i}/{len(runs)}] {futures[future].name} : {future.result()}", flush=True)
+
+
+# ---------------------------------------------------------------------------- résumé
+
+
+@dataclass
+class Result:
+    config: str
+    seeds: list[int] = field(default_factory=list)
+    values: dict[str, list[float]] = field(default_factory=dict)
+
+    def add(self, key: str, value) -> None:
+        if value is not None:
+            self.values.setdefault(key, []).append(float(value))
+
+
+COLUMNS = {  # clé → (titre, format)
+    "phase0": ("Contrat phase 0", "{:.0%}"),
+    "precision": ("Précision (m)", "{:.2f}"),
+    "impact": ("Vitesse au contact (m/s)", "{:.2f}"),
+    "phase1": ("Phase 1", "{:.0%}"),
+    "steps_to_contract": ("Pas pour atteindre le contrat", "{:,.0f}"),
+    "minutes": ("Durée (min)", "{:.0f}"),
+}
+
+
+def _read(log: Path) -> str:
+    return log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+
+
+def steps_to_contract(log: Path) -> float | None:
+    """Pas d'entraînement au passage à la difficulté 1 (curriculum), d'après le journal."""
+    match = re.search(r"difficulté → 1\.0 \(pas ([\d,\s ]+)\)", _read(log))
+    return float(re.sub(r"\D", "", match.group(1))) if match else None
+
+
+def summarize(suite: str, runs: list[Run], log_dir: Path) -> str:
+    results: dict[str, Result] = {}
+    for run in runs:
+        evaluation = run.run_dir / "evaluation.json"
+        if not evaluation.exists():
+            continue
+        r = results.setdefault(run.config.name, Result(run.config.name))
+        r.seeds.append(run.seed)
+        e0 = json.loads(evaluation.read_text())
+        r.add("phase0", e0["success_rate"])
+        r.add("precision", e0["precision_median_m"])
+        r.add("impact", e0["impact_speed_mean"])
+        phase1 = run.run_dir / "evaluation-phase1.json"
+        if phase1.exists():
+            r.add("phase1", json.loads(phase1.read_text())["success_rate"])
+        r.add("steps_to_contract", steps_to_contract(log_dir / f"{run.name}.log"))
+        minutes = re.search(r"terminé en ([\d.]+) min", _read(log_dir / f"{run.name}.log"))
+        r.add("minutes", minutes.group(1) if minutes else None)
+
+    def cell(r: Result, key: str) -> str:
+        values = r.values.get(key, [])
+        if not values:
+            return "—"
+        fmt = COLUMNS[key][1]
+        text = fmt.format(statistics.mean(values)).replace(",", " ")
+        if len(values) > 1:
+            text += " ± " + fmt.format(statistics.stdev(values)).replace(",", " ")
+        return text if len(values) == len(r.seeds) else f"{text} ({len(values)}/{len(r.seeds)})"
+
+    header = ["Configuration", "Graines", *(title for title, _ in COLUMNS.values())]
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    rows = []
+    for r in results.values():
+        cells = [cell(r, key) for key in COLUMNS]
+        lines.append(f"| {r.config} | {len(r.seeds)} | " + " | ".join(cells) + " |")
+        rows.append([r.config, len(r.seeds), *cells])
+    table = "\n".join(lines)
+    with open(log_dir / "resume.csv", "w", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerows([header, *rows])
+    note = "Moyenne ± écart-type sur les graines ; (k/n) : valeur disponible pour k graines sur n.\n"
+    (log_dir / "resume.md").write_text(f"# Campagne {suite}\n\n{table}\n\n{note}", encoding="utf-8")
+    return table
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Campagnes d'expériences")
+    parser.add_argument("suite", choices=list(SUITES))
+    parser.add_argument(
+        "--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 5), help="runs en parallèle"
+    )
+    parser.add_argument("--n-envs", type=int, default=4, help="environnements par run PPO")
+    parser.add_argument("--seeds", type=int, nargs="+", default=None, help="restreindre les graines")
+    parser.add_argument("--steps-scale", type=float, default=1.0, help="multiplie les pas (essais rapides)")
+    parser.add_argument("--dry-run", action="store_true", help="afficher les runs sans les lancer")
+    parser.add_argument("--summary", action="store_true", help="seulement le tableau des résultats")
+    args = parser.parse_args()
+
+    runs = plan(args.suite, args.seeds, args.steps_scale)
+    log_dir = RUNS_DIR / "campagnes" / label(args.suite, args.steps_scale)
+    if args.dry_run:
+        for run in runs:
+            state = "fait" if (run.run_dir / "evaluation.json").exists() else "à faire"
+            print(f"{run.name:40s} {state:8s} {' '.join(run.command(args.n_envs)[2:])}")
+        return
+    if not args.summary:
+        launch(runs, args.jobs, args.n_envs, log_dir)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    print(summarize(args.suite, runs, log_dir))
+    print(f"\nRésumé : {log_dir / 'resume.md'}")
+
+
+if __name__ == "__main__":
+    main()

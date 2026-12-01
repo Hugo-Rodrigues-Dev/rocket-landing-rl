@@ -6,15 +6,213 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 
 | Phase | Validée | Taux de réussite | Précision (médiane) | Vitesse au contact | Algorithme |
 |---|---|---|---|---|---|
-| 0 | | | | | |
+| 0 | ✅ (seuil 95 %) | 100 % | 0,22 m | −0,77 m/s | PPO + notre réseau `grouped`, 1,5 M pas ([modèle](models/ppo-grouped-phase0.zip)) |
+| 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
+| 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
+| 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
+
+Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
+
+| Phase | Taux de réussite | Précision (médiane) | Vitesse au contact | Inclinaison au contact |
+|---|---|---|---|---|
+| 0 | 100 % | 0,38 m | −0,63 m/s | 1,5° |
+| 1 | 100 % | 1,1 m | −0,64 m/s | 2,3° |
+
+## Avancement de l'environnement
+
+| Étape | Contenu | État |
+|---|---|---|
+| 1 | Scène MuJoCo : mer, barge, fusée | ✅ |
+| 2 | Moteur : poussée et tuyère | ✅ |
+| 3 | Enveloppe Gymnasium : espaces, `reset`, `step`, fins d'épisode | ✅ |
+| 4 | Récompense, vérifiée avec un contrôleur PD de référence | ✅ |
+| 5 | Premiers apprentissages : cinq versions, cinq échecs instructifs | ✅ |
+| 6 | Refonte de la récompense et de l'observation, sans versions héritées | ✅ phases 0 et 1 validées par PPO |
+
+## Journal visuel
+
+Captures rangées dans [`docs/captures/<etape>/`](docs/captures/), régénérées avec `uv run python -m rocket_mathis.capture etape-N`.
+
+### Étape 1 : la scène (20/11/2026)
+
+| Fusée posée | Vue d'ensemble | Descente |
+|---|---|---|
+| ![Fusée posée](docs/captures/etape-1/fusee-posee.png) | ![Vue d'ensemble](docs/captures/etape-1/vue-ensemble.png) | ![Descente](docs/captures/etape-1/descente.png) |
+
+### Étape 2 : le moteur (20/11/2026)
+
+| Vol stationnaire | Tuyère à 10° | Bascule après 1,5 s |
+|---|---|---|
+| ![Vol stationnaire](docs/captures/etape-2/vol-stationnaire.png) | ![Tuyère orientée](docs/captures/etape-2/tuyere-orientee.png) | ![Bascule](docs/captures/etape-2/basculement.png) |
+
+### Étape 3 : l'environnement (20/11/2026)
+
+| 8 départs du contrat, poussée = poids, sans pilotage : tous échouent | Moteur coupé : crash |
+|---|---|
+| ![Départs aléatoires](docs/captures/etape-3/departs-aleatoires.png) | ![Chute libre](docs/captures/etape-3/chute-libre-crash.png) |
+
+### Étape 4 : récompense et contrôleur PD (20/11/2026)
+
+| Mêmes 8 départs, avec le PD : tous posés | Approche (40 m) | Arrondi (8 m) | Posée |
+|---|---|---|---|
+| ![Trajectoires PD](docs/captures/etape-4/pd-trajectoires.png) | ![Approche](docs/captures/etape-4/pd-approche.png) | ![Arrondi](docs/captures/etape-4/pd-arrondi.png) | ![Posée](docs/captures/etape-4/pd-posee.png) |
+
+### Correctif phase 1 : barge mobile (20/11/2026)
+
+| Le PD suit la barge qui dérive (trace bleue) | Posée sur la barge en mouvement |
+|---|---|
+| ![Barge mobile](docs/captures/phase-1/pd-barge-mobile.png) | ![Posée](docs/captures/phase-1/pd-posee-barge-mobile.png) |
+
+### Étape 5 : ce que les agents apprennent quand l'environnement est mal conçu (20/11/2026)
+
+Ces versions ont été retirées du code à l'étape 6. On les reproduit avec `git checkout 189cc9e`, puis `--variant v1` à `v5`. Les mesures portent sur 20 épisodes au niveau facile, celui de l'entraînement.
+
+| Version | Défaut | Ce que l'agent a appris | Issues |
+|---|---|---|---|
+| v1 | départ « facile » à 15–25 m, pas de coupure du moteur | planer vers 15 m sans toucher le pont | PPO : 75 % temps écoulé, 25 % hors zone. SAC : 85 / 15 % |
+| v2 | Φ = 0 forcé en fin d'épisode | partir loin à basse altitude : sortir de la zone « encaisse » +\|Φ\| | 65 % hors zone, 35 % temps écoulé |
+| v3 | pas de coupure du moteur : posée, la fusée glisse à l'eau | fuir le pont, puis basculer | 95 % hors zone |
+| v4 | rester en l'air ne coûte rien, curriculum par paliers | PPO : 74 % posées au niveau 0, puis effondrement à 0 % au palier 0,1. SAC : se pose parfois, plane souvent | PPO : 0 %. SAC : 20–25 % posées |
+| v5 | correctifs : coût de 0,1 par décision, curriculum mélangé, entropie PPO 0,005 | descendre au lieu de planer ; PPO passe le palier 0,1 sans oublier | essais courts (29/11) : PPO 60–68 % au niveau 0–0,1 (1,5 M pas). SAC 40 %, TD3 22 % (150 k pas, niveau 0) |
+
+| v1 : PPO plane | v1 : SAC plane | v2 : PPO part au loin |
+|---|---|---|
+| ![v1 PPO](docs/captures/etape-5/v1-ppo.gif) | ![v1 SAC](docs/captures/etape-5/v1-sac.gif) | ![v2 PPO](docs/captures/etape-5/v2-ppo.gif) |
+
+| v3 : PPO fuit et bascule | v4 : PPO après l'effondrement | v4 : SAC se pose, puis plane |
+|---|---|---|
+| ![v3 PPO](docs/captures/etape-5/v3-ppo.gif) | ![v4 PPO](docs/captures/etape-5/v4-ppo-effondrement.gif) | ![v4 SAC](docs/captures/etape-5/v4-sac.gif) |
+
+| v5 : PPO, difficulté 0,1 (3 posées sur 4) | Référence : le PD depuis un départ du contrat |
+|---|---|
+| ![v5 PPO](docs/captures/etape-5/v5-ppo.gif) | ![PD](docs/captures/etape-5/pd-reference.gif) |
+
+À retenir :
+- Tant qu'un essai raté coûte −100 et qu'attendre ne coûte rien, l'agent apprend à ne rien tenter : planer ou fuir.
+- Un guidage mal borné en fin d'épisode (v2) devient une source de points à exploiter.
+- L'agent doit pouvoir **découvrir** le succès par hasard au début, sinon il n'apprend jamais à se poser (v1, v3).
+- Un curriculum par paliers peut faire **oublier** ce qui était acquis (v4, PPO). Mélanger les difficultés l'évite (v5).
+- Aucun agent n'a encore vu le départ du contrat : 0 % à l'évaluation, normal à ce stade.
 
 ## Lancer
 
 ```bash
-# entraînement :
-# évaluation (graines 10 000 à 10 099) :
+uv run python -m mujoco.viewer --mjcf players/mathis/src/rocket_mathis/assets/scene.xml   # menu Key : petite_chute, descente
+uv run pytest players/mathis
+# environnement : gymnasium.make("rocket_mathis/RocketLanding-v0", config=EnvConfig(phase=0))
+uv run python -m rocket_mathis.train --algo ppo --steps 3000000 --n-envs 8   # entraînement : ppo, sac ou td3
+uv run python -m rocket_mathis.train --algo sac --steps 500000 --device cuda    # GPU : utile pour SAC et TD3 seulement
+uv run python -m rocket_mathis.evaluate players/mathis/models/ppo-phase0.zip --phase 1   # contrat : modèle .zip, pd ou random
+uv run python -m rocket_mathis.train --algo ppo --set gamma=0.995 w_vel=0   # ablation : n'importe quel champ de EnvConfig
+uv run python -m rocket_mathis.train --algo ppo --arch grouped   # notre réseau (networks.py) ; mlp = celui de SB3
+uv run python -m rocket_mathis.networks --full   # couches et nombre de paramètres de chaque réseau
+MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///runs/mlflow.db   # suivi local des runs
+uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
 ```
+
+## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
+
+Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.
+
+| Suite | Runs | Contenu |
+|---|---|---|
+| `principal` | 6 | PPO, réseau `grouped` et MLP de SB3, graines 0 à 2 |
+| `ablations` | 9 | PPO `grouped` sans repère de cap, sans cône, sans curriculum, graines 0 à 2 |
+| `algos` | 6 | SAC (`grouped`, MLP) et TD3 (`grouped`), 1 M de pas, graines 0 et 1 |
+| `nuit` | 21 | les trois, les plus importants d'abord |
+
+```bash
+uv run python -m rocket_mathis.campaign nuit --dry-run      # liste des runs, sans rien lancer
+uv run python -m rocket_mathis.campaign nuit --jobs 3       # lance ou reprend (≈ 5 h avec 3 runs en parallèle)
+uv run python -m rocket_mathis.campaign nuit --summary      # tableau : runs/campagnes/nuit/resume.md
+```
+
+`--jobs` : nombre de runs en parallèle (chaque PPO utilise `--n-envs 4` cœurs). Pendant la campagne, l'interface MLflow est sur http://127.0.0.1:5000. Penser à empêcher la mise en veille du PC.
+
+## Suivi des expériences
+
+Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte) et dans MLflow, avec le suivi commun de [`rocket_common`](../../common/README.md). Sans `.env`, MLflow est local (`runs/mlflow.db`) ; le serveur partagé de l'équipe se règle comme expliqué dans ce README commun.
 
 ## Notes
 
-Choix de conception, essais, ce qui a marché ou pas.
+### Étape 1 : la scène ([`scene.xml`](src/rocket_mathis/assets/scene.xml))
+
+- Fusée : un corps rigide libre, 1 000 kg (réservoir 700, moteur 200, jambes 4 × 25). Centre de masse 1,5 m sous le milieu.
+- Seuls les 4 pieds doivent toucher le pont, tout autre contact sera un crash.
+- Barge : position imposée par le code, prête pour la phase 1 (voir le correctif de la phase 1).
+- Pas de 2 ms : pose stable sur 4 pieds, redressement après un contact incliné. 5 s simulées ≈ 15 ms.
+
+### Étape 2 : le moteur ([`engine.py`](src/rocket_mathis/engine.py))
+
+- `Engine.apply(data, poussée, tuyère)` en unités physiques (N, rad), bornées par le contrat (19 620 N, ± 10°). À appeler avant chaque `mj_step`.
+- Poussée appliquée au pivot de la tuyère, 3,85 m sous le centre de masse : une tuyère positive fait tourner la fusée autour de −x ou −y.
+- Vérifié : vol stationnaire à T = m·g, +1 g à pleine poussée, couple conforme au calcul.
+- Piège MuJoCo : pour orienter la tuyère et la flamme à la volée, il faut remettre `geom_sameframe` à 0.
+
+### Étape 3 : l'environnement ([`env.py`](src/rocket_mathis/env.py), [`config.py`](src/rocket_mathis/config.py))
+
+- `RocketLandingEnv(MujocoEnv)`, enregistré sous `rocket_mathis/RocketLanding-v0`. Tous les paramètres du contrat sont dans `EnvConfig` (`phase=1` : barge mobile).
+- Observation de 26 valeurs (21 à l'origine, voir l'étape 6), action de 3 valeurs dans [−1, 1] : détail en tête de `env.py`. Une action nulle donne poussée = poids.
+- Position mesurée au bas des pieds : altitude 0 = posée.
+- Fins d'épisode du contrat dans `info["outcome"]`, avec la vitesse et l'inclinaison au premier contact.
+- `check_env` passe, même graine = même épisode. Sur un cœur, à poussée constante, environ 2 000 décisions/s. La physique MuJoCo ne prend que 12 % du temps, le reste est du Python exécuté à chaque sous-pas. Remplacer `np.cross` par les fonctions C de MuJoCo (`mju_cross`…) a rendu l'environnement ×2,6 plus rapide, à trajectoires identiques.
+
+### Étape 4 : récompense et PD ([`baseline_pd.py`](src/rocket_mathis/baseline_pd.py), [`evaluate.py`](src/rocket_mathis/evaluate.py))
+
+- Récompense d'origine : guidage `γ·Φ(s') − Φ(s)` avec Φ = 0 en fin d'épisode, puis +100 (+50 au centre) ou −100, γ = 0,995. Refaite à l'étape 6.
+- Vérifié en test : la somme actualisée du guidage vaut exactement −Φ(s0). Le guidage ne favorise donc aucune trajectoire.
+- PD : vitesse de descente proportionnelle à l'altitude, PD horizontal qui donne l'inclinaison voulue, PD d'attitude qui donne la tuyère. Il ne lit que l'observation.
+- Le PD réussit 100 % en phase 0, contre 0 % au hasard (retour moyen 244 contre −4).
+- Correction de l'environnement : « pied posé » = moins de 1 cm du pont, et non plus un contact strict. Sinon, une fusée posée droite sur 3 pieds, le quatrième à 2 mm, n'était jamais déclarée posée.
+
+### Correctif phase 1 : la barge mobile
+
+- La barge n'est plus un `mocap`, qui se téléportait sans que le frottement entraîne la fusée. C'est maintenant un corps de 1 000 t sur deux glissières, dont la vitesse est imposée à chaque sous-pas. Elle est déclarée après la fusée, pour que `qpos[0:7]` reste la fusée.
+- La vitesse visée suit le processus d'Ornstein-Uhlenbeck, tiré une fois par décision. La barge la rejoint avec une accélération ≤ 0,5 m/s². Sans cette limite, le bruit tiré tous les 2 ms donnait des à-coups de plus de 20 m/s² qui renversaient la fusée posée.
+- Le PD passe de 31 % (puis 11 %) à 100 % en phase 1.
+
+### Étape 6 : refonte ([`config.py`](src/rocket_mathis/config.py), [`env.py`](src/rocket_mathis/env.py))
+
+Diagnostic des étapes 5 et des autres membres : tout marche à 5 m, rien à 100 m. Les commandes suffisent (le PD se pose à 100 % sans RCS) ; c'est ce que l'agent voit de la récompense depuis le haut qui manque.
+
+| Problème | Correction |
+|---|---|
+| Myopie : γ = 0,995 à 20 Hz, horizon ≈ 10 s, l'atterrissage (19 s) ne pèse que 15 % au départ | 10 Hz et γ = 0,998 : horizon ≈ 50 s, l'atterrissage pèse ≈ 68 % |
+| Φ voulait une vitesse nulle partout, en contradiction avec la distance | Φ suit un champ de vitesse de référence : descente ∝ altitude (≤ 15 m/s), rappel horizontal vers l'axe (≤ 6 m/s), comme le PD (Gaudet et al. 2020) |
+| Tous les échecs à −100 : aucun signal « presque réussi » | Atterrissage dur de −50 (à 2 m/s) à −100 (à 7 m/s et plus) |
+| Planer jusqu'au temps écoulé ne coûtait rien | Temps écoulé = échec à −100, temps restant dans l'observation (Pardo et al. 2018) |
+| Derniers mètres illisibles (1 m = 0,01) | Observation : altitude en échelle log, écart à la vitesse de référence |
+
+Curriculum : la moitié des départs dans la tranche haute [d − 0,1, d], l'autre entre 0 et d ; on monte de niveau sur la seule tranche haute (sinon les départs faciles gonflent la réussite). L'évaluation finale se fait toujours sur la tâche du contrat, même avec `--set`.
+
+Retirés : variantes v1 à v5, coût par pas (remplacé par l'échec au temps écoulé), curriculum par paliers.
+
+Essais courts du 29/11, avant le correctif du curriculum (niveaux donc surestimés) : TD3 atteint la difficulté 0,3 en 117 000 pas (73 % posées), SAC 60 % au niveau 0 en 150 000 pas, PPO 0,4 en 1,1 M pas. En v5 au même nombre de pas : TD3 22 % et SAC 40 % au niveau 0, PPO 0,1 à 844 000 pas. Contrat : 0 % partout, aucun n'a vu de départ à 80–120 m. Le PD reste à 100 % en phases 0 et 1 à 10 Hz (précision 0,32 m et 1,18 m).
+
+PPO après 1,5 M de pas (niveau 0,4), sur les 100 départs du contrat : **1 posé**, 62 à l'eau, 36 hors zone. Le premier atterrissage depuis un départ du contrat. Diagnostic : la descente est apprise, pas le guidage horizontal. Après 3 s, l'agent ne va vers le pont que dans ~50 % des cas ; parti à 20 m du pont, il finit à 42 m (eau) ou 92 m (hors zone), en 9 s de vol seulement.
+
+| PPO, difficulté 0,4 (~50 m) : eau, hors zone, posée | PPO, départs du contrat : posée (10 087), eau, hors zone |
+|---|---|
+| ![PPO 0,4](docs/captures/etape-6/ppo-difficulte-04.gif) | ![PPO contrat](docs/captures/etape-6/ppo-contrat.gif) |
+
+**Cône d'approche et repère de cap** (29/11, commit c1b6933). Deux corrections du guidage horizontal :
+- vitesse de référence : la descente ralentit puis s'arrête tant que la fusée est hors d'un cône centré sur le pont (pente 1,5, rayon 2 m) ;
+- observation exprimée dans le repère de cap de la fusée : la même situation se lit pareil quel que soit le roulis au départ.
+
+Avec le curriculum corrigé, PPO atteint le départ du contrat en 881 000 pas et se pose **100 fois sur 100** (phase 0), puis **99 sur 100** sur la barge mobile, qu'il n'a jamais vue. Ces trois changements ont été faits ensemble : les ablations (`--set heading_frame=false`, `--set ref_cone_slope=0`) restent à faire pour savoir lequel compte.
+
+TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, puis apprend à planer jusqu'au temps écoulé (100 départs du contrat sur 100 finissent en temps écoulé). Élargir le cône à 5 m ne change rien : ce n'est pas la cause. Autre graine : même scénario (80 % au niveau 0,1, puis déclin et vol stationnaire). Sans repère de cap : TD3 oscille (de 84 % à 28 %, puis remonte à 79 %) sans s'effondrer, atteint 0,2 en 133 000 pas, 1 posé sur 100 au contrat. TD3 est instable dans les deux cas ; le repère de cap semble l'aggraver (2 effondrements sur 2, contre 0 sur 1), à confirmer sur plus de graines.
+
+| PPO, départs du contrat : 100 / 100 | PPO, barge mobile : 99 / 100 |
+|---|---|
+| ![PPO contrat](docs/captures/etape-6/ppo-contrat-reussi.gif) | ![PPO phase 1](docs/captures/etape-6/ppo-phase1.gif) |
+
+**Réseau personnalisé** (29/11, [`networks.py`](src/rocket_mathis/networks.py)) : un encodeur Linear–LayerNorm–SiLU par groupe d'observations (guidage, attitude, contexte), puis une fusion, partagée par la politique et la valeur. Mêmes conditions que le MLP de SB3 (PPO, graine 0, 1,5 M pas) :
+
+| Réseau | Paramètres | Atteint le départ du contrat | Contrat phase 0 | Précision | Phase 1 |
+|---|---|---|---|---|---|
+| MLP de SB3 (2 × 256) | 146 000 | 881 000 pas | 100 % | 0,64 m | 99 % (1,28 m) |
+| `grouped` | 185 000 | 316 000 pas | 100 % | 0,22 m | 99 % (0,95 m) |
+
+Une seule graine par réseau : à confirmer sur plusieurs graines avant de conclure.
+

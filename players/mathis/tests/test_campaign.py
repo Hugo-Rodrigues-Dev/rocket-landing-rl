@@ -1,0 +1,41 @@
+"""Campagnes : ordre des runs, essais raccourcis, lecture des journaux et résumé sur les graines."""
+
+import json
+
+from rocket_mathis import campaign
+
+
+def test_plan_interleaves_seeds_and_keeps_trials_apart():
+    runs = campaign.plan("principal", None, 1.0)
+    assert [r.name for r in runs[:3]] == [
+        "principal-ppo-grouped-s0",
+        "principal-ppo-mlp-s0",
+        "principal-ppo-grouped-s1",
+    ]
+    trial = campaign.plan("principal", [0], 0.01)
+    assert [r.name for r in trial] == ["principal-essai0.01-ppo-grouped-s0", "principal-essai0.01-ppo-mlp-s0"]
+    assert trial[0].steps == 15_000
+    assert len(campaign.plan("nuit", None, 1.0)) == 21
+
+
+def test_ablation_command_passes_the_override():
+    run = next(r for r in campaign.plan("ablations", [0], 1.0) if r.config.name == "sans-cap")
+    assert run.command(4)[-2:] == ["--set", "heading_frame=false"]
+
+
+def test_summary_averages_over_seeds(tmp_path, monkeypatch):
+    monkeypatch.setattr(campaign, "RUNS_DIR", tmp_path)
+    log_dir = tmp_path / "campagnes" / "principal"
+    log_dir.mkdir(parents=True)
+    runs = campaign.plan("principal", [0, 1], 1.0)
+    for run, success in zip(runs, [1.0, 0.5, 0.9, 0.5], strict=True):
+        run.run_dir.mkdir()
+        result = {"success_rate": success, "precision_median_m": 0.3, "impact_speed_mean": -0.5}
+        (run.run_dir / "evaluation.json").write_text(json.dumps(result))
+        (log_dir / f"{run.name}.log").write_text(
+            "[curriculum] difficulté → 1.0 (pas 300,000)\nterminé en 30.0 min\n"
+        )
+    table = campaign.summarize("principal", runs, log_dir)
+    assert "| ppo-grouped | 2 | 95% ± 7% |" in table
+    assert "300 000 ± 0" in table
+    assert (log_dir / "resume.csv").exists() and (log_dir / "resume.md").exists()

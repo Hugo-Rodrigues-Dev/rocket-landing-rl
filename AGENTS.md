@@ -8,7 +8,7 @@ L'étudiant est donné par le préfixe de la branche courante (`hugo/…`, `quen
 
 ## Règles
 
-1. **Travaille uniquement dans `players/<prenom>/`.** Ne modifie jamais le dossier d'un autre étudiant. Ne touche aux fichiers communs (`CONTRACT.md`, `AGENTS.md`, `README.md`, `docs/`, `pyproject.toml` racine, `uv.lock` sauf par `uv add`, `.github/`) que si l'étudiant le demande explicitement.
+1. **Travaille uniquement dans `players/<prenom>/`.** Ne modifie jamais le dossier d'un autre étudiant. Ne touche aux fichiers communs (`CONTRACT.md`, `AGENTS.md`, `README.md`, `docs/`, `common/`, `pyproject.toml` racine, `uv.lock` sauf par `uv add`, `.github/`) que si l'étudiant le demande explicitement. Un joueur peut utiliser `rocket_common` dans son paquet sans le modifier.
 2. **Respecte la pile du sujet** : Python, Gymnasium, PyTorch, Stable-Baselines3, WandB, MuJoCo. Demande avant d'ajouter une dépendance, puis ajoute-la avec `uv add --package rocket_<prenom> <paquet>`.
 3. **Respecte le contrat.** Ne change jamais le scénario fixé, les seuils ou les graines d'évaluation (10 000 à 10 099) pour améliorer un résultat. N'entraîne jamais sur ces graines.
 4. **Rapporte les résultats honnêtement** : plusieurs graines d'entraînement, pas de sélection du meilleur run présenté comme typique, les échecs compris.

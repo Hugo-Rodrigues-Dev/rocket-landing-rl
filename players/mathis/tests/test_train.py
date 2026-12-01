@@ -92,7 +92,7 @@ def test_contract_eval_logs_and_saves_the_best_model(tmp_path):
     callback = ContractEvalCallback(envs, tmp_path, first_seed=1_000_000, episodes=3, eval_every=64)
     model.learn(total_timesteps=128, callback=callback)
     evals = [row for row in memory.rows if "eval/success_rate" in row]
-    assert len(evals) == 2 and callback._seed == 1_000_006  # 3 vols par évaluation, graines neuves
+    assert len(evals) == 2 and list(callback.seeds) == [1_000_000, 1_000_001, 1_000_002]  # mêmes vols
     assert all(row["eval/mean_ep_length"] >= 1 for row in evals)
     assert (tmp_path / "best_model.zip").exists()
 

@@ -144,37 +144,38 @@ def deterministic(model):
 
 class ContractEvalCallback(BaseCallback):
     """Tous les `eval_every` pas : `episodes` vols déterministes depuis les départs du contrat,
-    joués en lot, et sauvegarde du meilleur modèle (retour moyen), comme l'EvalCallback de SB3.
+    joués en lot, et sauvegarde du meilleur modèle.
 
-    Graines propres à l'évaluation périodique (jamais celles du contrat, 10 000 à 10 099), nouvelles
-    à chaque fois. Journal : eval/mean_reward, eval/mean_ep_length, eval/success_rate.
+    Meilleur = le plus de poses, puis le meilleur retour moyen. Choisi au seul retour moyen (comme
+    l'EvalCallback de SB3), le transfert critique-échauffé gardait la politique de départ pour les
+    4 graines. Les graines de sélection sont toujours les mêmes, pour comparer les modèles sur les
+    mêmes vols ; elles sont propres à cette sélection (jamais celles du contrat, 10 000 à 10 099).
+    Journal : eval/mean_reward, eval/mean_ep_length, eval/success_rate.
     """
 
     def __init__(
-        self, envs: list[RocketLandingEnv], save_dir: Path, first_seed: int, episodes=20, eval_every=25_000
+        self, envs: list[RocketLandingEnv], save_dir: Path, first_seed: int, episodes=40, eval_every=25_000
     ):
         super().__init__()
         self.envs, self.save_dir, self.episodes, self.eval_every = envs, save_dir, episodes, eval_every
-        self._seed = first_seed
+        self.seeds = range(first_seed, first_seed + episodes)
         self._next = eval_every
-        self.best = -np.inf
+        self.best = (-1.0, -np.inf)
 
     def _on_step(self) -> bool:
         if self.num_timesteps < self._next:
             return True
         self._next += self.eval_every
-        seeds = range(self._seed, self._seed + self.episodes)
-        self._seed += self.episodes
-        episodes = play(deterministic(self.model), self.envs, seeds)
-        returns = [total for total, _ in episodes]
-        mean = float(np.mean(returns))
+        episodes = play(deterministic(self.model), self.envs, self.seeds)
+        mean = float(np.mean([total for total, _ in episodes]))
+        success = float(np.mean([info["is_success"] for _, info in episodes]))
         self.logger.record("eval/mean_reward", mean)
         self.logger.record("eval/mean_ep_length", float(np.mean([info["length"] for _, info in episodes])))
-        self.logger.record("eval/success_rate", float(np.mean([info["is_success"] for _, info in episodes])))
+        self.logger.record("eval/success_rate", success)
         self.logger.record("time/total_timesteps", self.num_timesteps, exclude="tensorboard")
         self.logger.dump(self.num_timesteps)
-        if mean > self.best:
-            self.best = mean
+        if (success, mean) > self.best:
+            self.best = (success, mean)
             self.model.save(self.save_dir / "best_model")
         return True
 
@@ -277,6 +278,13 @@ def main():
         help="pas d'échauffement du critique, politique figée (avec --init)",
     )
     parser.add_argument("--lr", type=float, default=None, help="taux d'apprentissage (après l'échauffement)")
+    parser.add_argument("--log-std", type=float, default=None, help="PPO : log de l'écart-type des actions")
+    parser.add_argument(
+        "--throttle-log-std",
+        type=float,
+        default=None,
+        help="PPO : idem pour la poussée seule (moins de clignotement)",
+    )
     parser.add_argument(
         "--curriculum-start",
         type=float,
@@ -331,6 +339,14 @@ def main():
         print(
             f"poids repris de {args.init} (couches élargies : {', '.join(widened) or 'aucune'})", flush=True
         )
+    if args.log_std is not None or args.throttle_log_std is not None:
+        # Moins de bruit d'exploration : avec 0,6 d'écart-type, le moteur clignote autour du seuil
+        # d'allumage (phase 2). Quentin descend à ~0,07 sur la poussée pour affiner.
+        with torch.no_grad():
+            if args.log_std is not None:
+                model.policy.log_std[:] = args.log_std
+            if args.throttle_log_std is not None:
+                model.policy.log_std[0] = args.throttle_log_std
     writers = [HumanOutputFormat(sys.stdout), *(t.writer() for t in trackers)]
     model.set_logger(Logger(folder=None, output_formats=writers))
     callbacks = CallbackList(

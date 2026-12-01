@@ -122,3 +122,72 @@ def test_observation_sees_the_deck():
     assert np.linalg.norm(values["deck_tilt"]) <= math.sin(math.radians(4.3))
     assert abs(values["deck_heave_velocity"][0]) <= 0.5 * 2 * np.pi / 8 + 1e-6
     assert RocketLandingEnv(EnvConfig(phase=2)).observation_space.shape == (27,)  # inchangé
+
+
+CONTACT = {"w_deck_tilt": 20.0, "w_deck_omega": 5.0, "w_drift": 2.0, "w_touch": 15.0}
+
+
+def test_contact_terms_are_off_by_default():
+    """Sans réglage, la récompense est celle des étapes précédentes ; loin du pont, les termes de
+    contact ne changent rien."""
+    assert not any(getattr(EnvConfig(), k) for k in CONTACT)
+    env, with_terms = RocketLandingEnv(EnvConfig(phase=3)), RocketLandingEnv(EnvConfig(phase=3, **CONTACT))
+    env.reset(seed=3)
+    with_terms.reset(seed=3)
+    np.testing.assert_allclose(with_terms._potential(with_terms._measure()), env._potential(env._measure()))
+
+
+def test_contact_penalty_grows_near_the_deck_when_tilted_or_sliding():
+    env = RocketLandingEnv(EnvConfig(phase=3, **CONTACT))
+    env.reset(seed=4)
+    rot = env.data.xmat[env._barge_body].reshape(3, 3)
+
+    def penalty(height, tilt_rad=0.0, slide=0.0):
+        qpos, qvel = env.data.qpos.copy(), env.data.qvel.copy()
+        qpos[:3] = env._target() + rot[:, 2] * (height + BASE_DEPTH)
+        quat = np.zeros(4)
+        mujoco.mju_mulQuat(
+            quat, env.data.xquat[env._barge_body], [math.cos(tilt_rad / 2), math.sin(tilt_rad / 2), 0, 0]
+        )
+        qpos[3:7] = quat
+        qvel[:2] = env.data.qvel[env._barge_dofs] + [slide, 0.0]
+        qvel[2], qvel[3:6] = env.data.qvel[env._wave_dofs.start], 0.0
+        env.set_state(qpos, qvel)
+        mujoco.mj_forward(env.model, env.data)
+        return env._contact_penalty(env._measure())
+
+    assert penalty(10.0, 0.1, 1.0) == 0.0  # au-dessus de 5 m : rien
+    aligned = penalty(1.0)
+    assert aligned < 0.6  # aligné, sans glisser : seule la rotation du pont (≤ 0,06 rad/s) compte
+    assert penalty(1.0, tilt_rad=math.radians(5)) > aligned + 1.0
+    assert penalty(1.0, slide=1.0) > aligned + 1.0
+
+
+def test_touch_quality():
+    env = RocketLandingEnv(EnvConfig(phase=3, **CONTACT))
+    env._impact = {"impact_lateral_speed": 0.0, "impact_deck_tilt_deg": 0.0, "impact_speed": 0.0}
+    assert env._touch_quality() == 1.0
+    env._impact = {"impact_lateral_speed": 0.5, "impact_deck_tilt_deg": 2.5, "impact_speed": -1.0}
+    assert env._touch_quality() == pytest.approx(0.125)
+    env._impact = {"impact_lateral_speed": 1.5, "impact_deck_tilt_deg": 0.0, "impact_speed": 0.0}
+    assert env._touch_quality() == 0.0
+
+
+def test_touch_bonus_is_paid_once_at_first_contact():
+    env = RocketLandingEnv(EnvConfig(phase=3, **CONTACT))
+    env.reset(seed=4)
+    rot = env.data.xmat[env._barge_body].reshape(3, 3)
+    qpos, qvel = env.data.qpos.copy(), env.data.qvel.copy()
+    qpos[:3] = env._target() + rot[:, 2] * (0.03 + BASE_DEPTH)
+    qpos[3:7] = env.data.xquat[env._barge_body]
+    qvel[:2], qvel[2], qvel[3:6] = env.data.qvel[env._barge_dofs], env.data.qvel[env._wave_dofs.start], 0.0
+    env.set_state(qpos, qvel)
+    mujoco.mj_forward(env.model, env.data)
+    finals = []
+    for _ in range(40):
+        _, _, terminated, _, info = env.step(OFF)
+        finals.append(info["reward_terms"]["final"])
+        if terminated:
+            break
+    assert finals[0] > 10.0  # toucher presque parfait : l'essentiel des 15 points
+    assert "impact_lateral_speed" in info and "impact_deck_tilt_deg" in info

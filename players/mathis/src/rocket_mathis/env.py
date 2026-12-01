@@ -268,6 +268,7 @@ class RocketLandingEnv(MujocoEnv):
         self._update_barge_target(self.config.control_dt)
         self._command_barge()
         vz_before = 0.0
+        touched_now = False
         if self._far_from_deck() and burn * self.frame_skip <= self._fuel:
             # Aucun contact possible d'ici la prochaine décision : tous les sous-pas d'un bloc, en C.
             mujoco.mj_step(self.model, self.data, nstep=self.frame_skip)
@@ -293,7 +294,13 @@ class RocketLandingEnv(MujocoEnv):
                 events["water"] |= water
                 if feet_on_deck.any() and not self._touched:
                     self._touched = True
-                    self._impact = {"impact_speed": vz_before, "impact_tilt_deg": self._tilt_deg()}
+                    self._impact = {
+                        "impact_speed": vz_before,
+                        "impact_tilt_deg": self._tilt_deg(),
+                        "impact_lateral_speed": math.hypot(*self._relative_velocity()[:2]),
+                        "impact_deck_tilt_deg": math.degrees(self._deck_relative()[0]),
+                    }
+                    touched_now = True
                     self.engine.command(0.0, gimbal)
                     self.engine.push(self.data)
                     burn = 0.0
@@ -303,6 +310,8 @@ class RocketLandingEnv(MujocoEnv):
         state = self._measure()
         outcome = self._outcome(events, state)
         shaping, final = self._reward(outcome, state)
+        if touched_now and self.config.w_touch:
+            final += self.config.w_touch * self._touch_quality()
         fuel_cost = self.config.w_fuel * (fuel_before - self._fuel)
         info = {
             "outcome": outcome or "flying",
@@ -331,6 +340,35 @@ class RocketLandingEnv(MujocoEnv):
                 + c.w_omega * np.linalg.norm(self.data.qvel[3:6])
             )
             + c.w_feet * s.feet.sum()
+            - (self._contact_penalty(s) if c.w_deck_tilt or c.w_deck_omega or c.w_drift else 0.0)
+        )
+
+    def _deck_relative(self) -> tuple[float, float]:
+        """(inclinaison de la fusée par rapport à la normale du pont en rad, norme de sa vitesse
+        angulaire par rapport au pont en rad/s)."""
+        rocket = self.data.xmat[self._body].reshape(3, 3)
+        normal = self.data.xmat[self._barge_body].reshape(3, 3)[:, 2]
+        tilt = math.acos(min(1.0, max(-1.0, float(rocket[:, 2] @ normal))))
+        omega = rocket @ self.data.qvel[3:6] - self._deck_angular_velocity()
+        return tilt, float(np.linalg.norm(omega))
+
+    def _contact_penalty(self, s: _State) -> float:
+        """Terme de Φ près du pont : de travers, en rotation ou en glissant par rapport au pont."""
+        c = self.config
+        ramp = min(max(1.0 - s.rel_pos[2] / c.ref_contact_height, 0.0), 1.0)
+        if ramp == 0.0:
+            return 0.0
+        tilt, omega = self._deck_relative()
+        return ramp * (c.w_deck_tilt * tilt + c.w_deck_omega * omega + c.w_drift * math.hypot(*s.rel_vel[:2]))
+
+    def _touch_quality(self) -> float:
+        """Qualité du premier contact ∈ [0, 1] : 1 = sans glissement, aligné sur le pont, doux.
+        Nulle à 1 m/s de glissement, 5° d'inclinaison relative ou 2 m/s de vitesse verticale."""
+        i = self._impact
+        return (
+            max(0.0, 1.0 - i["impact_lateral_speed"] / 1.0)
+            * max(0.0, 1.0 - i["impact_deck_tilt_deg"] / 5.0)
+            * max(0.0, 1.0 - abs(i["impact_speed"]) / 2.0)
         )
 
     def _reward(self, outcome: str | None, s: _State) -> tuple[float, float]:

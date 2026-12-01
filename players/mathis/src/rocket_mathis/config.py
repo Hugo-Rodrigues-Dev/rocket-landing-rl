@@ -137,6 +137,16 @@ class EnvConfig:
     # Phase 2 : coût du carburant brûlé. Sans lui, le carburant ne coûte qu'à travers l'échec quand
     # le réservoir se vide, trop tard pour être appris : PPO pulsait (~9 allumages) et échouait à 50 kg.
     w_fuel: float = 1.0  # par kg brûlé (un vol à un seul allumage en brûle ~38)
+    # Contact (phase 3, à l'idée de la récompense terminale de Quentin) : sous ref_contact_height,
+    # Φ pénalise aussi l'inclinaison et la rotation par rapport au pont, et le glissement latéral.
+    # Au premier contact, un bonus récompense un toucher aligné, sans glissement et doux.
+    # Les échecs restants (PD comme PPO) sont des fusées qui touchent en glissant ou de travers,
+    # puis basculent. 0 = sans (valeurs par défaut, comportement des étapes précédentes).
+    ref_contact_height: float = 5.0  # m, la pénalité monte de 0 (à cette hauteur) à 1 (au pont)
+    w_deck_tilt: float = 0.0  # par rad d'inclinaison par rapport au pont
+    w_deck_omega: float = 0.0  # par rad/s de rotation par rapport au pont
+    w_drift: float = 0.0  # par m/s de vitesse horizontale par rapport au pont
+    w_touch: float = 0.0  # bonus au premier contact, × qualité ∈ [0, 1]
 
     # Fin d'épisode. Un échec n'est pas plat : toucher à 3 m/s vaut mieux que s'écraser.
     landed_reward: float = 100.0

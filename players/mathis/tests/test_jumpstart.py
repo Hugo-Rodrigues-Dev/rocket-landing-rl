@@ -50,3 +50,18 @@ def test_curriculum_reaches_the_wrapper_through_the_vec_env():
     wrapper = vec.envs[0].env
     assert wrapper._difficulty == 0.4 and wrapper._mixed_band == 0.1
     assert wrapper.unwrapped._difficulty == 1.0  # l'environnement garde les départs du contrat
+
+
+def test_handover_floor_is_configurable():
+    env = JumpStart(RocketLandingEnv(EnvConfig(phase=3)), floor=10.0)
+    env.set_difficulty(0.0)
+    rng = np.random.default_rng(0)
+    assert min(env.handover_altitude(0.0, rng) for _ in range(200)) >= 10.0
+
+
+def test_jumpstart_transfer_suite():
+    from rocket_mathis import campaign
+
+    cmd = campaign.plan("phase3-jumpstart-transfert", None, 1.0)[0].command(8)
+    assert "--jump-start" in cmd and "--init" in cmd
+    assert cmd[cmd.index("--handover-floor") + 1] == "10"

@@ -39,7 +39,7 @@ from rocket_common.tracking import TRACKERS, RunInfo, start_trackers
 from rocket_mathis.config import add_config_args, config_from_args
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import BATCH, evaluate, play
-from rocket_mathis.jumpstart import JumpStart
+from rocket_mathis.jumpstart import FLOOR, JumpStart
 from rocket_mathis.networks import ARCHITECTURES, policy_kwargs, transfer_weights
 
 RUNS_DIR = Path.cwd() / "runs"
@@ -265,6 +265,12 @@ def main():
         help="le PD pilote le début des épisodes, sa part diminue avec le curriculum (jumpstart.py)",
     )
     parser.add_argument(
+        "--handover-floor",
+        type=float,
+        default=FLOOR,
+        help="jump start : passation la plus basse (m), au niveau 0",
+    )
+    parser.add_argument(
         "--critic-warmup",
         type=int,
         default=0,
@@ -301,7 +307,7 @@ def main():
     def training_env():
         """Environnement d'entraînement : avec --jump-start, le PD pilote le début des épisodes."""
         env = RocketLandingEnv(config)
-        return JumpStart(env) if args.jump_start else env
+        return JumpStart(env, floor=args.handover_floor) if args.jump_start else env
 
     def make_env(rank: int):
         def _init():

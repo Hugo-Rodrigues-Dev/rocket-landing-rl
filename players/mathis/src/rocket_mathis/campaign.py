@@ -12,6 +12,7 @@
     uv run python -m rocket_mathis.campaign phase3-transfert-n1 --jobs 4 --n-envs 8   # + niveau 1
     uv run python -m rocket_mathis.campaign phase3-transfert-critique --jobs 4 --n-envs 8   # + critique
     uv run python -m rocket_mathis.campaign phase3-jumpstart --jobs 4 --n-envs 8   # le PD guide le début
+    uv run python -m rocket_mathis.campaign phase3-jumpstart-transfert --jobs 4 --n-envs 8   # + phase 2
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
@@ -169,6 +170,19 @@ SUITES: dict[str, list[Config]] = {
     # sa part diminue jusqu'à 0. Départs et vagues du contrat dès le début.
     "phase3-jumpstart": [
         Config("jumpstart", "ppo", "grouped", 3_000_000, ("--jump-start",), (0, 1, 2, 3), phase=3)
+    ],
+    # Jump start depuis le modèle de phase 2 (71 % sans réentraînement), passation au plus bas à 10 m :
+    # reprendre la main à 3 m, en plein freinage du PD, était peut-être plus dur qu'un vol entier.
+    "phase3-jumpstart-transfert": [
+        Config(
+            "jumpstart-phase2",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--jump-start", "--handover-floor", "10", "--init", str(PHASE2_MODEL)),
+            (0, 1, 2, 3),
+            phase=3,
+        )
     ],
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]

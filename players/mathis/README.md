@@ -509,3 +509,12 @@ C'est la bascule qui gêne, pas la houle. À ± 3°, les échecs étaient des fu
 - Les jambes amorties suppriment l'essentiel des basculements après le contact : de 13 à 3 pour le modèle de phase 2 en phase 3. Les PD, qui touchent déjà proprement, n'y gagnent presque rien.
 - Il reste surtout des atterrissages durs (vitesse verticale > 2 m/s au premier contact), que l'amortissement ne change pas : c'est la règle du contrat, mesurée avant le contact.
 - **La phase 3 est validée par PPO (91 %)**, avec un modèle entraîné en phase 2 seulement. Les modèles entraînés en phase 3 l'ont été avec des jambes rigides et des vagues de ± 3° : à réentraîner dans ces conditions.
+
+**Réentraînement en phase 3 dans ces conditions** (`campaign phase3-jambes` : jump start depuis zéro, 4 graines, 3 M de pas) :
+
+| Graines 0, 1, 2, 3 | Moyenne | Avant (jambes rigides, ± 3°) |
+|---|---|---|
+| 82, 67, 70, 49 % | **67 % ± 14 %** | 51 % ± 9 % |
+
+- Les nouvelles conditions font gagner 16 points à l'entraînement en phase 3 ; une graine valide la phase (82 %).
+- Le meilleur agent reste le modèle de phase 2 non réentraîné (91 %) : l'entraînement depuis zéro en phase 3 ne le rattrape pas en 3 M de pas. Les échecs restants sont surtout des atterrissages durs.

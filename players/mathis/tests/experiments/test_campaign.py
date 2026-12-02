@@ -85,3 +85,12 @@ def test_transfer_suites_start_from_the_phase2_model():
     level1 = runner.plan("phase3-transfert-n1", None, 1.0)[0].command(8)
     assert "--init" in plain and "--curriculum-start" not in plain
     assert level1[level1.index("--curriculum-start") + 1] == "1"
+
+
+def test_damped_legs_suite_runs_phase2_and_a_phase3_transfer():
+    from rocket_mathis.experiments import runner
+
+    runs = runner.plan("jambes", None, 1.0)
+    assert len(runs) == 8 and {r.config.phase for r in runs} == {2, 3}
+    transfer = next(r for r in runs if r.config.phase == 3).command(8)
+    assert "--init" in transfer and transfer[transfer.index("--critic-warmup") + 1] == "300000"

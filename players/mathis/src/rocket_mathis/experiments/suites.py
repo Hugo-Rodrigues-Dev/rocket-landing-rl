@@ -133,6 +133,31 @@ SUITES: dict[str, list[Config]] = {
     "phase3-jambes": [
         Config("jumpstart", "ppo", "grouped", 3_000_000, ("--jump-start",), (0, 1, 2, 3), phase=3)
     ],
+    # Conditions de l'étape 11 (bascule ±2,1°, jambes amorties), sur 4 graines :
+    # - la phase 2 telle qu'elle a été validée (1/kg), pour savoir si 85 % tient sur toutes les graines ;
+    # - la phase 3 par transfert depuis le modèle de phase 2 (91 % sans réentraînement) : critique
+    #   échauffé, taux d'apprentissage réduit, curriculum au niveau 1. Améliore-t-on, ou oublie-t-on ?
+    "jambes": [
+        Config("phase2", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=2),
+        Config(
+            "phase3-transfert",
+            "ppo",
+            "grouped",
+            3_000_000,
+            (
+                "--init",
+                str(PHASE2_MODEL),
+                "--curriculum-start",
+                "1",
+                "--critic-warmup",
+                "300000",
+                "--lr",
+                "1e-4",
+            ),
+            (0, 1, 2, 3),
+            phase=3,
+        ),
+    ],
     "phase3-combine": [
         Config(
             "contact-bruit",

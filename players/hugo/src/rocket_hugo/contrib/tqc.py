@@ -1,5 +1,6 @@
 """Essais de TQC avec les mêmes réglages initiaux que SAC."""
 
+
 def make_direct_tqc(env, params, policy_kwargs):
     from sb3_contrib import TQC
 

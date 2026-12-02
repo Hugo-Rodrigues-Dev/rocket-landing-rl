@@ -10,7 +10,8 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
-| 2 | ✅ (seuil 85 %, contrat v2) | 96 % (50 kg, RCS) ; 94 % depuis l'étape 8 ; 84 % ± 9 % sur 4 graines | 1,93 m | −0,90 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
+| 2 | ✅ (seuil 85 %, contrat v2) | **98 %** avec les jambes amorties (94 % avec des jambes rigides ; 84 % ± 9 % sur 4 graines entraînées avant l'étape 8) | 1,88 m | −0,9 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
+| 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **91 %** avec les jambes amorties (81 % avec des jambes rigides) | — | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -21,7 +22,8 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 2 (RCS, 80 kg) | 100 % | 1,52 m | −0,76 m/s | 2,0° | 32,8 kg |
 | 2, un seul allumage | 95 % | 1,67 m | −1,05 m/s | 2,6° | 41,4 kg |
 | 2 (50 kg), un seul allumage, vitesse latérale annulée près du pont | 96 % | 2,29 m | −1,01 m/s | 1,9° | 14,4 kg |
-| 3 (vagues, 50 kg), idem, aligné sur le pont | 90 % | 2,34 m | −1,01 m/s | 2,1° | 14,3 kg |
+| 3 (vagues ± 3°, 50 kg), idem, aligné sur le pont | 90 % | 2,34 m | −1,01 m/s | 2,1° | 14,3 kg |
+| 3 (vagues ± 2,1°, jambes amorties), idem | 96 % | — | — | — | — |
 
 ## Avancement de l'environnement
 
@@ -36,7 +38,8 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 7 | Phase 2 : carburant, poussée minimale, RCS, curriculum jugé sans bruit | ✅ PPO à 96 % (contrat v2 : 50 kg, RCS) |
 | 8 | Moteur, RCS et barge en actionneurs MuJoCo : simulation ×3,5 à ×4,7 | ✅ entraînement PPO ×1,4 |
 | 9 | Évaluations jouées en lot, lecture des contacts accélérée | ✅ entraînement PPO ×2,3 (×3 depuis l'étape 7) |
-| 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | ✅ PD à 90 %, seuil 80 % ; PPO à faire |
+| 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | ✅ PD à 90 % ; PPO : voir l'étape 11 |
+| 11 | Bascule du pont ± 2,1° (contrat, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)), jambes amorties | ✅ phase 3 validée par PPO (91 %) |
 
 ## Journal visuel
 
@@ -449,3 +452,36 @@ Résultats identiques : mêmes issues sur les 100 vols du contrat (PPO phase 2 :
 | Évaluation du contrat, 100 vols de PPO | 26,7 s | **8,4 s** (×3,2) |
 
 Le reste du temps : la collecte (aller-retour entre processus à chaque décision) et la mise à jour du réseau (~1,1 s pour 8 192 pas, un seul thread). Pour aller plus loin, il faut les deux sur GPU (étape suivante, MJX ou MuJoCo Warp).
+
+### Étape 11 : vagues du contrat et jambes amorties ([`scene.xml`](src/rocket_mathis/assets/scene.xml))
+
+**Bascule du pont ± 2,1° par axe** (validé en groupe, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)). Avec ± 3° en tangage et ± 3° en roulis, le pont penchait jusqu'à 4,2° : sur les vidéos, la fusée posée tanguait au point de ne plus se stabiliser. Mesures avant la décision (100 graines du contrat, jambes rigides) :
+
+| Vagues | PD à un seul allumage | PPO de phase 2, non réentraîné |
+|---|---|---|
+| aucune | 95 % | 95 % |
+| ± 1°, houle ± 0,5 m | 96 % | 95 % |
+| ± 2°, houle ± 0,5 m | 95 % | 83 % |
+| ± 3°, houle ± 0,5 m | 90 % | 71 % |
+| ± 3°, sans houle | 92 % | 66 % |
+
+C'est la bascule qui gêne, pas la houle. À ± 3°, les échecs étaient des fusées qui touchaient le pont puis basculaient 6 à 8 s plus tard, après s'être balancées ; celles qui réussissaient tanguaient jusqu'à 5,6° par rapport au pont pendant ~7 s.
+
+**Jambes amorties.** Chaque jambe porte maintenant son pied sur un amortisseur vertical : ressort de 35 kN/m précontraint de 2 cm (la jambe reste déployée en vol), amortisseur de 6 kN·s/m (amortissement critique), 30 cm de course. Posée, chaque jambe se comprime d'environ 5 cm. Lâchée à 2 m/s : 9 cm de course et 39 m/s² au plus, contre 85 m/s² avec des jambes rigides, sans rebond.
+
+- Un premier essai avec un vérin le long du bras ne se comprimait presque pas : le pied devait glisser sur le pont, et le frottement le bloquait (2,5 cm de course, choc inchangé).
+- La masse ne change pas (25 kg par jambe). L'environnement tient compte des pieds portés par des corps enfants (contacts, rayon de la fusée pour la boucle rapide).
+
+| 100 graines du contrat, vagues ± 2,1° | Jambes rigides | Jambes amorties |
+|---|---|---|
+| PD, phases 0 et 1 | 100 % | 100 % |
+| PD à un seul allumage, phase 2 / phase 3 | 96 % / 95 % | 96 % / 96 % |
+| PD à impulsions, phase 2 / phase 3 | 81 % / 73 % | 82 % / 75 % |
+| **PPO de phase 2, en phase 2** | 94 % | **98 %** |
+| **PPO de phase 2, en phase 3** (non réentraîné) | 81 % (13 basculements) | **91 %** (3 basculements) |
+| PPO entraîné en phase 3 avec jump start (4 graines, à ± 3°) | 59, 68, 58, 71 % | 64, 78, 63, 79 % |
+| PPO de la campagne combinée (4 graines, à ± 3°) | 69, 66, 46, 43 % | 75, 75, 51, 50 % |
+
+- Les jambes amorties suppriment l'essentiel des basculements après le contact : de 13 à 3 pour le modèle de phase 2 en phase 3. Les PD, qui touchent déjà proprement, n'y gagnent presque rien.
+- Il reste surtout des atterrissages durs (vitesse verticale > 2 m/s au premier contact), que l'amortissement ne change pas : c'est la règle du contrat, mesurée avant le contact.
+- **La phase 3 est validée par PPO (91 %)**, avec un modèle entraîné en phase 2 seulement. Les modèles entraînés en phase 3 l'ont été avec des jambes rigides et des vagues de ± 3° : à réentraîner dans ces conditions.

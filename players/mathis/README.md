@@ -46,7 +46,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 12 | PD à un seul allumage : l'excédent de poussée minimale compte pour le rattrapage latéral | ✅ PD à 100 % en phases 2 et 3 |
 | 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
 | 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | ✅ PPO à 91 % ± 2 % en phase 2, un allumage, plus rapide et plus économe que le PD |
-| 15 | Phase 4 : vent et rafales ; toucher doux, guidage d'un suicide burn | ✅ phase 4 validée sans réentraînement (98 %) ; 🔄 campagne `vent` |
+| 15 | Phase 4 : vent et rafales ; toucher doux, guidage d'un suicide burn | ✅ phase 4 validée sans réentraînement : 98 % (rallume), 95 % avec un seul allumage |
 
 ## Journal visuel
 
@@ -699,4 +699,22 @@ La force vaut ~100 N en médiane et 730 N au pire (0,7 m/s² sur une fusée d'un
 
 **Guidage d'un suicide burn.** Φ guide vers un champ de vitesse de référence qui freine à 2,5 m/s² et plafonne à 15 m/s : il pousse à freiner tôt et doucement, ce que fait un moteur qui rallume, pas un moteur à un seul allumage, qui doit tomber puis freiner fort. Variante : freinage visé de 5 m/s² (la décélération d'un allumage à 80 % de poussée, comme le PD) et plafond levé à 45 m/s. Φ laisse alors tomber la fusée tant qu'elle va moins vite que ce qu'un freinage franc peut arrêter.
 
-**Campagne `vent`** (un seul allumage, bonus d'efficacité, toucher doux ; critique séparé, retours normalisés ; 4 graines) : `calme` (phase 2), `calme-profil` (phase 2, guidage de suicide burn), `vent` (entraînée en phase 4).
+**Campagne `vent`** (un seul allumage, bonus d'efficacité, toucher doux ; critique séparé, retours normalisés ; 3 M de pas, 4 graines). Les modèles entraînés en phase 2 sont rejoués sans réentraînement en phases 3 et 4, toujours avec un seul allumage :
+
+| Configuration | Phase 2 | Phase 3 | Phase 4 (vent) | Vitesse au contact (phase 2) | Stabilisation (phase 2) |
+|---|---|---|---|---|---|
+| *`un-allumage`, avec bonus (étape 14)* | *91 % ± 2 %* | *87 %* | — | *−1,65 m/s* | *1,07 s* |
+| **`calme`** : + toucher doux | **92 % ± 4 %** (91, 91, 97, 89) | 89 % (90, 85, 95, 85) | **92 %** (91, 89, 95, 94) | −1,58 m/s | **0,84 s** |
+| `calme-profil` : + guidage de suicide burn | 87 % ± 4 % (89, 82, 89, 89) | 59 % (78, 40, 45, 74) | 60 % (80, 39, 48, 73) | −1,42 m/s | 1,18 s |
+| `vent` : entraînée en phase 4 | — | — | 72 % ± 9 % (74, 84, 65, 64) | −1,79 m/s (phase 4) | 1,78 s (phase 4) |
+
+- **Le toucher doux aide un peu** : stabilisation plus rapide (0,84 s contre 1,07 s), réussite égale ou meilleure. La vitesse au contact baisse peu en moyenne (−1,58 contre −1,65 m/s), mais une graine descend à −1,28 m/s. Un bonus de +30 ne suffit pas à le rendre doux à chaque fois.
+- **Phase 4 validée avec un seul allumage** (92 % ≥ 75 %) par un modèle entraîné au calme. Le vent ne le gêne pas, il fait même mieux qu'en phase 3.
+- **Le guidage de suicide burn touche plus doucement en phase 2** (−1,26 m/s sur 3 graines sur 4), **mais il s'effondre dès que le pont bouge** (59-60 %, contacts jusqu'à −6,7 m/s). Il allume plus tard et plus fort, et n'a plus de marge quand le pont monte vers lui. À écarter.
+- **S'entraîner dans le vent fait moins bien que s'entraîner au calme** (72 % contre 92 % en phase 4), comme pour les vagues à l'étape 10. La bonne stratégie ici : apprendre au calme, et laisser le pilote encaisser les perturbations.
+
+Modèle retenu, à un seul allumage ([`ppo-un-allumage.zip`](models/ppo-un-allumage.zip), `calme`, graine 2) : **97 %** en phase 2, 95 % en phase 3, **95 %** en phase 4, un allumage, −1,28 m/s au contact, stabilisé en 0,55 s, 18,9 kg de carburant restant. Il se rejoue avec la contrainte :
+
+```bash
+uv run mjpython -m rocket_mathis.viz.watch players/mathis/models/ppo-un-allumage.zip --phase 4 --set single_burn=true
+```

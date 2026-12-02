@@ -1,0 +1,534 @@
+/**
+ * Démo 3D : rejoue les vols enregistrés depuis l'environnement MuJoCo (demo/export) avec la fusée et la barge
+ * modélisées dans Blender (demo/blender). La physique n'est pas recalculée ici : on affiche ce qu'elle a produit.
+ *
+ * Trois modes, une seule horloge (Playback) :
+ * - démo (par défaut) : l'histoire du projet (story/story.ts) jouée sur la musique (show/show.ts), sans couper ;
+ * - présentation : la même histoire, étape par étape, l'orateur avance (show/presentation.ts) ;
+ * - explorateur : un vol à la fois, avec la barre de lecture, les vitesses, les caméras et l'enchaînement.
+ *
+ * `?record` : export vidéo image par image (record.ts, piloté par demo/export/record_video.py).
+ */
+import "./style.css";
+import { Group, MathUtils, Quaternion, Scene, Timer, Vector3 } from "three";
+import { Music, type Analysis } from "./audio/music";
+import { SoundEngine } from "./audio/sound";
+import { Exhaust } from "./effects/exhaust";
+import { aftermathOf, Failure } from "./effects/failure";
+import {
+  basePoint,
+  deckPoint,
+  Flight,
+  FlightState,
+  loadFlightIndex,
+  type SceneGeometry,
+} from "./flight/flight";
+import { Playback } from "./flight/playback";
+import { BoosterRig } from "./rig/booster";
+import { loadRig } from "./rig/rig";
+import { BargeLights } from "./scene/bargeLights";
+import { CameraRig, toPhysics, toWorld, type CameraMode } from "./scene/cameras";
+import { Environment } from "./scene/environment";
+import { ModelLoader } from "./scene/models";
+import { Recorder } from "./record";
+import { Renderer } from "./scene/renderer";
+import { Trajectory } from "./scene/trajectory";
+import { Presentation, type PresentFrame } from "./show/presentation";
+import { ShowProgram, type Segment, type StoryFrame } from "./show/show";
+import { BEATS, type ShotName, type Stop } from "./story/story";
+import { Annotations, type Anchors } from "./ui/annotations";
+import { Controls, type MissionEvent, type ViewMode } from "./ui/controls";
+import { Hud, outcomeOf } from "./ui/hud";
+import { Picker, PILOTS, SCENARIOS, type LibraryEntry } from "./ui/picker";
+import { fetchJson } from "./util/fetchJson";
+
+const BASE = import.meta.env.BASE_URL;
+const DEPLOY_ALTITUDE = 60; // m au-dessus du pont : les jambes se déploient
+const DEPLOY_DURATION = 1.5; // s
+const DEPLOY_MARGIN = 4; // s : déployées au plus tard 4 s avant le premier contact
+const CHAIN_DELAY = 4; // s à l'arrêt sur l'issue avant le vol suivant (explorateur)
+const LOOP_DELAY = 3; // s de noir avant que le spectacle recommence
+const WARMUP = 2.5; // s rejouées pour les effets après un saut : la fumée est déjà là
+const CAMERA_PARAMS: Record<string, CameraMode> = { poursuite: "chase", pont: "deck", libre: "free" };
+
+async function main(): Promise<void> {
+  const app = document.getElementById("app")!;
+  const viewport = document.createElement("div");
+  viewport.className = "viewport";
+  const ui = document.createElement("div");
+  ui.className = "ui";
+  const loading = document.createElement("div");
+  loading.className = "loading";
+  loading.textContent = "Chargement de la scène…";
+  app.append(viewport, ui, loading);
+
+  const scene = new Scene();
+  const cameras = new CameraRig(viewport);
+  const renderer = new Renderer(viewport, scene, cameras.camera);
+  const environment = new Environment(scene, renderer.gl);
+
+  // La scène physique : z vers le haut, comme MuJoCo et les .glb.
+  const physics = new Group();
+  physics.rotation.x = -Math.PI / 2;
+  physics.updateMatrix();
+  scene.add(physics);
+  const physicsInverse = physics.quaternion.clone().invert(); // rotation fixe : inversée une fois
+  const toWorldQuaternion = (q: Quaternion, out: Quaternion) =>
+    out.copy(physics.quaternion).multiply(q).multiply(physicsInverse);
+
+  const rig = await loadRig(`${BASE}models/rig.json`);
+  const geometry: SceneGeometry = { baseOffset: rig.base_offset, deckTop: rig.barge.deck_top };
+  const models = new ModelLoader(renderer.gl);
+  const [booster, barge, entries] = await Promise.all([
+    models.load(`${BASE}models/booster.glb`),
+    models.load(`${BASE}models/barge.glb`),
+    loadFlightIndex(`${BASE}flights/library/index.json`) as Promise<LibraryEntry[]>,
+  ]);
+  physics.add(booster, barge);
+  const bargeLights = new BargeLights(barge, rig.barge.lamps);
+  environment.setHullHalf(rig.barge.hull_half);
+  const boosterRig = new BoosterRig(booster, rig);
+  const exhaust = new Exhaust(physics, boosterRig, geometry);
+  const failure = new Failure(physics, geometry, rig.barge.deck_half);
+  const trajectory = new Trajectory(physics, geometry);
+
+  // Liens directs : ?t=48&pause (démo), ?mode=presentation&etape=5,
+  // ?mode=explorer&graine=10001&phase=3&t=11.5&camera=pont&pause (phase facultative)
+  const params = new URLSearchParams(location.search);
+  // export vidéo : piste son calculée hors ligne, aussi longue que le morceau (le spectacle ne le dépasse pas)
+  const recorder = params.has("record")
+    ? new Recorder(
+        Number(params.get("fps") ?? 60),
+        await fetchJson<Analysis>(`${BASE}audio/music.json`, "analyse de la musique").then(
+          (a) => a.duration,
+          () => 300,
+        ),
+      )
+    : null;
+
+  // Son : synthétisé (sound.ts) ; musique facultative (music.ts). Le navigateur n'autorise le son qu'après un
+  // geste de l'utilisateur : le premier clic ou la première touche le démarre.
+  const sound = new SoundEngine(recorder?.ctx);
+  const [music, storyFlights] = await Promise.all([
+    Music.load(sound.ctx, sound.musicBus, BASE),
+    Promise.all(BEATS.map((b) => Flight.load(`${BASE}flights/story/${b.file}`, geometry))),
+  ]);
+  const program = new ShowProgram(storyFlights, music?.analysis ?? null);
+  const presentation = new Presentation(storyFlights);
+  if (import.meta.env.DEV) Object.assign(window, { demoProgram: program }); // pour régler le déroulé à la console
+  const unlock = () => sound.start();
+  window.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock);
+
+  const hud = new Hud(ui);
+  const annotations = new Annotations(ui);
+  const anchors: Anchors = {
+    top: new Vector3(),
+    body: new Vector3(),
+    bodyBottom: new Vector3(),
+    base: new Vector3(),
+    nozzle: new Vector3(),
+    foot: new Vector3(),
+    rcs: new Vector3(),
+    deck: new Vector3(),
+    deckEdge: new Vector3(),
+    sea: new Vector3(),
+  };
+  /** Points remarquables de la fusée et de la barge (Three.js), pour les arrêts sur image. */
+  const updateAnchors = () => {
+    const local = (x: number, y: number, z: number, out: Vector3) =>
+      toWorld(_a.set(x, y, z).applyQuaternion(state.quaternion).add(state.position), out);
+    local(0, 0, 5, anchors.top);
+    local(0, 0, 0, anchors.body);
+    local(0, 0, -5, anchors.bodyBottom);
+    local(0, 0, geometry.baseOffset, anchors.base);
+    local(2.1, 0, -5.9, anchors.foot);
+    local(0.55, 0, 4.2, anchors.rcs);
+    boosterRig.exhaust.getWorldPosition(anchors.nozzle);
+    toWorld(deckPoint(state.bargePosition, state.bargeQuaternion, geometry, _a), anchors.deck);
+    const edge = _b.set(-7.5, 0, geometry.deckTop).applyQuaternion(state.bargeQuaternion).add(state.bargePosition);
+    toWorld(edge, anchors.deckEdge);
+    toWorld(_b.set(state.bargePosition.x - 16, state.bargePosition.y - 14, 0), anchors.sea);
+  };
+  /** Cadrage d'un arrêt sur image : de côté, à hauteur de ce qu'on montre. */
+  const shotFor = (name: ShotName) => {
+    const [target, distance, elevation, fov] =
+      name === "agent"
+        ? [anchors.body, 38, 3, 28]
+        : name === "legs"
+          ? [_c.copy(anchors.base).setY(anchors.base.y + 3), 24, 9, 34]
+          : [anchors.deck, 62, 26, 36];
+    const az = MathUtils.degToRad(222);
+    const el = MathUtils.degToRad(elevation as number);
+    const d = distance as number;
+    shot.target.copy(target as Vector3);
+    shot.position.set(
+      shot.target.x + d * Math.cos(el) * Math.cos(az),
+      shot.target.y + d * Math.sin(el),
+      shot.target.z + d * Math.cos(el) * Math.sin(az),
+    );
+    shot.fov = fov as number;
+    return shot;
+  };
+  const shot = { position: new Vector3(), target: new Vector3(), fov: 30 };
+  const playback = new Playback();
+
+  let mode: ViewMode = "show";
+  let flight = storyFlights[0];
+  let exploreEntry = entries[0]; // explorateur
+  let stepIndex = 0; // présentation
+  let waiting: Stop | null = null; // présentation : arrêt sur image qui attend l'orateur
+  const released = new Set<Stop>(); // arrêts déjà quittés dans l'étape en cours
+  let sceneKey = ""; // présentation : ce que montre la scène (vol, fusée) ; s'il change, fondu depuis le noir
+  let sceneFade = 0;
+  let deployStart = 0;
+  let endedFor = 0;
+  let segmentShown: Segment | null = null;
+  let loadingFlight: Promise<void> = Promise.resolve();
+
+  /** Le vol montré : jambes (le HUD est réglé par l'appelant). */
+  const useFlight = (f: Flight) => {
+    flight = f;
+    failure.setFlight(f);
+    trajectory.setFlight(f);
+    // départ déjà bas : jambes déployées d'emblée (le déploiement « a eu lieu » avant le début du vol)
+    const trigger = Math.min(f.timeBelow(DEPLOY_ALTITUDE), f.contactTime - DEPLOY_MARGIN);
+    deployStart = trigger < f.start ? f.start - DEPLOY_DURATION : trigger;
+  };
+
+  const flightEvents = (f: Flight): MissionEvent[] => {
+    const outcome = outcomeOf(f.result.outcome);
+    return [
+      { t: f.ignitions[0] ?? Infinity, label: "Allumage" },
+      { t: deployStart, label: "Jambes" },
+      { t: f.contactTime < f.end ? f.contactTime : Infinity, label: "Contact" },
+      { t: f.end, label: outcome.label, kind: outcome.good ? "good" : "bad" },
+    ];
+  };
+
+  const loadExploreFlight = async (entry: LibraryEntry) => {
+    exploreEntry = entry;
+    const f = await Flight.load(`${BASE}flights/library/${entry.file}`, geometry);
+    if (mode !== "explore" || exploreEntry !== entry) return;
+    useFlight(f);
+    hud.setFlight(f, SCENARIOS[entry.scenario], PILOTS[entry.pilot]);
+    playback.reset(f.start, f.end + aftermathOf(f));
+    controls.setTimeline(flightEvents(f), f.start, f.end);
+    cameras.cut();
+    endedFor = 0;
+  };
+
+  const startShow = () => {
+    segmentShown = null;
+    playback.reset(0, program.duration);
+    controls.setTimeline(
+      [
+        ...program.segments.filter((s) => s.firstOfChapter).map((s) => ({ t: s.start, label: s.chapter.kicker.replace("Point de départ", "Départ") })),
+        { t: program.outroStart, label: "Bilan" },
+      ],
+      0,
+      program.duration,
+    );
+    controls.setStatus("Démo");
+    endedFor = 0;
+  };
+
+  /** Présentation : va à l'étape `index` et la joue depuis le début. */
+  const startStep = (index: number) => {
+    stepIndex = Math.min(presentation.steps.length - 1, Math.max(0, index));
+    const current = presentation.steps[stepIndex];
+    segmentShown = null;
+    waiting = null;
+    released.clear();
+    playback.reset(0, presentation.duration(stepIndex));
+    playback.playing = true;
+    if (current.kind === "flight") {
+      const segment = presentation.segmentOf(stepIndex);
+      const f = segment.flight;
+      useFlight(f);
+      // instants du vol → instants de l'étape (les arrêts sur image décalent ce qui suit)
+      const local = (t: number) =>
+        t - f.start + segment.stops.filter((s) => s.at < t - f.start).reduce((sum, s) => sum + s.stop.hold, 0);
+      const events = flightEvents(f).map((e) => ({ ...e, t: local(e.t) }));
+      controls.setTimeline(events, 0, presentation.duration(stepIndex));
+    } else controls.setTimeline([], 0, 1);
+    controls.setStatus(`Étape ${stepIndex + 1} / ${presentation.steps.length}`);
+  };
+
+  /** Démo et présentation : plus de carton, de titre, de points ni de graphique. */
+  const clearStory = () => {
+    hud.showCard(null);
+    hud.showChapterTitle(null);
+    hud.showPanel(null);
+    annotations.show(null);
+    hud.showChart(null);
+  };
+
+  const picker = new Picker(hud.mission, entries, (entry) => (loadingFlight = loadExploreFlight(entry)));
+  const controls = new Controls(ui, playback, {
+    onCamera: (m) => cameras.setMode(m),
+    onFlightStep: (step) => mode === "explore" && picker.step(step),
+    onSound: (on) => sound.setEnabled(on),
+    onMusic: (on) => music?.setEnabled(on),
+    onMode: (m) => {
+      mode = m;
+      playback.speed = 1;
+      clearStory();
+      if (m === "show") {
+        startShow();
+      } else if (m === "present") {
+        startStep(stepIndex);
+      } else {
+        document.body.classList.remove("intro-mode");
+        cameras.setMode("chase");
+        controls.setStatus("Rejeu");
+        picker.pick(exploreEntry);
+      }
+    },
+    onStep: (delta) => {
+      if (mode !== "present") return;
+      if (delta > 0 && waiting) {
+        // l'orateur a fini avec cet arrêt : la caméra recule et le vol reprend
+        released.add(waiting);
+        waiting = null;
+        playback.playing = true;
+      } else startStep(stepIndex + delta);
+    },
+    onTrajectory: (on) => (trajectory.enabled = on),
+  });
+  controls.setMusicAvailable(music !== null);
+
+  // explorateur : ?mode=explorer&scenario=phase3&pilote=final&graine=10001 (chaque paramètre facultatif)
+  const exploreParam = params.has("graine") || params.has("scenario") || params.has("pilote");
+  exploreEntry = picker.find(params.get("scenario") ?? "phase2", params.get("pilote") ?? "final", Number(params.get("graine")));
+  stepIndex = Math.max(0, Number(params.get("etape") ?? 1) - 1);
+  const modeParam = params.get("mode");
+  controls.setMode(modeParam === "explorer" || exploreParam ? "explore" : modeParam === "presentation" ? "present" : "show");
+  const exploring = controls.mode === "explore";
+  await loadingFlight;
+  if (params.has("t")) playback.seek(Number(params.get("t")));
+  if (params.has("pause")) playback.playing = false;
+  const cameraParam = CAMERA_PARAMS[params.get("camera") ?? ""];
+  if (cameraParam && exploring) controls.selectCamera(cameraParam);
+  loading.remove();
+
+  const state = new FlightState();
+  const velocity = new Vector3();
+  const targets = { rocket: new Vector3(), base: new Vector3(), deck: new Vector3(), bargeQuaternion: new Quaternion() };
+  const cameraPhysics = new Vector3();
+  const nozzle = new Vector3();
+  const timer = new Timer();
+  let wasLit = false;
+  let lastFlight: Flight | null = null;
+  let lastFlightTime = 0;
+  let lastAudio = 0;
+
+  /** Pose la fusée, la barge et les pièces mobiles à l'instant t du vol. */
+  const pose = (f: Flight, t: number) => {
+    f.sample(t, state);
+    failure.pose(t, state); // après un échec : la suite (explosion, bascule, chute à la mer)
+    f.velocity(t, velocity);
+    booster.position.copy(state.position);
+    booster.quaternion.copy(state.quaternion);
+    barge.position.copy(state.bargePosition);
+    barge.quaternion.copy(state.bargeQuaternion);
+    boosterRig.update(state, MathUtils.smoothstep(t, deployStart, deployStart + DEPLOY_DURATION));
+  };
+
+  /** Une image : `dt` pour les mouvements de l'image, `clockDt` pour la lecture, `time` pour le grain. */
+  const frame = (dt: number, clockDt: number, time?: number) => {
+    const jumped = playback.jumped; // vrai saut (barre de lecture, nouveau vol, mode) : la musique se recale
+    let snap = jumped; // la scène se recale aussi au changement de vol du spectacle
+    playback.jumped = false;
+    const step = playback.tick(clockDt);
+
+    // ce qu'on montre : le spectacle à son heure, ou le vol de l'explorateur
+    let t = playback.time;
+    let shown = true; // fusée dans la scène (non : ouverture de la démo, barge seule)
+    let musicTime = 0;
+    let stop: Stop | null = null; // arrêt sur image en cours
+    let stopTime = 0; // s depuis le début de l'arrêt
+    if (mode !== "explore") {
+      const frame: StoryFrame | PresentFrame =
+        mode === "show" ? program.frame(playback.time) : presentation.frame(stepIndex, playback.time);
+      stop = frame.stop;
+      stopTime = stop ? frame.stopProgress * stop.hold : 0;
+      // présentation : rien n'avance tout seul ; un arrêt attend l'orateur, étiquettes affichées
+      if (mode === "present" && stop && !released.has(stop) && stopTime >= holdPoint(stop)) {
+        waiting = stop;
+        playback.playing = false;
+      }
+      // présentation : nouveau plan (autre vol, fusée qui apparaît ou disparaît) → fondu depuis le noir
+      const key = `${frame.segment.beat.file}:${frame.rocket}`;
+      if (mode === "present" && key !== sceneKey) sceneFade = 1;
+      sceneKey = key;
+      const segment = frame.segment;
+      if (segment !== segmentShown) {
+        segmentShown = segment;
+        useFlight(segment.flight);
+        hud.setStoryFlight(segment);
+        snap = true;
+      }
+      // pas de fusée (ouverture) ou carton plein écran : la télémétrie s'efface
+      const panel = mode === "present" ? (frame as PresentFrame).panel : null;
+      document.body.classList.toggle("intro-mode", !frame.rocket || frame.card !== null || panel !== null);
+      shown = frame.rocket;
+      t = frame.t;
+      if (frame.camera !== cameras.mode) {
+        cameras.setMode(frame.camera); // coupe franche, sur la mesure
+        cameras.cut();
+      }
+      const chapter = segment.chapter;
+      hud.showCard(frame.card);
+      hud.showChapterTitle(frame.chapterTitle ? chapter : null);
+      hud.showPanel(panel);
+      if (mode === "present") hud.setSection((frame as PresentFrame).section);
+      hud.showChart(frame.chart && chapter.chart ? chapter.chart : null);
+      hud.showOutcome(frame.verdict);
+      if (mode === "show") {
+        musicTime = playback.time;
+        const fadeIn = 1 - MathUtils.smoothstep(playback.time, 0, 1.5);
+        const fadeOut = MathUtils.smoothstep(playback.time, program.duration - 3, program.duration);
+        renderer.setFade(Math.max(fadeIn, fadeOut));
+      } else {
+        renderer.setFade(sceneFade * sceneFade);
+        sceneFade = Math.max(0, sceneFade - dt / 0.5);
+      }
+    } else {
+      hud.showOutcome(playback.finished);
+      renderer.setFade(0);
+    }
+
+    if (snap) {
+      cameras.cut(); // après un saut, on recadre sans glisser
+      bargeLights.invalidate(); // la fusée a pu quitter le champ des projecteurs
+      // les effets rejouent les dernières secondes, pour arriver avec leur fumée
+      const warm = 1 / 30;
+      let reset = true;
+      failure.clear();
+      for (let w = Math.max(flight.start, t - WARMUP); w < t; w += warm) {
+        pose(flight, w);
+        exhaust.update(reset ? 0 : warm, state, velocity, cameraPhysics, reset, false);
+        failure.update(reset ? 0 : warm, w, state, cameraPhysics, false);
+        reset = false;
+      }
+    }
+    pose(flight, t);
+    booster.visible = shown && failure.visibleAt(t);
+    trajectory.update(t, mode === "explore");
+
+    toWorld(state.position, targets.rocket);
+    toWorld(basePoint(state.position, state.quaternion, geometry, _v), targets.base);
+    toWorld(deckPoint(state.bargePosition, state.bargeQuaternion, geometry, _v), targets.deck);
+    toWorldQuaternion(state.bargeQuaternion, targets.bargeQuaternion);
+    if (!shown) {
+      // ouverture : pas de fusée, la caméra tourne autour de la barge
+      targets.rocket.copy(targets.deck);
+      targets.base.copy(targets.deck);
+    }
+
+    cameras.update(dt, targets);
+    // arrêt sur image : la caméra s'approche, les étiquettes apparaissent, puis tout repart
+    updateAnchors();
+    if (stop) {
+      const h = stop.hold;
+      const opening = stop.at === 0; // arrêt d'ouverture : on commence directement sur le gros plan
+      const approach = opening ? 1 : MathUtils.smootherstep(stopTime, 0, 1.6);
+      const weight = approach * (1 - MathUtils.smootherstep(stopTime, h - 1.6, h));
+      cameras.focus(shotFor(stop.shot), weight);
+      const shown = opening ? MathUtils.smoothstep(stopTime, 0.2, 0.8) : MathUtils.smoothstep(stopTime, 1.3, 1.9);
+      const opacity = shown * (1 - MathUtils.smoothstep(stopTime, h - 1.8, h - 1.3));
+      annotations.show(stop.labels, stop.title, stop.line, opacity);
+      document.body.classList.add("stop-mode");
+      annotations.update(cameras.camera, anchors);
+    } else {
+      annotations.show(null);
+      document.body.classList.remove("stop-mode");
+    }
+    toPhysics(cameras.camera.position, cameraPhysics);
+    const effectsStep = shown && !stop ? step : 0; // image figée : la fumée aussi
+    exhaust.update(effectsStep, state, velocity, cameraPhysics, false);
+    failure.update(effectsStep, t, state, cameraPhysics);
+    if (failure.exploded) {
+      sound.explosion();
+      cameras.kick(2.2);
+    }
+    if (failure.splashed) sound.splash();
+
+    // secousse : à l'allumage près du pont, puis grondement tant que le jet frappe le pont
+    const lit = exhaust.flame.shown > 0.3;
+    if (lit && !wasLit && !snap) cameras.kick(0.6 * exhaust.impingement);
+    wasLit = lit;
+    cameras.kick(effectsStep * 1.2 * exhaust.impingement * exhaust.flame.shown);
+
+    // son et musique
+    const playing = playback.playing && !playback.finished;
+    sound.update(dt, {
+      camera: cameras.camera,
+      nozzle: boosterRig.exhaust.getWorldPosition(nozzle),
+      thrust: booster.visible && !stop ? exhaust.flame.shown : 0,
+      impingement: exhaust.impingement,
+      rcs: booster.visible && !stop ? exhaust.rcsActivity : 0,
+      playing,
+    });
+    if (!snap && flight === lastFlight && lastFlightTime < flight.contactTime && t >= flight.contactTime) {
+      sound.touchdown(Math.abs(flight.result.impact_speed ?? 1) / 2); // 2 m/s : atterrissage dur
+    }
+    lastFlight = flight;
+    lastFlightTime = t;
+    // la musique n'accompagne que la démo
+    music?.update(musicTime, mode === "show" && playing, exhaust.flame.shown, jumped);
+
+    environment.update(dt, targets.deck, cameras.camera.position, barge, exhaust.flame.light);
+    bargeLights.update(booster.visible ? state.altitude : Infinity);
+    hud.update(state, velocity.z, Math.hypot(velocity.x, velocity.y));
+    controls.update();
+
+    // fin : le spectacle recommence après un temps de noir ; l'explorateur enchaîne le vol suivant
+    if (playback.finished && (mode === "show" || (mode === "explore" && controls.chain))) {
+      endedFor += dt;
+      if (endedFor > (mode === "show" ? LOOP_DELAY : CHAIN_DELAY)) {
+        endedFor = -Infinity; // une seule fois
+        if (mode === "show") startShow();
+        else picker.step(1);
+      }
+    }
+    renderer.render(time);
+  };
+
+  if (recorder) {
+    document.body.classList.add("record-mode");
+    const api = {
+      fps: recorder.fps,
+      duration: program.duration,
+      step: () => recorder.step((dt, time) => frame(dt, dt, time)),
+      finish: (seconds: number, fadeOut: number) => recorder.finish(seconds, fadeOut),
+      chunk: (start: number, length: number) => recorder.chunk(start, length),
+    };
+    (window as unknown as { demoRecord: typeof api }).demoRecord = api;
+    return;
+  }
+
+  renderer.gl.setAnimationLoop((time) => {
+    timer.update(time);
+    const dt = Math.min(timer.getDelta(), 0.1);
+    // pendant que la musique joue, le temps avance sur l'horloge audio : image et musique restent calées
+    const audioNow = sound.ctx.currentTime;
+    const clockDt = music?.playing ? Math.min(0.1, Math.max(0, audioNow - lastAudio)) : dt;
+    lastAudio = audioNow;
+    frame(dt, clockDt);
+  });
+}
+
+/** Présentation : instant de l'arrêt où l'image attend l'orateur (caméra arrivée, étiquettes affichées). */
+const holdPoint = (stop: Stop) => (stop.at === 0 ? 1 : 2.2);
+
+const _v = new Vector3();
+const _a = new Vector3();
+const _b = new Vector3();
+const _c = new Vector3();
+
+main().catch((error: unknown) => {
+  console.error(error);
+  document.body.insertAdjacentHTML("beforeend", `<div class="loading error">Impossible de charger la démo : ${String(error)}</div>`);
+});

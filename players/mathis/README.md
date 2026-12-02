@@ -43,7 +43,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 
 ## Journal visuel
 
-Captures rangées dans [`docs/captures/<etape>/`](docs/captures/), régénérées avec `uv run python -m rocket_mathis.capture etape-N`.
+Captures rangées dans [`docs/captures/<etape>/`](docs/captures/), régénérées avec `uv run python -m rocket_mathis.viz.capture etape-N`.
 
 ### Étape 1 : la scène (20/11/2026)
 
@@ -106,27 +106,51 @@ Ces versions ont été retirées du code à l'étape 6. On les reproduit avec `g
 - Un curriculum par paliers peut faire **oublier** ce qui était acquis (v4, PPO). Mélanger les difficultés l'évite (v5).
 - Aucun agent n'a encore vu le départ du contrat : 0 % à l'évaluation, normal à ce stade.
 
+## Le code
+
+Dépendances à sens unique : `sim` → `env` → `control`, `rl` → `evaluation` → `experiments`, `viz`.
+
+| Paquet | Contenu |
+|---|---|
+| [`sim/`](src/rocket_mathis/sim) | la physique MuJoCo, sans Gymnasium : scène (`scene.xml`), moteur et RCS, fusée (masse, carburant), barge (dérive, vagues, flottaison), capteurs (vitesse relative au pont, contacts) |
+| [`env/`](src/rocket_mathis/env) | la tâche du contrat : `EnvConfig` (phases, tâche, choix de l'agent), départ, observation, récompense, fins d'épisode, et `RocketLandingEnv` qui assemble le tout |
+| [`control/`](src/rocket_mathis/control) | les PD écrits à la main (impulsions, un seul allumage) : référence du contrat et guide du jump start |
+| [`rl/`](src/rocket_mathis/rl) | réseaux (`mlp`, `grouped`) et transfert entre phases, création des modèles, callbacks (curriculum, meilleur modèle), jump start, entraînement |
+| [`evaluation/`](src/rocket_mathis/evaluation) | registre de politiques (`pd`, `burn`, `random`, modèle `.zip`), vols joués en lot, mesures du contrat |
+| [`experiments/`](src/rocket_mathis/experiments) | suites de campagnes, lancement parallèle, serveur MLflow et anti-veille, résumés, non-régression |
+| [`viz/`](src/rocket_mathis/viz) | GIF, visualisation en direct, captures du journal |
+| [`scripts/windows/`](scripts/windows) | lancer et suivre les campagnes sur le PC d'entraînement |
+
+Pour ajouter : un contrôleur → `control/` et une entrée dans `POLICIES` ; une suite → une entrée dans `experiments/suites.py` ; une phase → un réglage `has_…` dans `EnvConfig` et, si besoin, un module dans `sim/`.
+
+**Non-régression.** Un remaniement du code ne doit rien changer aux vols : `experiments/regression.py` rejoue 320 vols de référence (PD et PPO, phases 0 à 3) et les compare au bit près.
+
+```bash
+uv run python -m rocket_mathis.experiments.regression record ref.json   # avant
+uv run python -m rocket_mathis.experiments.regression check ref.json    # après : « identique »
+```
+
 ## Lancer
 
 ```bash
-uv run python -m mujoco.viewer --mjcf players/mathis/src/rocket_mathis/assets/scene.xml   # menu Key : petite_chute, descente
+uv run python -m mujoco.viewer --mjcf players/mathis/src/rocket_mathis/sim/assets/scene.xml   # menu Key : petite_chute, descente
 uv run pytest players/mathis
 # environnement : gymnasium.make("rocket_mathis/RocketLanding-v0", config=EnvConfig(phase=0))
-uv run python -m rocket_mathis.train --algo ppo --steps 3000000 --n-envs 8   # entraînement : ppo, sac ou td3
-uv run python -m rocket_mathis.train --algo sac --steps 500000 --device cuda    # GPU : utile pour SAC et TD3 seulement
-uv run python -m rocket_mathis.evaluate players/mathis/models/ppo-phase0.zip --phase 1   # contrat : modèle .zip, pd ou random
-uv run python -m rocket_mathis.train --algo ppo --set gamma=0.995 w_vel=0   # ablation : n'importe quel champ de EnvConfig
-uv run python -m rocket_mathis.train --algo ppo --arch grouped   # notre réseau (networks.py) ; mlp = celui de SB3
-uv run python -m rocket_mathis.networks --full   # couches et nombre de paramètres de chaque réseau
+uv run python -m rocket_mathis.rl.train --algo ppo --steps 3000000 --n-envs 8   # entraînement : ppo, sac ou td3
+uv run python -m rocket_mathis.rl.train --algo sac --steps 500000 --device cuda    # GPU : utile pour SAC et TD3 seulement
+uv run python -m rocket_mathis.evaluation.evaluate players/mathis/models/ppo-phase0.zip --phase 1   # contrat : modèle .zip, pd ou random
+uv run python -m rocket_mathis.rl.train --algo ppo --set gamma=0.995 w_vel=0   # ablation : n'importe quel champ de EnvConfig
+uv run python -m rocket_mathis.rl.train --algo ppo --arch grouped   # notre réseau (networks.py) ; mlp = celui de SB3
+uv run python -m rocket_mathis.rl.networks --full   # couches et nombre de paramètres de chaque réseau
 MLFLOW_DISABLE_TELEMETRY=true uv run mlflow ui --backend-store-uri sqlite:///runs/mlflow.db   # suivi local des runs
-uv run python -m rocket_mathis.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
-uv run mjpython -m rocket_mathis.watch players/mathis/models/ppo-grouped-phase2.zip --phase 2   # en direct (macOS : mjpython)
-uv run python -m rocket_mathis.evaluate burn --phase 2   # pd, burn (PD à un seul allumage), random ou modèle .zip
+uv run python -m rocket_mathis.viz.video <modèle.zip> --difficulty 0 --out <fichier.gif>   # GIF
+uv run mjpython -m rocket_mathis.viz.watch players/mathis/models/ppo-grouped-phase2.zip --phase 2   # en direct (macOS : mjpython)
+uv run python -m rocket_mathis.evaluation.evaluate burn --phase 2   # pd, burn (PD à un seul allumage), random ou modèle .zip
 ```
 
 ## Phase 2 : carburant et poussée minimale
 
-80 kg de carburant, consommation `ṁ = T / (300 s · g)`, poussée de 60 % au moins quand le moteur tourne : 60 % de la poussée maximale dépasse le poids, le vol stationnaire est impossible. Dans [`env.py`](src/rocket_mathis/env.py) :
+80 kg de carburant, consommation `ṁ = T / (300 s · g)`, poussée de 60 % au moins quand le moteur tourne : 60 % de la poussée maximale dépasse le poids, le vol stationnaire est impossible. Dans [`env.py`](src/rocket_mathis/env/landing_env.py) :
 
 - masse et inertie recalculées à chaque décision (simplification : le carburant est réparti comme la masse à vide) ;
 - action de poussée : négative = moteur éteint, de 0 à 1 = de 60 à 100 % (au départ, l'agent allume le moteur une fois sur deux) ;
@@ -145,7 +169,7 @@ Le PD module le moteur par impulsions à 60 % quand il voudrait moins (sigma-del
 
 PPO (`grouped`) avec le profil linéaire plafonne au niveau 0,4 du curriculum (45 % d'atterrissages durs) ; arrêté à 1,36 M pas : **51 %** au contrat de phase 2 (20 durs, 25 à l'eau). Avec le profil de freinage : bloqué au niveau 0,2 jusqu'à 3 M pas, **49 %** au contrat (27 durs).
 
-**Un seul allumage** ([`SingleBurnController`](src/rocket_mathis/baseline_pd.py), `evaluate burn --phase 2`). Le PD ci-dessus pulse : il suit un champ de vitesses et rallume dès qu'il voudrait moins de 60 %. Un vrai booster, lui, tombe librement puis allume une fois. Ce second PD fait pareil :
+**Un seul allumage** ([`SingleBurnController`](src/rocket_mathis/control/single_burn.py), `evaluate burn --phase 2`). Le PD ci-dessus pulse : il suit un champ de vitesses et rallume dès qu'il voudrait moins de 60 %. Un vrai booster, lui, tombe librement puis allume une fois. Ce second PD fait pareil :
 
 - allumage au plus tard, quand freiner jusqu'au pont demande 80 % de la poussée maximale, ou plus tôt si l'écart horizontal demande un brûlage plus long ;
 - puis la décélération constante qui amène au pont, recalculée à chaque décision.
@@ -174,7 +198,7 @@ Ce que ça montre :
 - Avec 50 kg, le carburant départage les stratégies : le PD économe valide la phase (≥ 85 %), le PD qui rallume sans cesse échoue (80 %).
 - Les modèles de phase 2 entraînés avant les RCS commandent 3 actions au lieu de 6 : ils se rejouent avec `--set rcs_phase=4`.
 
-**Curriculum jugé sans bruit** ([`train.py`](src/rocket_mathis/train.py)). Pourquoi PPO restait bloqué au niveau 0,2 : à ce niveau, la politique déterministe (l'action moyenne) se posait 9 fois sur 10, mais seulement 6 à 7 fois sur 10 avec le bruit d'exploration. Ce bruit fait clignoter le moteur allumé / éteint autour du seuil de l'action. Or le curriculum jugeait les épisodes d'entraînement, bruités. Il juge maintenant 20 vols déterministes au niveau atteint, tous les 20 000 pas, comme le fait l'évaluation du contrat.
+**Curriculum jugé sans bruit** ([`train.py`](src/rocket_mathis/rl/train.py)). Pourquoi PPO restait bloqué au niveau 0,2 : à ce niveau, la politique déterministe (l'action moyenne) se posait 9 fois sur 10, mais seulement 6 à 7 fois sur 10 avec le bruit d'exploration. Ce bruit fait clignoter le moteur allumé / éteint autour du seuil de l'action. Or le curriculum jugeait les épisodes d'entraînement, bruités. Il juge maintenant 20 vols déterministes au niveau atteint, tous les 20 000 pas, comme le fait l'évaluation du contrat.
 
 **PPO en phase 2** (`grouped`, RCS, entraîné avec `--set fuel_mass=50`, 3 M pas, 65 min) :
 
@@ -196,7 +220,7 @@ Ce qui reste :
 **Coût du carburant** (`w_fuel`, par kg brûlé, 1 par défaut) et **50 kg par défaut** (contrat v2 ; `--set fuel_mass=80` pour le contrat actuel), pour que le meilleur modèle soit aussi choisi à 50 kg. Comparaison de quatre poids, en parallèle sur le PC, l'ordinateur gardé éveillé le temps de la campagne :
 
 ```bash
-uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 8   # ≈ 45 min sur le PC (4 runs en parallèle)
+uv run python -m rocket_mathis.experiments.campaign phase2 --jobs 4 --n-envs 8   # ≈ 45 min sur le PC (4 runs en parallèle)
 ```
 
 Résultats (30/11/2026), 100 vols du contrat à 50 kg, une graine par poids :
@@ -227,7 +251,7 @@ Résultats (30/11/2026), 100 vols du contrat à 50 kg, une graine par poids :
 
 Contrat : le pont monte et descend de ± 0,5 m (période 8 s) et bascule de ± 3° en roulis et en tangage (périodes de 6 à 10 s), phases au hasard. S'y ajoutent la barge mobile (phase 1), le carburant et les RCS (phase 2).
 
-**Simulation** ([`scene.xml`](src/rocket_mathis/assets/scene.xml), [`env.py`](src/rocket_mathis/env.py)) :
+**Simulation** ([`scene.xml`](src/rocket_mathis/sim/assets/scene.xml), [`env.py`](src/rocket_mathis/env/landing_env.py)) :
 
 - La barge a trois articulations de plus : montée, roulis et tangage autour du centre du pont. Ses cinq actionneurs reçoivent une commande par décision, calculée avec la matrice de masse de la barge entière. Calculées axe par axe, les forces ne faisaient suivre la vague au tangage qu'à 4 % près, car le centre de masse est 1 m sous le pivot. Le pont suit maintenant la vague à 1,3 mm et 0,002° près.
 - Le poids de la barge est compensé et la poussée d'Archimède la rappelle vers sa flottaison : raideurs hydrostatiques ρ·g·S en hauteur et ρ·g·L·B³/12 en roulis et en tangage, amorties. La fusée posée l'enfonce de 4 mm. On ne réimpose jamais la position du pont : un saut de quelques mm sous une fusée posée la ferait rebondir.
@@ -277,7 +301,7 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 - Suspect principal : le critique (la valeur estimée de chaque situation) n'a jamais vu de vagues. Ses premières estimations sont fausses, et les avantages calculés avec elles poussent la politique dans le mauvais sens avant qu'il ne se corrige.
 - Échauffer le critique limite l'oubli (évaluations jusqu'à 60-70 % au lieu de ~40 %), mais aucune politique réentraînée ne fait mieux, en retour moyen sur 20 vols, que la politique de départ : le meilleur modèle retenu est partout celui d'avant le réentraînement, à 71 %. **En phase 3, PPO n'a donc encore rien appris au-delà du modèle de phase 2.**
 
-**Jump start** ([`jumpstart.py`](src/rocket_mathis/jumpstart.py), `--jump-start`, d'après [Uchendu et al. 2023](https://proceedings.mlr.press/v202/uchendu23a.html) et [Jiang et al. 2024](https://arxiv.org/html/2407.15083v1), ce dernier sur l'atterrissage de fusée). Le PD pilote le début de chaque épisode d'entraînement, jusqu'à une altitude de passation tirée entre un plancher et 130 m ; le plancher monte avec le curriculum (3 m au niveau 0, plus de PD au niveau 1). Les départs et les vagues sont ceux du contrat dès le début, et PPO apprend dans des états qu'un vrai vol traverse, au lieu des départs artificiels à quelques mètres du pont. Les décisions du PD ne sont pas dans les données de PPO, et l'évaluation se fait sans lui.
+**Jump start** ([`jumpstart.py`](src/rocket_mathis/rl/jumpstart.py), `--jump-start`, d'après [Uchendu et al. 2023](https://proceedings.mlr.press/v202/uchendu23a.html) et [Jiang et al. 2024](https://arxiv.org/html/2407.15083v1), ce dernier sur l'atterrissage de fusée). Le PD pilote le début de chaque épisode d'entraînement, jusqu'à une altitude de passation tirée entre un plancher et 130 m ; le plancher monte avec le curriculum (3 m au niveau 0, plus de PD au niveau 1). Les départs et les vagues sont ceux du contrat dès le début, et PPO apprend dans des états qu'un vrai vol traverse, au lieu des départs artificiels à quelques mètres du pont. Les décisions du PD ne sont pas dans les données de PPO, et l'évaluation se fait sans lui.
 
 | Campagne `phase3-jumpstart` (PPO depuis zéro, 4 graines, 3 M de pas) | Réussite au contrat |
 |---|---|
@@ -303,7 +327,7 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 - Aucun gain mesurable sur le jump start seul. À 1,2 M de pas, la combinée était même en retard (0 à 12 % aux évaluations, contre 0 à 45 %) : le bruit réduit dès le départ freine l'exploration. Elle rattrape ensuite.
 - Trois changements à la fois : on ne peut pas dire si la récompense de contact aide et si le bruit gêne, ou si rien n'a d'effet.
 
-## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
+## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/experiments/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.
 
@@ -315,34 +339,34 @@ Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et r�
 | `nuit` | 21 | les trois, les plus importants d'abord |
 
 ```bash
-uv run python -m rocket_mathis.campaign nuit --dry-run      # liste des runs, sans rien lancer
-uv run python -m rocket_mathis.campaign nuit --jobs 3       # lance ou reprend (≈ 5 h avec 3 runs en parallèle)
-uv run python -m rocket_mathis.campaign nuit --summary      # tableau : runs/campagnes/nuit/resume.md
+uv run python -m rocket_mathis.experiments.campaign nuit --dry-run      # liste des runs, sans rien lancer
+uv run python -m rocket_mathis.experiments.campaign nuit --jobs 3       # lance ou reprend (≈ 5 h avec 3 runs en parallèle)
+uv run python -m rocket_mathis.experiments.campaign nuit --summary      # tableau : runs/campagnes/nuit/resume.md
 ```
 
-`--jobs` : nombre de runs en parallèle (chaque PPO utilise `--n-envs 4` cœurs). Pendant la campagne, l'interface MLflow est sur http://127.0.0.1:5000. Penser à empêcher la mise en veille du PC.
+`--jobs` : nombre de runs en parallèle (chaque PPO utilise `--n-envs` cœurs). Pendant la campagne, l'interface MLflow est sur http://127.0.0.1:5000, et l'ordinateur ne se met pas en veille. Sur le PC Windows, les campagnes se lancent par [`scripts/windows`](scripts/windows) (tâche planifiée, indépendante de la session SSH). Toutes les suites sont dans [`suites.py`](src/rocket_mathis/experiments/suites.py).
 
 ## Suivi des expériences
 
-Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte) et dans MLflow, avec le suivi commun de [`rocket_common`](../../common/README.md). Sans `.env`, MLflow est local (`runs/mlflow.db`) ; le serveur partagé de l'équipe se règle comme expliqué dans ce README commun.
+Chaque entraînement écrit dans WandB (en ligne après `uv run wandb login`, dans le projet `rocket-landing-rl` de l'équipe, groupe `mathis` ; sinon hors ligne, à envoyer avec `wandb sync`) et dans MLflow, avec le suivi commun de [`rocket_common`](../../common/README.md). Sans `.env`, MLflow est local (`runs/mlflow.db`) ; le serveur partagé de l'équipe se règle comme expliqué dans ce README commun.
 
 ## Notes
 
-### Étape 1 : la scène ([`scene.xml`](src/rocket_mathis/assets/scene.xml))
+### Étape 1 : la scène ([`scene.xml`](src/rocket_mathis/sim/assets/scene.xml))
 
 - Fusée : un corps rigide libre, 1 000 kg (réservoir 700, moteur 200, jambes 4 × 25). Centre de masse 1,5 m sous le milieu.
 - Seuls les 4 pieds doivent toucher le pont, tout autre contact sera un crash.
 - Barge : position imposée par le code, prête pour la phase 1 (voir le correctif de la phase 1).
 - Pas de 2 ms : pose stable sur 4 pieds, redressement après un contact incliné. 5 s simulées ≈ 15 ms.
 
-### Étape 2 : le moteur ([`engine.py`](src/rocket_mathis/engine.py))
+### Étape 2 : le moteur ([`engine.py`](src/rocket_mathis/sim/engine.py))
 
 - `Engine.apply(data, poussée, tuyère)` en unités physiques (N, rad), bornées par le contrat (19 620 N, ± 10°). Depuis l'étape 8, une commande par décision suffit (actionneurs MuJoCo).
 - Poussée appliquée au pivot de la tuyère, 3,85 m sous le centre de masse : une tuyère positive fait tourner la fusée autour de −x ou −y.
 - Vérifié : vol stationnaire à T = m·g, +1 g à pleine poussée, couple conforme au calcul.
 - Piège MuJoCo : pour orienter la tuyère et la flamme à la volée, il faut remettre `geom_sameframe` à 0.
 
-### Étape 3 : l'environnement ([`env.py`](src/rocket_mathis/env.py), [`config.py`](src/rocket_mathis/config.py))
+### Étape 3 : l'environnement ([`env.py`](src/rocket_mathis/env/landing_env.py), [`config.py`](src/rocket_mathis/env/config.py))
 
 - `RocketLandingEnv(MujocoEnv)`, enregistré sous `rocket_mathis/RocketLanding-v0`. Tous les paramètres du contrat sont dans `EnvConfig` (`phase=1` : barge mobile).
 - Observation de 26 valeurs (21 à l'origine, voir l'étape 6), action de 3 valeurs dans [−1, 1] : détail en tête de `env.py`. Une action nulle donne poussée = poids.
@@ -350,7 +374,7 @@ Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte)
 - Fins d'épisode du contrat dans `info["outcome"]`, avec la vitesse et l'inclinaison au premier contact.
 - `check_env` passe, même graine = même épisode. Sur un cœur, à poussée constante, environ 2 000 décisions/s. La physique MuJoCo ne prend que 12 % du temps, le reste est du Python exécuté à chaque sous-pas. Remplacer `np.cross` par les fonctions C de MuJoCo (`mju_cross`…) a rendu l'environnement ×2,6 plus rapide, à trajectoires identiques.
 
-### Étape 4 : récompense et PD ([`baseline_pd.py`](src/rocket_mathis/baseline_pd.py), [`evaluate.py`](src/rocket_mathis/evaluate.py))
+### Étape 4 : récompense et PD ([`baseline_pd.py`](src/rocket_mathis/control/pd.py), [`evaluate.py`](src/rocket_mathis/evaluation/evaluate.py))
 
 - Récompense d'origine : guidage `γ·Φ(s') − Φ(s)` avec Φ = 0 en fin d'épisode, puis +100 (+50 au centre) ou −100, γ = 0,995. Refaite à l'étape 6.
 - Vérifié en test : la somme actualisée du guidage vaut exactement −Φ(s0). Le guidage ne favorise donc aucune trajectoire.
@@ -364,7 +388,7 @@ Chaque entraînement écrit dans WandB (hors ligne tant qu'on n'a pas de compte)
 - La vitesse visée suit le processus d'Ornstein-Uhlenbeck, tiré une fois par décision. La barge la rejoint avec une accélération ≤ 0,5 m/s². Sans cette limite, le bruit tiré tous les 2 ms donnait des à-coups de plus de 20 m/s² qui renversaient la fusée posée.
 - Le PD passe de 31 % (puis 11 %) à 100 % en phase 1.
 
-### Étape 6 : refonte ([`config.py`](src/rocket_mathis/config.py), [`env.py`](src/rocket_mathis/env.py))
+### Étape 6 : refonte ([`config.py`](src/rocket_mathis/env/config.py), [`env.py`](src/rocket_mathis/env/landing_env.py))
 
 Diagnostic des étapes 5 et des autres membres : tout marche à 5 m, rien à 100 m. Les commandes suffisent (le PD se pose à 100 % sans RCS) ; c'est ce que l'agent voit de la récompense depuis le haut qui manque.
 
@@ -400,7 +424,7 @@ TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, 
 |---|---|
 | ![PPO contrat](docs/captures/etape-6/ppo-contrat-reussi.gif) | ![PPO phase 1](docs/captures/etape-6/ppo-phase1.gif) |
 
-**Réseau personnalisé** (29/11, [`networks.py`](src/rocket_mathis/networks.py)) : un encodeur Linear–LayerNorm–SiLU par groupe d'observations (guidage, attitude, contexte), puis une fusion, partagée par la politique et la valeur. Mêmes conditions que le MLP de SB3 (PPO, graine 0, 1,5 M pas) :
+**Réseau personnalisé** (29/11, [`networks.py`](src/rocket_mathis/rl/networks.py)) : un encodeur Linear–LayerNorm–SiLU par groupe d'observations (guidage, attitude, contexte), puis une fusion, partagée par la politique et la valeur. Mêmes conditions que le MLP de SB3 (PPO, graine 0, 1,5 M pas) :
 
 | Réseau | Paramètres | Atteint le départ du contrat | Contrat phase 0 | Précision | Phase 1 |
 |---|---|---|---|---|---|
@@ -409,7 +433,7 @@ TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, 
 
 Une seule graine par réseau : à confirmer sur plusieurs graines avant de conclure.
 
-### Étape 8 : actionneurs MuJoCo ([`scene.xml`](src/rocket_mathis/assets/scene.xml), [`engine.py`](src/rocket_mathis/engine.py), [`env.py`](src/rocket_mathis/env.py))
+### Étape 8 : actionneurs MuJoCo ([`scene.xml`](src/rocket_mathis/sim/assets/scene.xml), [`engine.py`](src/rocket_mathis/sim/engine.py), [`env.py`](src/rocket_mathis/env/landing_env.py))
 
 Pourquoi : chaque décision faisait 25 sous-pas de 2 ms, et à chacun du Python recalculait la poussée tournée avec la fusée (`xfrc_applied`), la vitesse de la barge, le carburant et les contacts. C'est aussi ce qui empêche de simuler sur GPU (MJX, MuJoCo Warp), qui n'exécutent pas de Python dans la boucle.
 
@@ -436,7 +460,7 @@ Les petits écarts viennent de l'ordre des calculs : l'ancienne poussée utilisa
 
 L'entraînement ne gagne que ×1,4 : la simulation n'est plus le goulot. Sur 8 192 pas, la collecte prend ~1,7 s et la mise à jour du réseau ~1,1 s ; le reste part dans les évaluations (40 vols tous les 20 000 à 25 000 pas, une fusée à la fois) et les échanges entre processus.
 
-### Étape 9 : évaluations en lot ([`evaluate.py`](src/rocket_mathis/evaluate.py), [`train.py`](src/rocket_mathis/train.py), [`env.py`](src/rocket_mathis/env.py))
+### Étape 9 : évaluations en lot ([`evaluate.py`](src/rocket_mathis/evaluation/evaluate.py), [`train.py`](src/rocket_mathis/rl/train.py), [`env.py`](src/rocket_mathis/env/landing_env.py))
 
 Après l'étape 8, un profil de l'entraînement montrait deux pertes :
 
@@ -453,7 +477,7 @@ Résultats identiques : mêmes issues sur les 100 vols du contrat (PPO phase 2 :
 
 Le reste du temps : la collecte (aller-retour entre processus à chaque décision) et la mise à jour du réseau (~1,1 s pour 8 192 pas, un seul thread). Pour aller plus loin, il faut les deux sur GPU (étape suivante, MJX ou MuJoCo Warp).
 
-### Étape 11 : vagues du contrat et jambes amorties ([`scene.xml`](src/rocket_mathis/assets/scene.xml))
+### Étape 11 : vagues du contrat et jambes amorties ([`scene.xml`](src/rocket_mathis/sim/assets/scene.xml))
 
 **Bascule du pont ± 2,1° par axe** (validé en groupe, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)). Avec ± 3° en tangage et ± 3° en roulis, le pont penchait jusqu'à 4,2° : sur les vidéos, la fusée posée tanguait au point de ne plus se stabiliser. Mesures avant la décision (100 graines du contrat, jambes rigides) :
 

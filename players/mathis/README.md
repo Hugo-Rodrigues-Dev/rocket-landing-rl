@@ -44,7 +44,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 11 | Bascule du pont ± 2,1° (contrat, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)), jambes amorties | ✅ phase 3 validée par PPO (91 %) |
 | 12 | PD à un seul allumage : l'excédent de poussée minimale compte pour le rattrapage latéral | ✅ PD à 100 % en phases 2 et 3 |
 | 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
-| 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | 🔄 campagne `un-allumage` |
+| 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | ✅ PPO à 91 % ± 2 % en phase 2, un allumage, plus rapide et plus économe que le PD |
 
 ## Journal visuel
 
@@ -662,4 +662,16 @@ Les agents de l'étape 13 se posent presque toujours, mais en pulsant : 9 alluma
 
 Vérifications : 124 tests (dont la contrainte, les mesures et les bonus) ; avec les réglages par défaut, les 320 vols de l'outil de non-régression sont identiques au bit près.
 
-**Campagne `un-allumage`** (phase 2 depuis zéro, critique séparé et retours normalisés, 4 graines, puis évaluée en phase 3) : la contrainte seule, puis la contrainte avec les deux bonus. Elle part après `ablation-combinee`, avec le réseau que celle-ci désignera.
+**Campagne `un-allumage`** (phase 2 depuis zéro, critique séparé et retours normalisés, 3 M de pas, 4 graines ; la phase 3 est jouée sans réentraînement, toujours avec un seul allumage) :
+
+| Configuration | Phase 2 (graines 0 à 3) | Phase 3 | Durée du vol | Stabilisation | Carburant restant | Vitesse au contact | Allumages |
+|---|---|---|---|---|---|---|---|
+| Contrainte seule | 92, 72, 93, 89 % → **86 % ± 10 %** | 85, 71, 93, 92 % | 8,4 s | 1,22 s | 17,7 kg | −1,54 m/s | **1** |
+| Contrainte + bonus | 93, 89, 89, 93 % → **91 % ± 2 %** | 89, 83, 86, 88 % | 8,5 s | 1,07 s | 17,2 kg | −1,65 m/s | **1** |
+| *PD à un seul allumage* | *100 %* | *97 %* | *9,9 s* | *0,4 s* | *12,2 kg* | *−1,0 m/s* | *1* |
+| *Modèle de démo (rallume)* | *100 %* | *98 %* | *9,6 s* | *0,37 s* | *13,8 kg* | *−1,2 m/s* | *14* |
+
+- **L'agent apprend le landing burn** : un seul allumage par vol, phases 2 et 3 validées (≥ 85 % et ≥ 80 %) en moyenne, pour 7 modèles sur 8 en phase 3.
+- **Il bat le PD en durée et en carburant** : 1,5 s de moins et 5 kg de plus en réserve. Il allume plus tard et plus fort.
+- **Il le paie au contact** : 1,5 à 1,7 m/s, contre 1,0 m/s pour le PD. D'où des atterrissages durs, une stabilisation trois fois plus longue (1,1 à 1,2 s contre 0,4 s), et 9 à 14 points de réussite perdus par rapport au modèle qui rallume. Sans rallumage, une erreur sur l'instant d'allumage ne se rattrape plus.
+- **Les bonus rendent l'apprentissage régulier** (91 % ± 2 % contre 86 % ± 10 %, aucune graine sous 89 %) et raccourcissent un peu la stabilisation. Ils ne changent ni la durée du vol ni le carburant : la contrainte suffit à pousser vers le suicide burn.

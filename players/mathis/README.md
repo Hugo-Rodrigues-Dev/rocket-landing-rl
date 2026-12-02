@@ -619,7 +619,19 @@ uv run mjpython -m rocket_mathis.viz.watch players/mathis/models/ppo-separe-phas
 
 - Les gains ne s'additionnent pas : chaque option seule atteint déjà le plafond du contrat. La combinée est surtout très régulière (aucune graine sous 96 % en phase 2).
 - Elle rallume beaucoup plus : 26 allumages par vol, contre ~10 pour chaque option seule.
-- Pour savoir quelles options servent vraiment, la campagne `ablation-combinee` retire un des trois à la fois (en cours).
+
+**Ablation** (campagne `ablation-combinee` : on retire une des trois options à la fois, 4 graines, 100 vols du contrat) :
+
+| Configuration | Phase 2 | Phase 3, sans réentraînement | Précision | Pas pour atteindre le contrat | Durée par run |
+|---|---|---|---|---|---|
+| Les trois (`combinee`) | 98 % ± 1 % | 96 % ± 3 % | 1,56 m | 625 000 | 60 min |
+| **Sans réseau large** (séparé + normalisé) | **98 % ± 1 %** | 95 % ± 2 % | 1,35 m | **435 000** | **38 min** |
+| Sans critique séparé (large + normalisé) | 97 % ± 2 % | 96 % ± 2 % | 1,31 m | 425 000 | 53 min |
+| Sans retours normalisés (large + séparé) | 99 % ± 2 % | 96 % ± 5 % | 1,36 m | 625 000 | 59 min |
+
+- Les quatre configurations se valent : aucune option n'est indispensable dès que deux sont là, et chacune seule fait déjà 98 à 99,5 % (campagne `concepts`).
+- **Le réseau large ne sert à rien** et coûte 40 à 55 % de temps d'entraînement en plus. On garde le réseau de base, avec critique séparé et retours normalisés : c'est la configuration de la campagne `un-allumage`.
+- Les retours normalisés font atteindre le contrat plus tôt (425 000 à 435 000 pas, contre 625 000 sans eux).
 
 ### Étape 14 : un seul allumage et un atterrissage efficace ([`landing_env.py`](src/rocket_mathis/env/landing_env.py), [`reward.py`](src/rocket_mathis/env/reward.py), [`config.py`](src/rocket_mathis/env/config.py))
 

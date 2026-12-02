@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from rocket_mathis.baseline_pd import PDController
+from rocket_mathis.baseline_pd import PDController, SingleBurnController
 from rocket_mathis.config import EnvConfig
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.evaluate import evaluate, random_policy
@@ -105,3 +105,41 @@ def test_approach_cone_slows_descent_off_axis():
     assert off_axis[2] == 0.0 and off_axis[0] < 0  # cap vers le pont, sans descendre
     no_cone = c.with_overrides(["ref_cone_slope=0"]).reference_velocity(np.array([25.0, 0.0, 20.0]))
     assert no_cone[2] == pytest.approx(-5.0)
+
+
+def test_braking_profile_only_from_phase_2():
+    """Phase 2 : décélération constante, v = √(v_min² + 2·a·h) ; phases 0-1 : profil linéaire inchangé."""
+    on_axis = np.array([0.0, 0.0, 20.0])
+    assert EnvConfig(phase=0).reference_velocity(on_axis)[2] == pytest.approx(-5.0)
+    c = EnvConfig(phase=2)
+    assert c.reference_velocity(on_axis)[2] == pytest.approx(-np.sqrt(0.6**2 + 2 * 2.5 * 20))
+    assert c.reference_velocity(np.zeros(3))[2] == pytest.approx(-0.6)  # touche à v_min
+    assert c.reference_velocity(np.array([0.0, 0.0, 200.0]))[2] == -15.0  # plafond
+    linear = c.with_overrides(["ref_braking_accel=0"]).reference_velocity(on_axis)[2]
+    assert linear == pytest.approx(-5.0)
+
+
+def test_pd_lands_in_phase_2_with_fuel_left():
+    """Le PD à impulsions se pose avec 80 kg (contrat actuel) : l'environnement est faisable."""
+    config = EnvConfig(phase=2, fuel_mass=80.0)
+    pd = evaluate(PDController(config), config, range(10))
+    assert pd["success_rate"] >= 0.9
+    assert pd["fuel_remaining_mean_kg"] > 10.0
+
+
+def test_single_burn_lands_with_one_ignition():
+    """Le PD à un seul allumage se pose sans jamais rallumer, comme le landing burn d'un booster."""
+    config = EnvConfig(phase=2)
+    burn = evaluate(SingleBurnController(config), config, range(10_000, 10_010))
+    assert burn["success_rate"] >= 0.8
+    assert burn["ignitions_mean"] == 1.0
+
+
+def test_flights_played_in_batch_match_one_by_one():
+    """Jouer les vols en lot (évaluations de l'entraînement) donne les mêmes résultats qu'un par un."""
+    from rocket_mathis.evaluate import batched, evaluate
+
+    pd, seeds = PDController(), range(10_000, 10_012)  # en phases 0 et 1, le PD n'a pas d'état
+    one_by_one = evaluate(pd, EnvConfig(phase=1), seeds)
+    in_batch = evaluate(batched(pd), EnvConfig(phase=1), seeds, batch=True)
+    assert in_batch == one_by_one

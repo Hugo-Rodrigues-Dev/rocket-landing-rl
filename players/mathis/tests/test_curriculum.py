@@ -19,7 +19,7 @@ def test_difficulty_bounds():
 def test_difficulty_only_changes_the_start():
     full, half = EnvConfig(phase=1), EnvConfig(phase=1).at_difficulty(0.5)
     changed = {k for k in full.__dataclass_fields__ if getattr(full, k) != getattr(half, k)}
-    assert changed <= set(EASY_START)
+    assert changed <= set(EASY_START) | {"wave_heave", "wave_tilt_deg"}  # vagues : phase 3
     assert half.altitude == pytest.approx(((2 + 80) / 2, (6 + 120) / 2))
 
 
@@ -82,3 +82,87 @@ def test_curriculum_ignores_easy_successes():
         cb.locals = {"dones": [True], "infos": [{"outcome": "landed", "start_difficulty": 0.48}]}
         cb._on_step()
     assert cb.difficulty == 0.6
+
+
+def test_curriculum_judged_on_deterministic_flights():
+    """Avec judge_envs, on monte sur des vols sans bruit, et seulement tous les judge_every pas."""
+    from rocket_mathis.baseline_pd import PDController
+    from rocket_mathis.config import EnvConfig
+    from rocket_mathis.env import RocketLandingEnv
+    from rocket_mathis.train import CurriculumCallback
+
+    pd = PDController()
+
+    class Fake:  # modèle SB3 piloté par le PD, qui exige le mode déterministe
+        num_timesteps = 0
+
+        def get_env(self):
+            return self
+
+        def env_method(self, *args, **kwargs):
+            pass
+
+        def record(self, *args, **kwargs):
+            pass
+
+        @property
+        def logger(self):
+            return self
+
+        def predict(self, obs, deterministic=False):  # en lot, comme SB3
+            assert deterministic
+            return np.stack([pd(o) for o in obs]), None
+
+    model = Fake()
+    envs = [RocketLandingEnv(EnvConfig()) for _ in range(3)]
+    cb = CurriculumCallback(judge_envs=envs, judge_episodes=3, judge_every=1_000)
+    cb.init_callback(model)
+    cb.difficulty = 0.5
+    crash = {"outcome": "crash", "start_difficulty": 0.5}  # l'entraînement bruité échoue…
+    cb.locals = {"dones": [True], "infos": [crash]}
+    model.num_timesteps = 500
+    cb.on_step()  # on_step recopie num_timesteps du modèle
+    assert cb.difficulty == 0.5  # pas encore l'heure de juger
+    model.num_timesteps = 1_000
+    cb.on_step()
+    assert cb.difficulty == 0.6  # … mais les vols déterministes se posent
+
+
+def test_waves_grow_with_difficulty():
+    """Phase 3 : pont calme au départ facile, vagues du contrat au niveau 1 et à l'évaluation."""
+    full = EnvConfig(phase=3)
+    env = RocketLandingEnv(full)
+    amplitudes = {}
+    for d in (0.0, 0.5, 1.0):
+        env.set_difficulty(d)
+        env.reset(seed=0)
+        amplitudes[d] = env._waves[:, 0].copy()
+    assert not amplitudes[0.0].any()
+    np.testing.assert_allclose(amplitudes[0.5], amplitudes[1.0] / 2)
+    np.testing.assert_allclose(amplitudes[1.0], [0.5, np.radians(3), np.radians(3)])
+    assert full.at_difficulty(0.0).contract().wave_heave == 0.5  # l'évaluation garde les vraies vagues
+    fixed = EnvConfig(phase=3, wave_curriculum=False).at_difficulty(0.0)
+    assert fixed.wave_heave == 0.5 and fixed.wave_tilt_deg == 3.0  # mesure de départ (campagne phase3)
+
+
+def test_curriculum_can_start_at_the_contract_level():
+    """Modèle repris d'une phase précédente : le curriculum part du niveau 1 (départs mélangés)."""
+    from rocket_mathis.train import CurriculumCallback
+
+    calls = []
+
+    class Fake:
+        num_timesteps = 0
+
+        def get_env(self):
+            return self
+
+        def env_method(self, *args, **kwargs):
+            calls.append((args, kwargs))
+
+    cb = CurriculumCallback(start=1.0)
+    cb.init_callback(Fake())
+    cb._on_training_start()
+    assert cb.difficulty == 1.0
+    assert calls == [(("set_difficulty", 1.0), {"mixed_band": 0.1})]
+    assert CurriculumCallback().difficulty == 0.0

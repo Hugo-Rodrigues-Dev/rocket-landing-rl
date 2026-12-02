@@ -4,10 +4,21 @@
     uv run python -m rocket_mathis.campaign nuit --dry-run           # affiche les runs sans les lancer
     uv run python -m rocket_mathis.campaign nuit --summary           # tableau des résultats
     uv run python -m rocket_mathis.campaign principal --seeds 0 --steps-scale 0.01   # essai rapide
+    uv run python -m rocket_mathis.campaign phase2 --jobs 4 --n-envs 8   # coût du carburant, phase 2
+    uv run python -m rocket_mathis.campaign phase2-graines --jobs 4 --n-envs 8   # 1/kg sur 4 graines
+    uv run python -m rocket_mathis.campaign phase3 --jobs 4 --n-envs 8   # vagues, 4 graines
+    uv run python -m rocket_mathis.campaign phase3-vagues --jobs 4 --n-envs 8   # + curriculum sur les vagues
+    uv run python -m rocket_mathis.campaign phase3-transfert --jobs 4 --n-envs 8   # depuis la phase 2
+    uv run python -m rocket_mathis.campaign phase3-transfert-n1 --jobs 4 --n-envs 8   # + niveau 1
+    uv run python -m rocket_mathis.campaign phase3-transfert-critique --jobs 4 --n-envs 8   # + critique
+    uv run python -m rocket_mathis.campaign phase3-jumpstart --jobs 4 --n-envs 8   # le PD guide le début
+    uv run python -m rocket_mathis.campaign phase3-jumpstart-transfert --jobs 4 --n-envs 8   # + phase 2
+    uv run python -m rocket_mathis.campaign phase3-combine --jobs 4 --n-envs 8   # contact, bruit, sélection
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
-s'est arrêtée. Après l'entraînement, le meilleur modèle est aussi évalué en phase 1 (barge mobile).
+s'est arrêtée. Après l'entraînement en phase 0, le meilleur modèle est aussi évalué en phase 1
+(barge mobile). Pendant la campagne, l'ordinateur ne se met pas en veille (sans changer ses réglages).
 
 Sorties dans runs/ (ignoré par git) : un dossier par run, les journaux dans runs/campagnes/<suite>/,
 et le résumé (moyenne ± écart-type sur les graines) dans runs/campagnes/<suite>/resume.md et .csv.
@@ -18,6 +29,7 @@ un serveur (DagsHub, voir common/README.md).
 """
 
 import argparse
+import contextlib
 import csv
 import json
 import os
@@ -48,6 +60,7 @@ class Config:
     steps: int
     args: tuple[str, ...] = ()  # options supplémentaires de train.py (--set …, --no-curriculum)
     seeds: tuple[int, ...] = SEEDS
+    phase: int = 0
 
 
 @dataclass(frozen=True)
@@ -69,12 +82,14 @@ class Run:
         c = self.config
         cmd = [sys.executable, "-m", "rocket_mathis.train", "--algo", c.algo, "--arch", c.arch]
         cmd += ["--steps", str(self.steps), "--seed", str(self.seed), "--name", self.name]
+        cmd += ["--phase", str(c.phase)]
         if c.algo == "ppo":
             cmd += ["--n-envs", str(n_envs)]
         return cmd + list(c.args)
 
 
 PPO_STEPS = 1_500_000
+PHASE2_MODEL = Path(__file__).resolve().parents[2] / "models" / "ppo-grouped-phase2.zip"
 OFF_POLICY_STEPS = 1_000_000
 
 SUITES: dict[str, list[Config]] = {
@@ -94,6 +109,109 @@ SUITES: dict[str, list[Config]] = {
         Config("sac-grouped", "sac", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
         Config("sac-mlp", "sac", "mlp", OFF_POLICY_STEPS, seeds=(0, 1)),
         Config("td3-grouped", "td3", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
+    ],
+    # Phase 2 (RCS, 50 kg) : poids du coût du carburant brûlé (w_fuel, par kg). 0 = sans coût, PPO
+    # pulsait ; on cherche le poids qui pousse vers un seul allumage sans faire peur d'allumer.
+    "phase2": [
+        Config(f"carburant-{w:g}", "ppo", "grouped", 3_000_000, ("--set", f"w_fuel={w}"), (0,), phase=2)
+        for w in (0.0, 0.5, 1.0, 2.0)
+    ],
+    # Le meilleur poids de « phase2 » (1/kg, la valeur par défaut) sur quatre graines : les 96 %
+    # d'une seule graine tiennent-ils ? Relancé aussi sur la graine 0 avec la simulation de l'étape 8.
+    "phase2-graines": [Config("carburant-1", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=2)],
+    # Phase 3 (vagues) : PPO de bout en bout, réglages de la phase 2 inchangés, vagues du contrat
+    # dès le départ facile. Mesure de départ (lancée avant wave_curriculum, qui vaut True par défaut).
+    "phase3": [
+        Config("base", "ppo", "grouped", 3_000_000, ("--set", "wave_curriculum=false"), (0, 1, 2, 3), phase=3)
+    ],
+    # Phase 3 : les vagues grandissent avec le curriculum (0 au départ facile → contrat).
+    "phase3-vagues": [Config("vagues", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=3)],
+    # Phase 3 : repartir du modèle de phase 2 (71 % sans réentraînement), entrées du pont à 0.
+    "phase3-transfert": [
+        Config(
+            "depuis-phase2", "ppo", "grouped", 3_000_000, ("--init", str(PHASE2_MODEL)), (0, 1, 2, 3), phase=3
+        )
+    ],
+    # Idem, curriculum au niveau 1 dès le départ : le modèle repris ne repasse pas par les seuls
+    # départs faciles (oubli catastrophique de la campagne précédente).
+    "phase3-transfert-n1": [
+        Config(
+            "depuis-phase2-niveau1",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--init", str(PHASE2_MODEL), "--curriculum-start", "1"),
+            (0, 1, 2, 3),
+            phase=3,
+        )
+    ],
+    # Idem, critique échauffé 300 000 pas la politique figée, puis taux d'apprentissage divisé par 3 :
+    # réentraîner faisait perdre ce que le modèle savait (71 % → ~40 %).
+    "phase3-transfert-critique": [
+        Config(
+            "critique-echauffe",
+            "ppo",
+            "grouped",
+            3_000_000,
+            (
+                "--init",
+                str(PHASE2_MODEL),
+                "--curriculum-start",
+                "1",
+                "--critic-warmup",
+                "300000",
+                "--lr",
+                "1e-4",
+            ),
+            (0, 1, 2, 3),
+            phase=3,
+        )
+    ],
+    # Jump start (jumpstart.py) : PPO depuis zéro, le PD pilote le début des épisodes d'entraînement,
+    # sa part diminue jusqu'à 0. Départs et vagues du contrat dès le début.
+    "phase3-jumpstart": [
+        Config("jumpstart", "ppo", "grouped", 3_000_000, ("--jump-start",), (0, 1, 2, 3), phase=3)
+    ],
+    # Jump start depuis le modèle de phase 2 (71 % sans réentraînement), passation au plus bas à 10 m :
+    # reprendre la main à 3 m, en plein freinage du PD, était peut-être plus dur qu'un vol entier.
+    "phase3-jumpstart-transfert": [
+        Config(
+            "jumpstart-phase2",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--jump-start", "--handover-floor", "10", "--init", str(PHASE2_MODEL)),
+            (0, 1, 2, 3),
+            phase=3,
+        )
+    ],
+    # Campagne combinée : le jump start depuis zéro (51 %, sans oubli à gérer), plus les trois idées
+    # tirées du diagnostic du PD et des essais de Quentin : récompense de contact (sous 5 m, aligné
+    # sur le pont, sans glisser, bonus au toucher), moins de bruit d'exploration (surtout la poussée,
+    # qui clignotait), meilleur modèle choisi au nombre de poses (par défaut depuis cette campagne).
+    "phase3-combine": [
+        Config(
+            "contact-bruit",
+            "ppo",
+            "grouped",
+            3_000_000,
+            (
+                "--jump-start",
+                "--handover-floor",
+                "10",
+                "--log-std",
+                "-1.0",
+                "--throttle-log-std",
+                "-1.6",
+                "--set",
+                "w_deck_tilt=20",
+                "w_deck_omega=5",
+                "w_drift=2",
+                "w_touch=15",
+            ),
+            (0, 1, 2, 3),
+            phase=3,
+        )
     ],
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
@@ -151,11 +269,39 @@ class MlflowServer:
 
     def __exit__(self, *exc):
         if self.process:
+            if sys.platform == "win32":  # mlflow server lance des processus uvicorn : tout l'arbre
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)], capture_output=True)
             self.process.terminate()
             self.process.wait(timeout=30)
             self.log.close()
             os.environ.pop("MLFLOW_TRACKING_URI", None)
             CHILD_ENV.pop("MLFLOW_TRACKING_URI", None)
+
+
+# ---------------------------------------------------------------------------- veille
+
+
+@contextlib.contextmanager
+def keep_awake():
+    """Empêche la mise en veille tant que la campagne tourne ; rien n'est changé dans les réglages.
+    Windows : SetThreadExecutionState ; macOS : caffeinate ; ailleurs : rien."""
+    if sys.platform == "win32":
+        import ctypes
+
+        es_continuous, es_system_required = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(es_continuous | es_system_required)
+        try:
+            yield
+        finally:
+            ctypes.windll.kernel32.SetThreadExecutionState(es_continuous)
+    elif sys.platform == "darwin":
+        caffeinate = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+        try:
+            yield
+        finally:
+            caffeinate.terminate()
+    else:
+        yield
 
 
 # ---------------------------------------------------------------------------- exécution
@@ -174,7 +320,7 @@ def run_one(run: Run, n_envs: int, log_dir: Path) -> str:
     model = run.run_dir / "best_model.zip"  # comme train.py : le meilleur, sinon le dernier
     if not model.exists():
         model = run.run_dir / "final.zip"
-    if model.exists():
+    if model.exists() and run.config.phase == 0:
         evaluation = subprocess.run(
             [sys.executable, "-m", "rocket_mathis.evaluate", str(model), "--phase", "1"],
             capture_output=True,
@@ -184,14 +330,15 @@ def run_one(run: Run, n_envs: int, log_dir: Path) -> str:
         )
         json_start = evaluation.stdout.find("{")
         if evaluation.returncode == 0 and json_start >= 0:
-            (run.run_dir / "evaluation-phase1.json").write_text(evaluation.stdout[json_start:])
+            path = run.run_dir / "evaluation-phase1.json"
+            path.write_text(evaluation.stdout[json_start:], encoding="utf-8")
     return f"fait en {(time.time() - start) / 60:.0f} min"
 
 
 def launch(runs: list[Run], jobs: int, n_envs: int, log_dir: Path) -> None:
     log_dir.mkdir(parents=True, exist_ok=True)
     print(f"{len(runs)} runs, {jobs} en parallèle, PPO sur {n_envs} environnements")
-    with MlflowServer(), ThreadPoolExecutor(max_workers=jobs) as pool:
+    with keep_awake(), MlflowServer(), ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {pool.submit(run_one, run, n_envs, log_dir): run for run in runs}
         for i, future in enumerate(as_completed(futures), 1):
             print(f"[{i}/{len(runs)}] {futures[future].name} : {future.result()}", flush=True)
@@ -212,9 +359,11 @@ class Result:
 
 
 COLUMNS = {  # clé → (titre, format)
-    "phase0": ("Contrat phase 0", "{:.0%}"),
+    "contract": ("Contrat", "{:.0%}"),
     "precision": ("Précision (m)", "{:.2f}"),
     "impact": ("Vitesse au contact (m/s)", "{:.2f}"),
+    "ignitions": ("Allumages", "{:.1f}"),
+    "fuel": ("Carburant restant (kg)", "{:.1f}"),
     "phase1": ("Phase 1", "{:.0%}"),
     "steps_to_contract": ("Pas pour atteindre le contrat", "{:,.0f}"),
     "minutes": ("Durée (min)", "{:.0f}"),
@@ -239,13 +388,15 @@ def summarize(suite: str, runs: list[Run], log_dir: Path) -> str:
             continue
         r = results.setdefault(run.config.name, Result(run.config.name))
         r.seeds.append(run.seed)
-        e0 = json.loads(evaluation.read_text())
-        r.add("phase0", e0["success_rate"])
+        e0 = json.loads(evaluation.read_text(encoding="utf-8"))
+        r.add("contract", e0["success_rate"])
         r.add("precision", e0["precision_median_m"])
         r.add("impact", e0["impact_speed_mean"])
+        r.add("ignitions", e0.get("ignitions_mean"))
+        r.add("fuel", e0.get("fuel_remaining_mean_kg"))
         phase1 = run.run_dir / "evaluation-phase1.json"
         if phase1.exists():
-            r.add("phase1", json.loads(phase1.read_text())["success_rate"])
+            r.add("phase1", json.loads(phase1.read_text(encoding="utf-8"))["success_rate"])
         r.add("steps_to_contract", steps_to_contract(log_dir / f"{run.name}.log"))
         minutes = re.search(r"terminé en ([\d.]+) min", _read(log_dir / f"{run.name}.log"))
         r.add("minutes", minutes.group(1) if minutes else None)

@@ -137,7 +137,7 @@ def test_barge_moves_in_phase_1():
     assert np.linalg.norm(barge_position(env) - start) > 0.5
     assert np.linalg.norm(velocities, axis=1).max() <= 3.0 + 1e-6
     assert accelerations.max() <= env.config.barge_max_accel + 1e-3  # pas d'à-coups
-    assert barge_position(env)[2] == 0.0
+    assert barge_position(env)[2] == pytest.approx(0.0, abs=1e-3)  # pas de vagues avant la phase 3
 
 
 def test_barge_still_in_phase_0(env):
@@ -174,7 +174,7 @@ def test_engine_cuts_off_at_touchdown(env):
         if terminated:
             break
     assert info["outcome"] == "landed"
-    assert not env.data.xfrc_applied.any()
+    assert not env.data.ctrl[env.engine.actuators].any()
 
 
 def test_touchdown_at_the_time_limit_can_still_land(env):
@@ -198,3 +198,70 @@ def test_observation_is_invariant_to_heading(env):
         mujoco.mj_forward(env.model, env.data)
         observations.append(env._get_obs(env._measure()))
     np.testing.assert_allclose(observations[0], observations[1], atol=1e-5)
+
+
+# ---------------------------------------------------------------------------- phase 2
+
+
+def test_phase2_thrust_has_a_floor_and_burns_fuel():
+    """Phase 2 : action < 0 = moteur éteint, 0 = 60 %, 1 = 100 % ; le carburant et la masse baissent."""
+    env = RocketLandingEnv(EnvConfig(phase=2))
+    obs, _ = env.reset(seed=0)
+    assert obs.shape == (27,) and obs[26] == 1.0
+    assert env._thrust(-0.1) == 0.0
+    assert env._thrust(0.0) == pytest.approx(0.6 * 19_620)
+    assert env._thrust(1.0) == pytest.approx(19_620)
+    mass0 = env.model.body_mass[env._body]
+    obs, *_, info = env.step(np.array([1.0, 0, 0, 0, 0, 0]))  # 0,1 s à pleine poussée
+    burned = 19_620 * 0.1 / (300 * 9.81)  # ṁ = T / (Isp · g)
+    assert info["fuel_remaining"] == pytest.approx(50.0 - burned, rel=1e-6)
+    assert info["reward_terms"]["fuel"] == pytest.approx(-burned, rel=1e-6)  # w_fuel = 1 par kg
+    assert env.model.body_mass[env._body] == pytest.approx(mass0 - burned, rel=1e-6)
+    _, *_, info = env.step(np.array([-1.0, 0, 0, 0, 0, 0]))  # éteint : rien ne brûle
+    assert info["fuel_remaining"] == pytest.approx(50.0 - burned, rel=1e-6)
+
+
+def test_phase2_empty_tank_stops_the_engine():
+    env = RocketLandingEnv(EnvConfig(phase=2))
+    env.reset(seed=0)
+    env._fuel = 0.05  # moins qu'une décision à pleine poussée
+    env.step(np.array([1.0, 0, 0, 0, 0, 0]))
+    assert env._fuel == 0.0 and not env.data.ctrl[env.engine.actuators].any()
+    assert env._thrust(1.0) == 0.0
+
+
+def test_rcs_from_phase_2_turn_the_rocket_without_fuel():
+    """RCS (proposition de contrat v2) : 3 actions de plus dès la phase 2, un couple pur sans carburant."""
+    assert RocketLandingEnv(EnvConfig(phase=1)).action_space.shape == (3,)
+    assert RocketLandingEnv(EnvConfig(phase=2, rcs_phase=4)).action_space.shape == (3,)
+    env = RocketLandingEnv(EnvConfig(phase=2))
+    assert env.action_space.shape == (6,)
+    obs, _ = env.reset(seed=0)
+    omega0 = decode(obs)["angular_velocity"]
+    obs, *_, info = env.step(np.array([-1.0, 0, 0, 1.0, 0, 0]))  # moteur éteint, RCS en tangage
+    assert info["fuel_remaining"] == 50.0 and info["ignitions"] == 0
+    assert decode(obs)["angular_velocity"][0] - omega0[0] > 0.005  # 1 000 N·m pendant 0,1 s
+
+
+def test_fast_path_gives_the_same_flight(monkeypatch):
+    """La boucle d'un bloc en C (loin du pont) donne le même vol que les sous-pas un par un."""
+    from rocket_mathis.baseline_pd import SingleBurnController
+
+    def fly(force_slow: bool):
+        env = RocketLandingEnv(EnvConfig(phase=2))
+        if force_slow:
+            monkeypatch.setattr(env, "_far_from_deck", lambda: False)
+        policy = SingleBurnController(env.config)
+        obs, _ = env.reset(seed=10_001)
+        states, done = [], False
+        while not done:
+            obs, reward, terminated, truncated, info = env.step(policy(obs))
+            states.append(np.concatenate([env.data.qpos, env.data.qvel, [reward, env._fuel]]))
+            done = terminated or truncated
+        return np.array(states), info["outcome"]
+
+    fast, outcome = fly(False)
+    slow, slow_outcome = fly(True)
+    assert outcome == slow_outcome
+    # carburant décompté d'un bloc plutôt que sous-pas par sous-pas : écarts d'arrondi seulement
+    np.testing.assert_allclose(fast, slow, rtol=1e-9, atol=1e-9)

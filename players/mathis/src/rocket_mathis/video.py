@@ -15,8 +15,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from stable_baselines3 import PPO, SAC, TD3
 
-from rocket_mathis.config import add_config_args, config_from_args
-from rocket_mathis.env import RocketLandingEnv, decode
+from rocket_mathis.config import EnvConfig, add_config_args, config_from_args
+from rocket_mathis.env import RocketLandingEnv, action_size, decode, obs_size
 
 OUTCOME_LABELS = {
     "landed": "POSÉE",
@@ -98,22 +98,40 @@ def save_gif(frames: list, durations: list, path: Path) -> Path:
     return path
 
 
-def load_policy(path: str):
+def load_policy(path: str, config: EnvConfig | None = None):
+    """Politique déterministe d'un modèle SB3, vérifiée contre l'observation et les actions de `config`."""
     name = Path(path).as_posix().lower()
     algo = SAC if "sac" in name else TD3 if "td3" in name else PPO
     model = algo.load(path, device="cpu")
-    expected = RocketLandingEnv().observation_space.shape
-    if model.observation_space.shape != expected:
+    got, expected = model.observation_space.shape[0], obs_size(config or EnvConfig())
+    if got != expected:
+        hint = {
+            21: "modèle d'avant l'étape 6 (git checkout 189cc9e)",
+            26: "modèle des phases 0 et 1 (--phase 0 ou 1)",
+            27: "modèle de phase 2 (--phase 2)",
+        }
         raise SystemExit(
-            f"{path} attend une observation {model.observation_space.shape}, l'environnement donne "
-            f"{expected} : modèle d'avant l'étape 6, à filmer depuis `git checkout 189cc9e`."
+            f"{path} attend {got} observations, l'environnement en donne {expected} : {hint.get(got, '?')}"
         )
+    actions, expected = model.action_space.shape[0], action_size(config or EnvConfig())
+    if actions != expected:
+        hint = "modèle sans RCS (--set rcs_phase=4)" if actions == 3 else "modèle avec RCS"
+        raise SystemExit(f"{path} commande {actions} actions, l'environnement en attend {expected} : {hint}")
     return lambda obs: model.predict(obs, deterministic=True)[0]
+
+
+def make_policy(name: str, config: EnvConfig):
+    """« pd » (impulsions), « burn » (un seul allumage), ou chemin d'un modèle SB3 (.zip)."""
+    if name in ("pd", "burn"):
+        from rocket_mathis.baseline_pd import PDController, SingleBurnController
+
+        return (PDController if name == "pd" else SingleBurnController)(config)
+    return load_policy(name, config)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Filmer un agent en GIF")
-    parser.add_argument("model", help="chemin du .zip SB3, ou « pd »")
+    parser.add_argument("model", help="chemin du .zip SB3, « pd » ou « burn »")
     add_config_args(parser)
     parser.add_argument("--difficulty", type=float, default=1.0)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
@@ -124,12 +142,7 @@ def main():
 
     env = RocketLandingEnv(config_from_args(args))
     env.set_difficulty(args.difficulty)
-    if args.model == "pd":
-        from rocket_mathis.baseline_pd import PDController
-
-        policy = PDController(env.config)
-    else:
-        policy = load_policy(args.model)
+    policy = make_policy(args.model, env.config)
     frames, durations, outcomes = record(env, policy, args.seeds, args.title, speed=args.speed)
     path = save_gif(frames, durations, Path(args.out))
     print(f"{path} : {len(frames)} images, {path.stat().st_size / 1e6:.1f} Mo, issues {outcomes}")

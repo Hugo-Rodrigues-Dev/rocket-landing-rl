@@ -1,9 +1,13 @@
 """Les trois algorithmes se construisent avec chaque réseau et font quelques pas."""
 
+from pathlib import Path
+
+import numpy as np
 import pytest
 import torch
 from stable_baselines3.common.vec_env import DummyVecEnv
 
+from rocket_mathis.config import EnvConfig
 from rocket_mathis.env import OBS_LAYOUT, RocketLandingEnv
 from rocket_mathis.networks import ARCHITECTURES, OBS_GROUPS, GroupedEncoder, group_indices, policy_kwargs
 from rocket_mathis.train import make_model
@@ -25,9 +29,12 @@ def test_algorithms_run(algo, arch):
     assert action.shape == (1, 3)
 
 
-def test_groups_cover_the_observation_once():
-    indices = sorted(i for group in OBS_GROUPS.values() for i in group_indices(group))
-    assert indices == list(range(len(RocketLandingEnv().observation_space.low)))
+@pytest.mark.parametrize("phase", [0, 2, 3])
+def test_groups_cover_the_observation_once(phase):
+    """26 valeurs, 27 avec le carburant, 32 avec les vagues : chaque valeur dans exactement un groupe."""
+    n_obs = RocketLandingEnv(EnvConfig(phase=phase)).observation_space.shape[0]
+    indices = sorted(i for group in OBS_GROUPS.values() for i in group_indices(group, n_obs))
+    assert indices == list(range(n_obs)) and n_obs == {0: 26, 2: 27, 3: 32}[phase]
     assert set().union(*OBS_GROUPS.values()) == set(OBS_LAYOUT)
 
 
@@ -35,14 +42,105 @@ def test_grouped_encoder_uses_each_group_separately():
     """Changer un seul groupe ne change que la sortie de son encodeur, avant la fusion."""
     encoder = GroupedEncoder(RocketLandingEnv().observation_space, group_dim=8, features_dim=16)
     obs = torch.zeros(2, 26)
-    obs[1, group_indices(OBS_GROUPS["contexte"])] = 1.0
-    parts = {name: encoder.encoders[name](obs[:, group_indices(f)]) for name, f in OBS_GROUPS.items()}
+    contexte = group_indices(OBS_GROUPS["contexte"], 26)
+    obs[1, contexte] = 1.0
+    parts = {name: encoder.encoders[name](obs[:, group_indices(f, 26)]) for name, f in OBS_GROUPS.items()}
     assert torch.equal(parts["guidage"][0], parts["guidage"][1])
     assert not torch.equal(parts["contexte"][0], parts["contexte"][1])
     assert encoder(obs).shape == (2, 16)
+
+
+def test_phase0_models_still_load():
+    """Les modèles validés (26 valeurs) se rechargent et jouent toujours."""
+    from rocket_mathis.video import load_policy
+
+    for name in ("ppo-phase0.zip", "ppo-grouped-phase0.zip"):
+        policy = load_policy(str(Path(__file__).parents[1] / "models" / name))
+        assert policy(RocketLandingEnv().reset(seed=0)[0]).shape == (3,)
 
 
 def test_policy_kwargs_are_copies():
     kwargs = policy_kwargs("grouped")
     kwargs["net_arch"].append(1)
     assert ARCHITECTURES["grouped"]["net_arch"] == [256]
+
+
+def test_contract_eval_logs_and_saves_the_best_model(tmp_path):
+    """L'évaluation périodique, jouée en lot : journal comme l'EvalCallback de SB3, meilleur modèle."""
+    from stable_baselines3.common.logger import KVWriter, Logger
+
+    from rocket_mathis.train import ContractEvalCallback
+
+    env = DummyVecEnv([RocketLandingEnv])
+    model = make_model("ppo", env, gamma=0.995, seed=0, arch="mlp", ent_coef=0.005, device="cpu")
+    model.n_steps, model.batch_size = 64, 32
+    model._setup_model()
+
+    class Memory(KVWriter):  # format de journal qui garde ce qu'on lui écrit
+        def __init__(self):
+            self.rows = []
+
+        def write(self, values, key_excluded, step=0):
+            self.rows.append(dict(values))
+
+        def close(self):
+            pass
+
+    memory = Memory()
+    model.set_logger(Logger(folder=None, output_formats=[memory]))
+    envs = [RocketLandingEnv(EnvConfig()) for _ in range(2)]
+    callback = ContractEvalCallback(envs, tmp_path, first_seed=1_000_000, episodes=3, eval_every=64)
+    model.learn(total_timesteps=128, callback=callback)
+    evals = [row for row in memory.rows if "eval/success_rate" in row]
+    assert len(evals) == 2 and list(callback.seeds) == [1_000_000, 1_000_001, 1_000_002]  # mêmes vols
+    assert all(row["eval/mean_ep_length"] >= 1 for row in evals)
+    assert (tmp_path / "best_model.zip").exists()
+
+
+@pytest.mark.parametrize("arch", list(ARCHITECTURES))
+def test_transfer_from_phase2_acts_the_same(arch):
+    """Modèle de phase 2 (27 entrées) → phase 3 (32) : mêmes actions, quelles que soient les
+    observations du pont, tant que le nouveau modèle n'a rien appris."""
+    from rocket_mathis.networks import transfer_weights
+
+    old = make_model(
+        "ppo", DummyVecEnv([lambda: RocketLandingEnv(EnvConfig(phase=2))]), 0.998, 0, arch, 0.0, "cpu"
+    )
+    new = make_model(
+        "ppo", DummyVecEnv([lambda: RocketLandingEnv(EnvConfig(phase=3))]), 0.998, 1, arch, 0.0, "cpu"
+    )
+    widened = transfer_weights(old.policy, new.policy)
+    # seule la première couche qui lit les entrées s'élargit (politique et valeur pour mlp, l'encodeur
+    # « contexte » pour grouped, partagé par la politique et la valeur)
+    suffix = "net.0.weight" if arch == "mlp" else "encoders.contexte.0.weight"
+    assert widened and all(name.endswith(suffix) for name in widened)
+    obs = torch.randn(64, 32).numpy()
+    np.testing.assert_allclose(
+        new.predict(obs, deterministic=True)[0], old.predict(obs[:, :27], deterministic=True)[0], atol=1e-5
+    )
+    values_new = new.policy.predict_values(torch.as_tensor(obs))
+    values_old = old.policy.predict_values(torch.as_tensor(obs[:, :27]))
+    np.testing.assert_allclose(values_new.detach().numpy(), values_old.detach().numpy(), atol=1e-4)
+
+
+@pytest.mark.parametrize("arch", list(ARCHITECTURES))
+def test_critic_warmup_leaves_the_policy_untouched(arch):
+    """Politique figée : après apprentissage, mêmes actions ; seul le critique a changé."""
+    from rocket_mathis.train import freeze_policy
+
+    env = DummyVecEnv([lambda: RocketLandingEnv(EnvConfig(phase=3))])
+    model = make_model("ppo", env, 0.998, 0, arch, 0.005, "cpu")
+    model.n_steps, model.batch_size = 64, 32
+    model._setup_model()
+    obs = torch.randn(16, 32).numpy()
+    actions = model.predict(obs, deterministic=True)[0]
+    before = {k: v.clone() for k, v in model.policy.state_dict().items()}
+    learning = freeze_policy(model, True)
+    assert learning and all("value" in name or name.startswith("vf_") for name in learning)
+    model.learn(total_timesteps=128)
+    np.testing.assert_array_equal(model.predict(obs, deterministic=True)[0], actions)
+    after = model.policy.state_dict()
+    changed = {k for k in after if not torch.equal(after[k], before[k])}
+    assert changed and all("value" in k or k.startswith("vf_") for k in changed)
+    freeze_policy(model, False)
+    assert all(p.requires_grad for p in model.policy.parameters())

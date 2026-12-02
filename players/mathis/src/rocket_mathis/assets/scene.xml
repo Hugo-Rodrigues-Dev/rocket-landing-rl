@@ -96,14 +96,22 @@
     </body>
 
     <!--
-      La barge : un corps très lourd qui glisse en x et en y. Sa vitesse est imposée par le code à
-      chaque pas (phase 1 : elle dérive). C'est une vraie vitesse, donc le frottement entraîne la
-      fusée posée. Elle vient après la fusée pour que qpos[0:7] et qvel[0:6] restent ceux de la fusée.
+      La barge : un corps très lourd qui glisse en x et en y (phase 1 : elle dérive), monte et
+      descend, et bascule autour du centre du pont (phase 3 : les vagues). Son mouvement est imposé
+      par le code à chaque décision, par ses actionneurs (env.py). C'est un vrai mouvement, donc le
+      frottement entraîne la fusée posée. Son poids est compensé (gravcomp) et la poussée d'Archimède
+      la rappelle vers sa flottaison : raideurs hydrostatiques ρ·g·S = 2,3 MN/m en hauteur et
+      ρ·g·L·B³/12 = 42 MN·m/rad en roulis et en tangage (pont de 15 × 15 m), amorties. La fusée
+      posée (1 t) ne l'enfonce que de 4 mm.
+      Elle vient après la fusée pour que qpos[0:7] et qvel[0:6] restent ceux de la fusée.
       Pont de 15 × 15 m, surface en z = 1 m.
     -->
-    <body name="barge" pos="0 0 0">
+    <body name="barge" pos="0 0 0" gravcomp="1">
       <joint name="barge_x" type="slide" axis="1 0 0"/>
       <joint name="barge_y" type="slide" axis="0 1 0"/>
+      <joint name="barge_z" type="slide" axis="0 0 1" stiffness="2.3e6" damping="3e6"/>
+      <joint name="barge_roulis" type="hinge" axis="1 0 0" pos="0 0 1" stiffness="4.2e7" damping="6e7"/>
+      <joint name="barge_tangage" type="hinge" axis="0 1 0" pos="0 0 1" stiffness="4.2e7" damping="6e7"/>
       <geom name="pont" type="box" size="7.5 7.5 1" mass="1000000" material="pont" friction="1 0.01 0.001"/>
       <geom class="deco" type="box" size="7.6 7.6 0.9" pos="0 0 -0.15" material="coque"/>
       <!-- Cible : un cercle et une croix au centre du pont. -->
@@ -116,6 +124,28 @@
     </body>
   </worldbody>
 
+  <!--
+    Actionneurs : MuJoCo applique les forces à chaque sous-pas, en C (étape 8).
+      poussée : force sur le site « moteur », dans le repère de la fusée (N) ; engine.py en fixe
+                les trois composantes selon la poussée et l'orientation de la tuyère ;
+      RCS     : couple pur dans le repère de la fusée (N·m) ;
+      barge   : force ou couple sur chaque articulation, inertie × accélération visée (env.py).
+    Pas de bornes ici : engine.py et env.py bornent déjà les commandes selon le contrat.
+  -->
+  <actuator>
+    <motor name="poussee_x" site="moteur" gear="1 0 0 0 0 0"/>
+    <motor name="poussee_y" site="moteur" gear="0 1 0 0 0 0"/>
+    <motor name="poussee_z" site="moteur" gear="0 0 1 0 0 0"/>
+    <motor name="rcs_x" site="centrale" gear="0 0 0 1 0 0"/>
+    <motor name="rcs_y" site="centrale" gear="0 0 0 0 1 0"/>
+    <motor name="rcs_z" site="centrale" gear="0 0 0 0 0 1"/>
+    <motor name="barge_x" joint="barge_x"/>
+    <motor name="barge_y" joint="barge_y"/>
+    <motor name="barge_z" joint="barge_z"/>
+    <motor name="barge_roulis" joint="barge_roulis"/>
+    <motor name="barge_tangage" joint="barge_tangage"/>
+  </actuator>
+
   <!-- La coque flotte : pas de contact (ni de frottement) entre la barge et la mer. -->
   <contact>
     <exclude body1="world" body2="barge"/>
@@ -127,7 +157,7 @@
       descente     : départ type du contrat, 100 m plus haut, décalé et en train de tomber à 10 m/s
   -->
   <keyframe>
-    <key name="petite_chute" qpos="0 0 9 1 0 0 0 0 0"/>
-    <key name="descente" qpos="12 -8 107 0.9990 0.0349 0.0262 0 0 0" qvel="1 -0.5 -10 0 0 0 0 0"/>
+    <key name="petite_chute" qpos="0 0 9 1 0 0 0 0 0 0 0 0"/>
+    <key name="descente" qpos="12 -8 107 0.9990 0.0349 0.0262 0 0 0 0 0 0" qvel="1 -0.5 -10 0 0 0 0 0 0 0 0"/>
   </keyframe>
 </mujoco>

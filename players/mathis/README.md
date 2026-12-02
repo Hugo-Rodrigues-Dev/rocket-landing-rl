@@ -593,4 +593,13 @@ Pistes, non testées : bruit réduit dès le départ et sans bonus d'entropie (`
 
 Un meilleur pilote de phase 2 encaisse aussi les vagues : 95 à 99 %, contre 91 % et un seuil de 80 %. Le modèle retenu ([`ppo-grouped-phase2-normalise.zip`](models/ppo-grouped-phase2-normalise.zip), retours normalisés, graine 1) fait 99 % en phase 2 et 99 % en phase 3.
 
-**En cours** : campagne `combinee`, les trois gagnants ensemble (`--arch grouped-large-separe --normalize-reward`), phase 2, 4 graines.
+**Les trois ensemble** (campagne `combinee`, `--arch grouped-large-separe --normalize-reward`, 4 graines, 60 min par run) :
+
+| Graines 0, 1, 2, 3 | Moyenne |
+|---|---|
+| Phase 2 : 98, 96, 99, 98 % | **98 % ± 1 %** (précision 1,56 m, 625 000 pas pour atteindre le contrat) |
+| Phase 3, sans réentraînement : 98, 95, 93, 99 % | **96 % ± 3 %** |
+
+- Les gains ne s'additionnent pas : chaque option seule atteint déjà le plafond du contrat. La combinée est surtout très régulière (aucune graine sous 96 % en phase 2).
+- Elle rallume beaucoup plus : 26 allumages par vol, contre ~10 pour chaque option seule.
+- Pour savoir quelles options servent vraiment, la campagne `ablation-combinee` retire un des trois à la fois (en cours).

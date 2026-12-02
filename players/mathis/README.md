@@ -291,6 +291,15 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 
 - Le jump start n'empêche pas l'oubli : le modèle part de 71 % et finit vers 40 %, comme les autres transferts. Le curriculum reste au niveau 0-0,1.
 
+**Campagne combinée** (`phase3-combine`) : jump start depuis zéro (passation au plus bas à 10 m), récompense de contact (`w_deck_tilt=20`, `w_deck_omega=5`, `w_drift=2`, `w_touch=15`), moins de bruit d'exploration (écart-type 0,37, poussée 0,2), meilleur modèle choisi au nombre de poses sur 40 vols fixes.
+
+| Graines 0, 1, 2, 3 | Moyenne |
+|---|---|
+| 56, 64, 41, 33 % | **48 % ± 14 %** (jump start seul : 51 % ± 9 %) |
+
+- Aucun gain mesurable sur le jump start seul. À 1,2 M de pas, la combinée était même en retard (0 à 12 % aux évaluations, contre 0 à 45 %) : le bruit réduit dès le départ freine l'exploration. Elle rattrape ensuite.
+- Trois changements à la fois : on ne peut pas dire si la récompense de contact aide et si le bruit gêne, ou si rien n'a d'effet.
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.

@@ -1,0 +1,7 @@
+<!-- La barge de phase 1 se déplace dans le plan horizontal, sans vagues ni rotation. -->
+<body name="barge">
+  <!-- Masse élevée pour approcher un pont dont la trajectoire est imposée par la houle horizontale. -->
+  <inertial pos="0 0 0.5" mass="1000000" diaginertia="19000000 19000000 37500000"/>
+  <joint name="barge_x" type="slide" axis="1 0 0"/>
+  <joint name="barge_y" type="slide" axis="0 1 0"/>
+</body>

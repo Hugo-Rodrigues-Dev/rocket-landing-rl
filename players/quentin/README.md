@@ -4,11 +4,39 @@ Environnement et agents de Quentin. Voir le [contrat](../../CONTRACT.md) pour le
 
 La [méthodologie](METHODOLOGIE.md) explique les essais SAC et PPO, en commande directe et résiduelle.
 
-Les modèles PPO grouped livrés sont le [relais à 0,8 m pour la phase 3](models/ppo-terminal-p3-free.zip)
-(90 poses sur 100) et le [relais à 2 m avec RCS pour la phase 4](models/ppo-terminal-p4.zip)
-(90 poses sur 100). Le modèle à 2 m franchit les seuils des [cinq phases du protocole utilisé lors de ces essais](#relais-à-2-m-avec-rcs-sur-les-cinq-phases).
-La [méthode et les commandes de reproduction](#reproduire-les-relais-ppo)
-détaillent l'entraînement et l'évaluation.
+## Relais à 2 m de référence
+
+Le [checkpoint de référence](models/ppo-terminal-p4-rcs-approach.zip) contient les
+deux agents PPO grouped. Le premier agent, sélectionné à 131 072 décisions sur la
+campagne de vol complet en phase 2, commande le moteur, la tuyère et le RCS dès
+le départ lorsque le contrat les autorise. Le spécialiste d’origine reprend la
+main à 2 m. Le moteur reste en commande libre. Les deux agents pilotent à 10 Hz.
+
+| Contrat v2 avec pieds amortis | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
+|---|---:|---:|---:|---:|---:|
+| Relais de référence, RCS dès l’approche | 100/100 | 100/100 | 100/100 | 95/100 | 96/100 |
+| Relais avec le premier agent d’origine | 100/100 | 100/100 | 100/100 | 98/100 | 97/100 |
+
+Le spécialiste a exactement les mêmes poids dans les deux ZIP. Avec le nouvel
+agent d’approche, les 96 poses de phase 4 se terminent moteur coupé, à 1,14 m
+du centre en médiane et avec 12,51 kg de carburant restant en moyenne.
+Le [checkpoint du relais précédent](models/ppo-terminal-p4.zip) reste disponible
+pour reproduire les comparaisons historiques.
+
+Depuis la racine du dépôt, rejouer les 100 départs officiels par phase.
+
+```powershell
+$out = 'players/quentin/runs/reference-2m-rcs'
+New-Item -ItemType Directory -Force $out | Out-Null
+foreach ($phase in 0..4) {
+    uv run --locked --all-packages python -m rocket_quentin.ppo.terminal_experiment evaluate `
+        players/quentin/models/ppo-terminal-p4-rcs-approach.zip --phase $phase `
+        --contract-version v2 --physics suspended --split contract --motor free --batch-size 20 `
+        --out "$out/phase-$phase.json"
+}
+```
+
+[Checkpoint des deux agents sur W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/artifacts/model/ppo-terminal-p4-rcs-approach/v0) · [Comparaison des cinq phases sur W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/quentin-reference-2m-rcs)
 
 ## Suivi des expériences dans W&B
 
@@ -56,16 +84,16 @@ Au relais à 2 m, le spécialiste commande aussi le RCS quand la phase le permet
 
 | Politique, pieds amortis | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
 |---|---:|---:|---:|---:|---:|
-| Relais à 2 m de référence | 100/100 | 100/100 | 100/100 | 98/100 | 97/100 |
+| Relais à 2 m avec le premier agent d’origine | 100/100 | 100/100 | 100/100 | 98/100 | 97/100 |
 | Stabilisation, graine 0 | 100/100 | 100/100 | 100/100 | 96/100 | 96/100 |
 
 | Phase 4 | Poses rigides → amorties | Écart médian au centre | Vitesse verticale au contact | Carburant à la pose |
 |---|---:|---:|---:|---:|
-| Relais à 2 m de référence | 98 → 97 | 1,031 → 0,978 m | 1,221 → 1,223 m/s | 15,82 → 15,57 kg |
+| Relais à 2 m avec le premier agent d’origine | 98 → 97 | 1,031 → 0,978 m | 1,221 → 1,223 m/s | 15,82 → 15,57 kg |
 | Stabilisation, graine 0 | 98 → 96 | 1,070 → 0,962 m | 1,303 → 1,335 m/s | 15,91 → 15,66 kg |
 
 En phase 4, les deux témoins rigides ont deux sorties de zone. Avec les pieds
-amortis, le relais de référence a trois sorties de zone et la stabilisation
+amortis, le relais avec le premier agent d’origine a trois sorties de zone et la stabilisation
 trois sorties de zone et un atterrissage dur. Les moyennes de carburant sont
 calculées sur les poses réussies. Les 12 rapports par graine et les graphiques
 sont disponibles dans le [projet W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl)
@@ -1139,7 +1167,7 @@ spécialisation. Les checkpoints ont été sélectionnés à 98 304, 131 072 et
 
 | Politique sur le contrat v2, pieds amortis | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Lot indépendant phase 4 |
 |---|---:|---:|---:|---:|---:|---:|
-| Relais à 2 m de référence | 100/100 | 100/100 | 100/100 | 98/100 | 97/100 | 57/60 |
+| Relais à 2 m avec le premier agent d’origine | 100/100 | 100/100 | 100/100 | 98/100 | 97/100 | 57/60 |
 | Relais à 2 m réentraîné | 100/100 | 100/100 | 96/100 | 93/100 | 90/100 | 58/60 |
 
 En phase 4 officielle, le nouveau relais gagne 30 poses par rapport à son
@@ -1147,9 +1175,55 @@ premier agent, dont 34 départs récupérés et 4 poses perdues. Parmi les 10
 échecs, 3 se terminent à l’eau, 3 par un atterrissage dur, 3 hors zone et
 1 par un crash. Le relais a été passé sur les 100 vols. Les 90 poses se font
 moteur coupé, avec 1,815 m d’écart médian au centre et 11,72 kg de carburant
-restant en moyenne. La référence obtient 0,978 m et 15,57 kg. Les deux relais
+restant en moyenne. Le relais avec le premier agent d’origine obtient 0,978 m et
+15,57 kg. Les deux relais
 restent distincts et les données de l’expérience sont dans
 `runs/grouped/reproduction-v2-suspension/`.
+
+##### Apprendre le RCS dès le début du vol
+
+Cette expérience réentraîne le premier agent d’origine du relais à 2 m.
+Le réseau conserve les 26 observations de PPO grouped et les poids
+des trois sorties de poussée et de tuyère. Les trois nouvelles sorties de couple
+RCS commencent à zéro. PPO affine ensuite tout le réseau en commande libre sur
+des vols complets de phase 2, avec le contrat v2 et les pieds amortis.
+La récompense reprend le potentiel de guidage grouped, avec un coût de 1 par kg
+consommé et un bonus de 8 à la pose moteur éteint.
+
+```powershell
+$vol = 'players/quentin/runs/full-flight-rcs-v2'
+New-Item -ItemType Directory -Force $vol | Out-Null
+uv run --locked --all-packages python -m rocket_quentin.ppo.train_full_flight_rcs players/quentin/models/ppo-terminal-p4.zip --out "$vol/p2-s0-1300k" --steps 1300000 --envs 8 --seed 0
+$agent = "$vol/p2-s0-1300k/best_model.zip"
+foreach ($phase in 2..4) {
+    uv run --locked --all-packages python -m rocket_quentin.ppo.terminal_experiment evaluate $agent `
+        --phase $phase --contract-version v2 --physics suspended --motor free --split contract `
+        --batch-size 20 --out "$vol/agent-p$phase.json"
+}
+```
+
+Le checkpoint est choisi uniquement sur les graines 5400–5439 de phase 2.
+On compare aussi les poids de fin d’entraînement sur les trois phases, et on
+mesure l’effet du RCS en rejouant le même checkpoint avec `--no-rcs`.
+L’option `--approach $agent` permet de reprendre le spécialiste d’origine
+à 2 m avec le premier agent réentraîné.
+
+La campagne W&B a terminé 1 302 528 décisions sur huit processus CPU.
+Le checkpoint classé premier en développement a été sauvegardé à 131 072 décisions.
+Chaque évaluation ci-dessous utilise les 100 graines 10000 à 10099.
+
+| Premier agent joué seul | Phase 2 | Phase 3 | Phase 4 |
+|---|---:|---:|---:|
+| Checkpoint retenu en développement | 97/100 | 93/100 | 92/100 |
+| Checkpoint à 1 302 528 décisions | 98/100 | 86/100 | 88/100 |
+
+En phase 4, les commandes RCS du checkpoint retenu valent en moyenne
+4,2 %, 3,0 % et 3,8 % des couples maximaux, en valeur absolue. Neutraliser
+les trois commandes conserve 92 poses sur 100. Deux départs changent de
+réussite vers échec et deux changent dans l’autre sens. Avec le spécialiste
+d’origine à 2 m, le premier agent ayant appris le RCS atteint 96/100,
+contre 97/100 pour le relais avec le premier agent d’origine. Les poids intermédiaires et finaux
+sont rattachés au [run d’entraînement W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/zanr29or).
 
 ##### Accélérer la simulation et les évaluations
 

@@ -5,7 +5,7 @@ import pytest
 from gymnasium.utils.env_checker import check_env
 from stable_baselines3 import PPO
 
-from rocket_hugo.simulation.marine_env import (
+from rocket_hugo.simulation.phase3_4_env import (
     DRAG_FACTOR,
     MAX_GUST_M_S,
     MAX_MEAN_WIND_M_S,

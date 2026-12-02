@@ -139,10 +139,10 @@ def test_waves_grow_with_difficulty():
         amplitudes[d] = env._waves[:, 0].copy()
     assert not amplitudes[0.0].any()
     np.testing.assert_allclose(amplitudes[0.5], amplitudes[1.0] / 2)
-    np.testing.assert_allclose(amplitudes[1.0], [0.5, np.radians(3), np.radians(3)])
+    np.testing.assert_allclose(amplitudes[1.0], [0.5, np.radians(2.1), np.radians(2.1)])
     assert full.at_difficulty(0.0).contract().wave_heave == 0.5  # l'évaluation garde les vraies vagues
     fixed = EnvConfig(phase=3, wave_curriculum=False).at_difficulty(0.0)
-    assert fixed.wave_heave == 0.5 and fixed.wave_tilt_deg == 3.0  # mesure de départ (campagne phase3)
+    assert fixed.wave_heave == 0.5 and fixed.wave_tilt_deg == 2.1  # vagues du contrat dès le départ
 
 
 def test_curriculum_can_start_at_the_contract_level():

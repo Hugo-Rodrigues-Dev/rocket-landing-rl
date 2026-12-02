@@ -21,11 +21,11 @@ def deck_state(env):
 
 
 def test_waves_follow_the_contract():
-    """± 0,5 m en 8 s, ± 3° en roulis et en tangage (périodes de 6 à 10 s), phases au hasard."""
+    """± 0,5 m en 8 s, ± 2,1° en roulis et en tangage (3° au plus, périodes de 6 à 10 s), phases au hasard."""
     env = RocketLandingEnv(EnvConfig(phase=3))
     env.reset(seed=1)
     amplitude, omega, _ = env._waves.T
-    assert amplitude == pytest.approx([0.5, math.radians(3), math.radians(3)])
+    assert amplitude == pytest.approx([0.5, math.radians(2.1), math.radians(2.1)])
     assert 2 * np.pi / omega[0] == pytest.approx(8.0)
     assert all(6.0 <= 2 * np.pi / w <= 10.0 for w in omega[1:])
 
@@ -38,7 +38,7 @@ def test_waves_follow_the_contract():
         heights.append(height - DECK_TOP_Z)
         tilts.append(tilt)
     assert max(heights) == pytest.approx(0.5, abs=0.02) and min(heights) == pytest.approx(-0.5, abs=0.02)
-    assert max(tilts) <= math.degrees(math.hypot(math.radians(3), math.radians(3))) + 0.1  # roulis et tangage
+    assert max(tilts) <= 3.0 + 0.05  # roulis et tangage combinés : 3° au plus (contrat)
     assert max(tilts) > 2.5
 
 

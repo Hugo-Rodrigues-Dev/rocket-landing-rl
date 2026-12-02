@@ -82,7 +82,7 @@ class EnvConfig:
     # roulis et en tangage ; mouvements sinusoïdaux, phases tirées au hasard à chaque épisode.
     wave_heave: float = 0.5  # m, amplitude verticale
     wave_heave_period: float = 8.0  # s
-    wave_tilt_deg: float = 3.0  # amplitude en roulis et en tangage
+    wave_tilt_deg: float = 2.1  # amplitude en roulis et en tangage : 3° au plus en combinant (contrat, PR #8)
     wave_tilt_period: tuple[float, float] = (6.0, 10.0)  # s, tirée au hasard pour chaque axe
     # Curriculum (choix de l'agent) : l'amplitude des vagues grandit avec la difficulté, de 0 au
     # départ facile jusqu'au contrat. Sans cela, PPO restait bloqué au niveau 0,2-0,3 : à quelques

@@ -7,10 +7,10 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 import torch
+import wandb
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNormalize
 
-import wandb
 from rocket_quentin.common.env import CURRICULUM_POWER, EASY_START, OBSERVATION_SIZES, RocketLandingEnv
 from rocket_quentin.common.evaluation import (
     COMPARISON_SEEDS,

@@ -25,15 +25,31 @@ def add_suspension(spec):
         arm.fromto[5] += 0.6
         slider = rocket.add_body(name=f"{name}_slider", pos=foot_pos)
         slider.add_joint(
-            name=f"{name}_suspension", type=mujoco.mjtJoint.mjJNT_SLIDE, axis=(0, 0, -1),
-            limited=True, range=(-0.3, 0), stiffness=35_000, springref=0.02, damping=6000, armature=1,
+            name=f"{name}_suspension",
+            type=mujoco.mjtJoint.mjJNT_SLIDE,
+            axis=(0, 0, -1),
+            limited=True,
+            range=(-0.3, 0),
+            stiffness=35_000,
+            springref=0.02,
+            damping=6000,
+            armature=1,
         )
         slider.add_geom(
-            type=mujoco.mjtGeom.mjGEOM_CAPSULE, fromto=(0, 0, 0, 0, 0, 0.6), size=(0.06, 0, 0),
-            mass=3, contype=0, conaffinity=0, rgba=color,
+            type=mujoco.mjtGeom.mjGEOM_CAPSULE,
+            fromto=(0, 0, 0, 0, 0, 0.6),
+            size=(0.06, 0, 0),
+            mass=3,
+            contype=0,
+            conaffinity=0,
+            rgba=color,
         )
         slider.add_geom(
-            name=name, type=mujoco.mjtGeom.mjGEOM_SPHERE, size=(radius, 0, 0), mass=5, rgba=color,
+            name=name,
+            type=mujoco.mjtGeom.mjGEOM_SPHERE,
+            size=(radius, 0, 0),
+            mass=5,
+            rgba=color,
         )
 
 
@@ -41,8 +57,10 @@ class ContractV2TerminalEnv(TerminalEnv):
     rcs_phase = 2
     initial_fuel_kg = 50.0
 
-    def __init__(self, phase, *, suspension=False, **kwargs):
+    def __init__(self, phase, *, suspension=False, use_rcs=True, **kwargs):
         self.suspension = suspension
+        if not use_rcs:
+            self.rcs_phase = 5
         super().__init__(phase, **kwargs)
         if self._waves is not None:
             tilt = radians(V2_WAVE_TILT_DEG)

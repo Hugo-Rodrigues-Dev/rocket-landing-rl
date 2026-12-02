@@ -9,10 +9,10 @@ from statistics import mean, median
 
 import numpy as np
 import torch
+import wandb
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import BaseCallback
 
-import wandb
 from rocket_quentin.common.env import ACTION_SIZES, OBSERVATION_SIZES
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS
 from rocket_quentin.residual.phase0 import DEVELOPMENT_SEEDS, ResidualPhase0
@@ -296,7 +296,10 @@ def main() -> None:
         if args.out:
             save_report(args.out, report)
         track_evaluation(
-            f"residual-{args.algo}-p{args.phase}-{args.split}", report, algorithm=args.algo, mode=args.wandb,
+            f"residual-{args.algo}-p{args.phase}-{args.split}",
+            report,
+            algorithm=args.algo,
+            mode=args.wandb,
             config={key: report[key] for key in ("phase", "policy_phase", "split", "model", "direct_share")},
             out=args.out,
         )

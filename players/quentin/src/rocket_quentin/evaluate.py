@@ -86,10 +86,19 @@ def main() -> None:
         print(dumps(result, indent=2))
         split = "development" if args.development or args.development_level is not None else "contract"
         track_evaluation(
-            f"{algorithm}-p{args.phase}-{split}", result, algorithm=algorithm, mode=args.wandb,
-            config={"phase": args.phase, "split": split, "model": model, "altitude_only": args.altitude_only,
-                    "difficulty": args.development_level, "pulse_throttle": args.pulse_throttle,
-                    "wave_approach": args.wave_approach},
+            f"{algorithm}-p{args.phase}-{split}",
+            result,
+            algorithm=algorithm,
+            mode=args.wandb,
+            config={
+                "phase": args.phase,
+                "split": split,
+                "model": model,
+                "altitude_only": args.altitude_only,
+                "difficulty": args.development_level,
+                "pulse_throttle": args.pulse_throttle,
+                "wave_approach": args.wave_approach,
+            },
         )
 
     if args.run_dir is None and args.model is None:

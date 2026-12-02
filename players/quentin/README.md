@@ -1101,6 +1101,56 @@ uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate "$root
 uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate "$root/p4-rcs-2-g1/best_model.zip" --approach $approach --phase 4 --split contract --out "$root/resultat-p4.json"
 ```
 
+##### Refaire l’entraînement du relais à 2 m avec le contrat v2
+
+Pour le premier agent, repartir du PPO grouped de Mathis en phase 0, sur la
+scène Quentin avec les pieds amortis. Le curriculum, la récompense, quatre
+environnements CPU, la graine 0, le budget de 1 500 000 décisions et la sélection
+toutes les 25 000 décisions reprennent la campagne d’origine.
+
+```powershell
+$repro = 'players/quentin/runs/grouped/reproduction-v2-suspension'
+New-Item -ItemType Directory -Force $repro | Out-Null
+uv run --locked python -m rocket_quentin.ppo.train_grouped train --scene quentin-v2-suspended --seed 0 --steps 1500000 --envs 4 --out "$repro/approach-v2-suspended-s0"
+$approach = "$repro/approach-v2-suspended-s0/best_model.zip"
+uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate $approach --phase 4 --contract-version v2 --physics suspended --split contract --motor free --out "$repro/approche-p4.json"
+```
+
+Si le premier agent en commande libre obtient au moins 99 poses sur 100 en
+phase 4, la campagne s’arrête ici. Sinon, analyser les issues du rapport par vol
+et refaire les deux banques d’états avec le premier agent nouvellement entraîné.
+Dans les commandes de profilage et d’entraînement terminal ci-dessus, passer
+`--contract-v2-suspension`. Garder les graines 6300–6427 et 6600–6759 pour la
+collecte et les graines 5100–5139 pour la sélection. Reprendre le spécialiste
+libre initial à 0,8 m (graine 0, 98 304 décisions), son affinage à 2 m
+(graine 0, 163 840 décisions), puis le transfert avec RCS
+(graine 1, 98 304 décisions). Utiliser `--eval-batch-size 1` pour retrouver
+le mode de sélection historique. Le RCS reste à zéro aux deux premiers stades et
+est appris au dernier, comme dans la campagne d’origine. Pour l’évaluation
+finale du relais, passer `--contract-version v2 --physics suspended --motor free`.
+
+La campagne complète a retenu le premier agent à 1 300 000 décisions.
+En phase 4, il obtient 60 poses sur les 100 départs officiels en commande libre
+et 66 avec coupure automatique. Les deux modes comptent 30 atterrissages durs.
+Dans la banque indépendante de phase 4, les 57 vols ratés en commande libre ont
+tous franchi les 2 m avant le contact. Le seuil d’arrêt a déclenché la
+spécialisation. Les checkpoints ont été sélectionnés à 98 304, 131 072 et
+32 768 décisions pour les trois étapes terminales, sur les sondes de développement.
+
+| Politique sur le contrat v2, pieds amortis | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Lot indépendant phase 4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Relais à 2 m de référence | 100/100 | 100/100 | 100/100 | 98/100 | 97/100 | 57/60 |
+| Relais à 2 m réentraîné | 100/100 | 100/100 | 96/100 | 93/100 | 90/100 | 58/60 |
+
+En phase 4 officielle, le nouveau relais gagne 30 poses par rapport à son
+premier agent, dont 34 départs récupérés et 4 poses perdues. Parmi les 10
+échecs, 3 se terminent à l’eau, 3 par un atterrissage dur, 3 hors zone et
+1 par un crash. Le relais a été passé sur les 100 vols. Les 90 poses se font
+moteur coupé, avec 1,815 m d’écart médian au centre et 11,72 kg de carburant
+restant en moyenne. La référence obtient 0,978 m et 15,57 kg. Les deux relais
+restent distincts et les données de l’expérience sont dans
+`runs/grouped/reproduction-v2-suspension/`.
+
 ##### Accélérer la simulation et les évaluations
 
 Deux optimisations de la branche de Mathis ont été adaptées au

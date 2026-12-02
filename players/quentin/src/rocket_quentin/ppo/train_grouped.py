@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from functools import partial
 from pathlib import Path
 
 import torch
@@ -20,14 +21,19 @@ from rocket_quentin.ppo.grouped_env import GroupedEnv
 from rocket_quentin.ppo.grouped_evaluation import evaluate
 from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
 
-SCENES = {"quentin": GroupedEnv, "mathis": RocketLandingEnv}
+SCENES = {
+    "quentin": GroupedEnv,
+    "mathis": RocketLandingEnv,
+    "quentin-v2-suspended": partial(GroupedEnv, suspension=True),
+}
 CHECKPOINT_INTERVAL = 25_000
 
 
 def score(model, scene):
     return {
         f"phase{phase}": evaluate(
-            lambda obs: model.predict(obs, deterministic=True)[0], EnvConfig(phase=phase),
+            lambda obs: model.predict(obs, deterministic=True)[0],
+            EnvConfig(phase=phase),
             env_factory=scene,
         )
         for phase in (0, 1)
@@ -38,10 +44,18 @@ def train(args):
     args.out.mkdir(parents=True)
     config = EnvConfig(phase=0)
     scene = SCENES[args.scene]
+    protocol = "contract-v2" if args.scene == "quentin-v2-suspended" else "pre-contract-v2"
     info = RunInfo(
         name=args.out.name,
         run_dir=args.out.resolve(),
-        params={"phase": 0, "steps": args.steps, "seed": args.seed, "n_envs": args.envs, "scene": args.scene},
+        params={
+            "phase": 0,
+            "steps": args.steps,
+            "seed": args.seed,
+            "n_envs": args.envs,
+            "scene": args.scene,
+            "simulator_protocol": protocol,
+        },
         group="quentin",
         tags=["phase0", "ppo", "grouped", args.scene],
     )
@@ -60,12 +74,19 @@ def train(args):
         eval_env.seed(args.seed + 1000)
 
         model = make_model("ppo", train_env, config.gamma, args.seed, "grouped", 0.005, "cpu")
-        model.set_logger(Logger(folder=None, output_formats=[HumanOutputFormat(sys.stdout), *(
-            tracker.writer() for tracker in trackers
-        )]))
+        model.set_logger(
+            Logger(
+                folder=None,
+                output_formats=[HumanOutputFormat(sys.stdout), *(tracker.writer() for tracker in trackers)],
+            )
+        )
         checkpoint = EvalCallback(
-            eval_env, n_eval_episodes=20, eval_freq=max(CHECKPOINT_INTERVAL // args.envs, 1),
-            best_model_save_path=str(args.out), deterministic=True, verbose=0,
+            eval_env,
+            n_eval_episodes=20,
+            eval_freq=max(CHECKPOINT_INTERVAL // args.envs, 1),
+            best_model_save_path=str(args.out),
+            deterministic=True,
+            verbose=0,
         )
         model.learn(args.steps, callback=[CurriculumCallback(), checkpoint])
         final_path = args.out / "final.zip"
@@ -74,8 +95,12 @@ def train(args):
         selected = best_path if best_path.exists() else final_path
         best = PPO.load(selected, device="cpu")
         result = {
-            "scene": args.scene, "seed": args.seed, "trained_steps": model.num_timesteps,
-            "evaluated_steps": best.num_timesteps, "checkpoint": selected.name, **score(best, scene),
+            "scene": args.scene,
+            "seed": args.seed,
+            "trained_steps": model.num_timesteps,
+            "evaluated_steps": best.num_timesteps,
+            "checkpoint": selected.name,
+            **score(best, scene),
         }
         write_result(result, args.out / "evaluation.json")
         metrics = {
@@ -129,13 +154,19 @@ def main():
     else:
         model = PPO.load(args.model, device="cpu")
         result = {
-            "scene": args.scene, "seed": model.seed, "evaluated_steps": model.num_timesteps,
+            "scene": args.scene,
+            "seed": model.seed,
+            "evaluated_steps": model.num_timesteps,
             **score(model, SCENES[args.scene]),
         }
         write_result(result, args.out)
         track_evaluation(
-            f"{args.model.stem}-grouped-evaluation", result, algorithm="ppo", mode=args.wandb,
-            config={"model": str(args.model), "scene": args.scene, "phases": [0, 1]}, out=args.out,
+            f"{args.model.stem}-grouped-evaluation",
+            result,
+            algorithm="ppo",
+            mode=args.wandb,
+            config={"model": str(args.model), "scene": args.scene, "phases": [0, 1]},
+            out=args.out,
         )
 
 

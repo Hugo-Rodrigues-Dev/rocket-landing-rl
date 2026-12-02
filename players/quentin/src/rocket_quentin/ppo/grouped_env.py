@@ -1,5 +1,6 @@
 """Applique le protocole de Mathis à la géométrie et aux masses de Quentin."""
 
+from dataclasses import replace
 from typing import override
 
 import mujoco
@@ -9,6 +10,7 @@ from rocket_mathis.config import EnvConfig
 from rocket_mathis.env import BASE_DEPTH, DECK_HALF, RocketLandingEnv
 from rocket_mathis.scene import DECK_TOP_Z, FEET
 from rocket_quentin.common.env import LEG_NAMES, SCENE_PATH
+from rocket_quentin.ppo.contract_v2_env import add_suspension
 
 SCENE = SCENE_PATH.with_name("scene_ppo_grouped.xml")
 
@@ -16,36 +18,58 @@ SCENE = SCENE_PATH.with_name("scene_ppo_grouped.xml")
 class GroupedEnv(RocketLandingEnv):
     """Réutilise la dynamique de décision, le reset et la récompense de Mathis."""
 
-    def __init__(self, config: EnvConfig | None = None, *, render_mode: str | None = None):
+    def __init__(
+        self,
+        config: EnvConfig | None = None,
+        *,
+        render_mode: str | None = None,
+        suspension: bool = False,
+    ):
         if config is not None and config.phase not in (0, 1):
             raise ValueError("Le protocole PPO grouped couvre les phases 0 et 1.")
+        self.suspension = suspension
         super().__init__(config, render_mode=render_mode)
+        if self.suspension:
+            self._hull = np.array([self.model.geom("hull").id])
 
     @override
     def _initialize_simulation(self):
         spec = mujoco.MjSpec.from_file(str(SCENE))
+        leg = spec.geom(LEG_NAMES[0])
+        self._base_depth = float(-min(leg.fromto[2], leg.fromto[5]) + leg.size[0])
+        if self.suspension:
+            add_suspension(spec)
         rocket = spec.body("rocket")
         rocket.name = "fusee"
         spec.site("nozzle").name = "moteur"
         for name, foot in zip(LEG_NAMES, FEET, strict=True):
             spec.geom(name).name = foot
 
-        # Les capsules sont symétriques en hauteur et ont les mêmes rayon et longueur.
-        leg = spec.geom(FEET[0])
-        self._base_depth = float(-min(leg.fromto[2], leg.fromto[5]) + leg.size[0])
         rocket.add_site(name="base", pos=[0, 0, -self._base_depth], size=[0.01, 0, 0])
 
         # Les éléments d'affichage du moteur sont sans masse ni collision.
         rocket.add_geom(
-            name="tuyere", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[0.1, 0.15, 0],
-            mass=0, contype=0, conaffinity=0, rgba=[0.18, 0.18, 0.18, 1],
+            name="tuyere",
+            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+            size=[0.1, 0.15, 0],
+            mass=0,
+            contype=0,
+            conaffinity=0,
+            rgba=[0.18, 0.18, 0.18, 1],
         )
         rocket.add_geom(
-            name="flamme", type=mujoco.mjtGeom.mjGEOM_CAPSULE, size=[0.25, 0.5, 0],
-            mass=0, contype=0, conaffinity=0, rgba=[1, 0.55, 0.12, 0],
+            name="flamme",
+            type=mujoco.mjtGeom.mjGEOM_CAPSULE,
+            size=[0.25, 0.5, 0],
+            mass=0,
+            contype=0,
+            conaffinity=0,
+            rgba=[1, 0.55, 0.12, 0],
         )
         spec.worldbody.add_camera(
-            name="suivi", mode=mujoco.mjtCamLight.mjCAMLIGHT_TARGETBODY, targetbody="fusee",
+            name="suivi",
+            mode=mujoco.mjtCamLight.mjCAMLIGHT_TARGETBODY,
+            targetbody="fusee",
             pos=[-18, -18, 10],
         )
         model = spec.compile()
@@ -63,6 +87,15 @@ class GroupedEnv(RocketLandingEnv):
         state = self._measure()
         self._phi = self._potential(state)
         return self._get_obs(state)
+
+    @override
+    def _outcome(self, events, state):
+        if self.suspension and state.feet.all():
+            mujoco.mj_fwdPosition(self.model, self.data)
+            feet, crash, water = self._contacts()
+            state = replace(state, feet=feet)
+            events = {"crash": events["crash"] or crash, "water": events["water"] or water}
+        return super()._outcome(events, state)
 
     @override
     def _feet_on_deck(self):

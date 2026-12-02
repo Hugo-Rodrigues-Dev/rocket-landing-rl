@@ -41,8 +41,12 @@ class RocketLandingEnv(gym.Env):
     initial_fuel_kg = INITIAL_FUEL_KG
 
     def __init__(
-        self, start_difficulty: float = 1.0, *, altitude_only: bool = False,
-        phase: int = 0, decision_interval: float = DECISION_INTERVAL,
+        self,
+        start_difficulty: float = 1.0,
+        *,
+        altitude_only: bool = False,
+        phase: int = 0,
+        decision_interval: float = DECISION_INTERVAL,
     ):
         if phase not in range(len(OBSERVATION_SIZES)):
             raise ValueError("Les phases disponibles vont de 0 à 4.")

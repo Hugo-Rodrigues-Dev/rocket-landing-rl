@@ -18,25 +18,31 @@ from rocket_mathis.sim.scene import DECK_HALF
 def contact_penalty(config: EnvConfig, s: State, deck_relative) -> float:
     """Terme de Φ près du pont : de travers, en rotation ou en glissant par rapport au pont.
     `deck_relative()` rend (inclinaison, rotation) par rapport au pont, calculé seulement si utile."""
-    c = config
-    ramp = min(max(1.0 - s.rel_pos[2] / c.ref_contact_height, 0.0), 1.0)
+    r = config.reward
+    ramp = min(max(1.0 - s.rel_pos[2] / config.guidance.contact_height, 0.0), 1.0)
     if ramp == 0.0:
         return 0.0
     tilt, omega = deck_relative()
-    return ramp * (c.w_deck_tilt * tilt + c.w_deck_omega * omega + c.w_drift * math.hypot(*s.rel_vel[:2]))
+    return ramp * (r.w_deck_tilt * tilt + r.w_deck_omega * omega + r.w_drift * math.hypot(*s.rel_vel[:2]))
+
+
+def has_contact_terms(config: EnvConfig) -> bool:
+    r = config.reward
+    return bool(r.w_deck_tilt or r.w_deck_omega or r.w_drift)
 
 
 def potential(config: EnvConfig, s: State, deck_relative) -> float:
-    c = config
+    """Φ(s) : plus l'état est loin du champ de référence et du pont, plus Φ est bas."""
+    r = config.reward
     return (
         -(
-            c.w_vel * np.linalg.norm(s.rel_vel - s.v_ref)
-            + c.w_pos * np.linalg.norm(s.rel_pos)
-            + c.w_tilt * s.tilt
-            + c.w_omega * np.linalg.norm(s.angular_velocity)
+            r.w_vel * np.linalg.norm(s.rel_vel - s.v_ref)
+            + r.w_pos * np.linalg.norm(s.rel_pos)
+            + r.w_tilt * s.tilt
+            + r.w_omega * np.linalg.norm(s.angular_velocity)
         )
-        + c.w_feet * s.feet.sum()
-        - (contact_penalty(c, s, deck_relative) if c.w_deck_tilt or c.w_deck_omega or c.w_drift else 0.0)
+        + r.w_feet * s.feet.sum()
+        - (contact_penalty(config, s, deck_relative) if has_contact_terms(config) else 0.0)
     )
 
 
@@ -51,13 +57,14 @@ def touch_quality(impact: dict) -> float:
 
 
 def final_reward(config: EnvConfig, outcome: str | None, s: State, impact: dict) -> float:
-    c = config
+    """R_fin : posée (plus un bonus de précision), atterrissage dur (selon la vitesse), autre échec."""
+    r = config.reward
     if outcome == "landed":
         distance = math.hypot(*s.rel_pos[:2])
-        return c.landed_reward + c.precision_bonus * max(0.0, 1.0 - distance / DECK_HALF)
+        return r.landed_reward + r.precision_bonus * max(0.0, 1.0 - distance / DECK_HALF)
     if outcome == "hard_landing":
-        excess = -impact["impact_speed"] - c.hard_landing_speed
-        return max(c.failure_reward, c.hard_landing_reward + c.hard_landing_slope * excess)
+        excess = -impact["impact_speed"] - config.end.hard_landing_speed
+        return max(r.failure_reward, r.hard_landing_reward + r.hard_landing_slope * excess)
     if outcome is not None:
-        return c.failure_reward
+        return r.failure_reward
     return 0.0

@@ -46,19 +46,19 @@ class Barge:
         c = config
         self.velocity = np.zeros(2)  # barge au centre (qpos des glissières à 0)
         if c.has_drift:
-            std = c.barge_sigma / np.sqrt(2 * c.barge_theta)  # loi stationnaire du processus
-            self.velocity = clip_norm(rng.normal(0, std, size=2), c.barge_max_speed)
+            std = c.barge.sigma / np.sqrt(2 * c.barge.theta)  # loi stationnaire du processus
+            self.velocity = clip_norm(rng.normal(0, std, size=2), c.barge.max_speed)
         self.target = self.velocity.copy()
         qvel[self.drift_dofs] = self.velocity
         self.waves[:] = 0.0
         self.deck_margin = 0.0
         if c.has_waves:
-            tilt = np.radians(c.wave_tilt_deg)
-            periods = [c.wave_heave_period, *rng.uniform(*c.wave_tilt_period, size=2)]
-            self.waves[:, 0] = (c.wave_heave, tilt, tilt)
+            tilt = np.radians(c.waves.tilt_deg)
+            periods = [c.waves.heave_period, *rng.uniform(*c.waves.tilt_period, size=2)]
+            self.waves[:, 0] = (c.waves.heave, tilt, tilt)
             self.waves[:, 1] = 2 * np.pi / np.array(periods)
             self.waves[:, 2] = rng.uniform(0, 2 * np.pi, size=3)
-            self.deck_margin = c.wave_heave + DECK_HALF * math.sqrt(2) * math.sin(tilt)  # coin du pont
+            self.deck_margin = c.waves.heave + DECK_HALF * math.sqrt(2) * math.sin(tilt)  # coin du pont
         qpos[self.wave_qpos], qvel[self.wave_dofs], _ = self.wave_motion(0.0)
 
     @property
@@ -73,8 +73,8 @@ class Barge:
         c = config
         if c.has_drift:
             noise = rng.normal(size=2)
-            v = self.target - c.barge_theta * self.target * dt + c.barge_sigma * np.sqrt(dt) * noise
-            self.target = clip_norm(v, c.barge_max_speed)
+            v = self.target - c.barge.theta * self.target * dt + c.barge.sigma * np.sqrt(dt) * noise
+            self.target = clip_norm(v, c.barge.max_speed)
 
     def wave_motion(self, t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Position, vitesse et accélération des vagues (montée, roulis, tangage) à t."""
@@ -102,7 +102,7 @@ class Barge:
         1 m sous le pivot du roulis et du tangage, la faire basculer la pousse aussi sur le côté.
         Axe par axe, le tangage suivait la vague à 4 % près seulement.
         """
-        dv = clip_norm(self.target - self.velocity, config.barge_max_accel * dt)
+        dv = clip_norm(self.target - self.velocity, config.barge.max_accel * dt)
         data.qvel[self.drift_dofs] = self.velocity
         self.velocity = self.velocity + dv
         position, velocity, acceleration = self.wave_motion(data.time + dt / 2)

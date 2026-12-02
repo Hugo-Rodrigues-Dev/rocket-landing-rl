@@ -16,7 +16,7 @@ def uniform_disk(rng: np.random.Generator, radius: float) -> np.ndarray:
 def sample_start(config: EnvConfig, rng: np.random.Generator, qpos: np.ndarray, qvel: np.ndarray) -> None:
     """Écrit la pose et la vitesse de départ de la fusée dans qpos[:7] et qvel[:6]."""
     c = config
-    tilt = np.radians(rng.uniform(0, c.max_tilt_deg))
+    tilt = np.radians(rng.uniform(0, c.start.max_tilt_deg))
     heading, roll = rng.uniform(0, 2 * np.pi, size=2)
     q_roll = np.array([np.cos(roll / 2), 0, 0, np.sin(roll / 2)])
     axis = np.array([np.cos(heading), np.sin(heading), 0.0])
@@ -27,11 +27,11 @@ def sample_start(config: EnvConfig, rng: np.random.Generator, qpos: np.ndarray, 
     mujoco.mju_quat2Mat(rot, quat)
 
     base = np.zeros(3)
-    base[:2] = uniform_disk(rng, c.offset_radius)
-    base[2] = DECK_TOP_Z + rng.uniform(*c.altitude)
+    base[:2] = uniform_disk(rng, c.start.offset_radius)
+    base[2] = DECK_TOP_Z + rng.uniform(*c.start.altitude)
     qpos[:3] = base + rot.reshape(3, 3)[:, 2] * BASE_DEPTH
     qpos[3:7] = quat
 
-    qvel[:2] = uniform_disk(rng, c.horizontal_speed)
-    qvel[2] = rng.uniform(*c.vertical_speed)
-    qvel[3:5] = rng.uniform(-c.max_angular_speed, c.max_angular_speed, size=2)
+    qvel[:2] = uniform_disk(rng, c.start.horizontal_speed)
+    qvel[2] = rng.uniform(*c.start.vertical_speed)
+    qvel[3:5] = rng.uniform(-c.start.max_angular_speed, c.start.max_angular_speed, size=2)

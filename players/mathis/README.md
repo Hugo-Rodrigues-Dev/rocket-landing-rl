@@ -121,7 +121,9 @@ Dépendances à sens unique : `sim` → `env` → `control`, `rl` → `evaluatio
 | [`viz/`](src/rocket_mathis/viz) | GIF, visualisation en direct, captures du journal |
 | [`scripts/windows/`](scripts/windows) | lancer et suivre les campagnes sur le PC d'entraînement |
 
-Pour ajouter : un contrôleur → `control/` et une entrée dans `POLICIES` ; une suite → une entrée dans `experiments/suites.py` ; une phase → un réglage `has_…` dans `EnvConfig` et, si besoin, un module dans `sim/`.
+**Réglages.** `EnvConfig` regroupe la tâche du contrat (`start`, `barge`, `fuel`, `waves`, `end`, couples des RCS) et les choix de l'agent (`guidance`, `reward`, fréquence, repère, phase des RCS) ; `contract()` garde les seconds et remet la première. En ligne de commande, `--set fuel.mass=80` ou `--set w_fuel=2` (un nom unique suffit ; les anciens noms à plat comme `fuel_mass` restent acceptés). Les PD ont leurs réglages en dataclasses (`PDGains`, `BurnSettings`, `AttitudeSettings`), l'entraînement aussi (`TrainConfig`, lancé par `Training(config).run()`), et les algorithmes sont dans un registre (`ALGORITHMS`).
+
+Pour ajouter : un contrôleur → `control/` et une entrée dans `POLICIES` ; un algorithme → une entrée dans `ALGORITHMS` ; une suite → une entrée dans `experiments/suites.py` ; une phase → un groupe ou un réglage `has_…` dans `EnvConfig` et, si besoin, un module dans `sim/` (par exemple `WindConfig` et `sim/wind.py` pour la phase 4).
 
 **Non-régression.** Un remaniement du code ne doit rien changer aux vols : `experiments/regression.py` rejoue 320 vols de référence (PD et PPO, phases 0 à 3) et les compare au bit près.
 

@@ -36,7 +36,7 @@ def test_failure_is_penalized(env):
 
 def test_shaping_telescopes(env):
     """Σ γ^t · guidage = γ^T·Φ(s_T) − Φ(s0) : seul compte l'état de fin, pas le chemin."""
-    gamma = env.config.gamma
+    gamma = env.config.reward.gamma
     pd = PDController()
     obs, _ = env.reset(seed=4)
     phi0 = env._phi  # Φ(s0)
@@ -83,7 +83,7 @@ def test_shaping_follows_reference_velocity(env):
 
 def test_config_overrides():
     c = EnvConfig().with_overrides(["gamma=0.99", "altitude=10,20", "phase=1"])
-    assert (c.gamma, c.altitude, c.phase) == (0.99, (10.0, 20.0), 1)
+    assert (c.reward.gamma, c.start.altitude, c.phase) == (0.99, (10.0, 20.0), 1)
     with pytest.raises(KeyError):
         EnvConfig().with_overrides(["inconnu=1"])
     with pytest.raises(ValueError):
@@ -94,8 +94,11 @@ def test_contract_keeps_task_and_agent_choices():
     """L'évaluation finale garde la tâche du contrat et les seuls choix de l'agent."""
     c = EnvConfig(phase=1).with_overrides(["gamma=0.99", "w_vel=0", "altitude=5,10", "max_time=60"])
     contract = c.contract()
-    assert (contract.gamma, contract.w_vel, contract.phase) == (0.99, 0.0, 1)
-    assert contract.altitude == EnvConfig().altitude and contract.max_time == EnvConfig().max_time
+    assert (contract.reward.gamma, contract.reward.w_vel, contract.phase) == (0.99, 0.0, 1)
+    assert (
+        contract.start.altitude == EnvConfig().start.altitude
+        and contract.end.max_time == EnvConfig().end.max_time
+    )
 
 
 def test_approach_cone_slows_descent_off_axis():
@@ -123,7 +126,7 @@ def test_braking_profile_only_from_phase_2():
 
 def test_pd_lands_in_phase_2_with_fuel_left():
     """Le PD à impulsions se pose avec 80 kg (contrat actuel) : l'environnement est faisable."""
-    config = EnvConfig(phase=2, fuel_mass=80.0)
+    config = EnvConfig(phase=2).with_overrides(["fuel.mass=80"])
     pd = evaluate(PDController(config), config, range(10))
     assert pd["success_rate"] >= 0.9
     assert pd["fuel_remaining_mean_kg"] > 10.0

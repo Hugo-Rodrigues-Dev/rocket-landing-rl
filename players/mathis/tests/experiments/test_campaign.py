@@ -48,7 +48,7 @@ def test_phase2_suite_compares_fuel_costs():
     assert [r.name for r in runs] == [f"phase2-carburant-{w}-s0" for w in ("0", "0.5", "1", "2")]
     command = runs[2].command(3)
     assert command[command.index("--phase") + 1] == "2"
-    assert command[-2:] == ["--set", "w_fuel=1.0"]
+    assert command[-2:] == ["--set", "reward.w_fuel=1.0"]
     with system.keep_awake():  # ne plante pas, quel que soit le système
         pass
 
@@ -74,8 +74,8 @@ def test_phase3_waves_suite_uses_the_wave_curriculum():
 
     runs = runner.plan("phase3-vagues", None, 1.0)
     assert [r.name for r in runs] == [f"phase3-vagues-vagues-s{s}" for s in range(4)]
-    assert "wave_curriculum=false" not in runs[0].command(8)
-    assert "wave_curriculum=false" in runner.plan("phase3", None, 1.0)[0].command(8)
+    assert "waves.curriculum=false" not in runs[0].command(8)
+    assert "waves.curriculum=false" in runner.plan("phase3", None, 1.0)[0].command(8)
 
 
 def test_transfer_suites_start_from_the_phase2_model():

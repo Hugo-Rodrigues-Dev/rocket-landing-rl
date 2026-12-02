@@ -62,7 +62,7 @@ class SingleBurnController(Controller):
         self._lit = self.engine_on(o, mass, height, speed, az)
         if not self._lit:
             return self.command(o, f, 0.0, mass)
-        minimum = self.config.min_throttle * T_MAX if self.config.has_fuel else 0.0
+        minimum = self.config.fuel.min_throttle * T_MAX if self.config.has_fuel else 0.0
         thrust = float(np.clip(mass * f @ o["z_axis"], minimum, T_MAX))
         return self.command(o, f, thrust, mass)
 
@@ -82,7 +82,7 @@ class SingleBurnController(Controller):
         # s'arrêterait au-dessus du pont
         lateral = (
             burn_time <= self.lateral_time(o["position"][:2], o["velocity"][:2])
-            and throttle >= c.min_throttle + 0.02
+            and throttle >= c.fuel.min_throttle + 0.02
         )
         return vertical or lateral
 

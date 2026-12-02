@@ -55,7 +55,7 @@ class Controller:
     def mass(self, o: dict) -> float:
         """Masse actuelle : à vide, plus le carburant restant (phase 2)."""
         c = self.config
-        return MASS + (o["fuel"][0] * c.fuel_mass if c.has_fuel else 0.0)
+        return MASS + (o["fuel"][0] * c.fuel.mass if c.has_fuel else 0.0)
 
     def off(self) -> np.ndarray:
         """Tout coupé (après le contact)."""
@@ -103,4 +103,4 @@ class Controller:
             return 2 * thrust / T_MAX - 1
         if thrust <= 0.0:
             return -1.0
-        return (thrust / T_MAX - c.min_throttle) / (1 - c.min_throttle)
+        return (thrust / T_MAX - c.fuel.min_throttle) / (1 - c.fuel.min_throttle)

@@ -147,7 +147,7 @@ class Training:
             f"modifs {list(c.overrides) or 'aucune'}",
             flush=True,
         )
-        model = make_model(c.algo, env, c.env.gamma, c.seed, c.arch, c.ent_coef, self.device)
+        model = make_model(c.algo, env, c.env.reward.gamma, c.seed, c.arch, c.ent_coef, self.device)
         if c.init:  # transfert : les entrées nouvelles pour ce modèle partent de poids nuls
             widened = transfer_weights(type(model).load(c.init, device=self.device).policy, model.policy)
             print(

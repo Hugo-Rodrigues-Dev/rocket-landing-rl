@@ -154,7 +154,7 @@ def test_command_line_fills_the_train_config():
         + ["--init", "m.zip", "--critic-warmup", "100", "--no-curriculum", "--steps", "500"]
     )
     assert isinstance(c, TrainConfig)
-    assert c.env.phase == 3 and c.env.w_touch == 15 and c.overrides == ("w_touch=15",)
+    assert c.env.phase == 3 and c.env.reward.w_touch == 15 and c.overrides == ("w_touch=15",)
     assert c.jump_start and c.handover_floor == 10 and c.init == "m.zip" and c.critic_warmup == 100
     assert not c.curriculum and c.steps == 500 and c.envs == 8  # PPO : 8 environnements par défaut
     assert parse_args(["--algo", "sac"]).envs == 1

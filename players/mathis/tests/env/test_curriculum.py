@@ -11,16 +11,16 @@ def test_difficulty_bounds():
     full = EnvConfig()
     assert full.at_difficulty(1.0) == full
     easy = full.at_difficulty(0.0)
-    for key, value in EASY_START.items():
-        assert getattr(easy, key) == pytest.approx(value)
+    assert easy.start == EASY_START
     assert full.at_difficulty(-1) == easy and full.at_difficulty(2) == full
 
 
 def test_difficulty_only_changes_the_start():
     full, half = EnvConfig(phase=1), EnvConfig(phase=1).at_difficulty(0.5)
     changed = {k for k in full.__dataclass_fields__ if getattr(full, k) != getattr(half, k)}
-    assert changed <= set(EASY_START) | {"wave_heave", "wave_tilt_deg"}  # vagues : phase 3
-    assert half.altitude == pytest.approx(((2 + 80) / 2, (6 + 120) / 2))
+    assert changed <= {"start", "waves"}  # le départ, et l'amplitude des vagues (phase 3)
+    assert half.waves.tilt_period == full.waves.tilt_period and half.end == full.end
+    assert half.start.altitude == pytest.approx(((2 + 80) / 2, (6 + 120) / 2))
 
 
 def test_env_applies_difficulty_at_next_reset():
@@ -140,9 +140,9 @@ def test_waves_grow_with_difficulty():
     assert not amplitudes[0.0].any()
     np.testing.assert_allclose(amplitudes[0.5], amplitudes[1.0] / 2)
     np.testing.assert_allclose(amplitudes[1.0], [0.5, np.radians(2.1), np.radians(2.1)])
-    assert full.at_difficulty(0.0).contract().wave_heave == 0.5  # l'évaluation garde les vraies vagues
-    fixed = EnvConfig(phase=3, wave_curriculum=False).at_difficulty(0.0)
-    assert fixed.wave_heave == 0.5 and fixed.wave_tilt_deg == 2.1  # vagues du contrat dès le départ
+    assert full.at_difficulty(0.0).contract().waves.heave == 0.5  # l'évaluation garde les vraies vagues
+    fixed = EnvConfig(phase=3).with_overrides(["waves.curriculum=false"]).at_difficulty(0.0)
+    assert fixed.waves.heave == 0.5 and fixed.waves.tilt_deg == 2.1  # vagues du contrat dès le départ
 
 
 def test_curriculum_can_start_at_the_contract_level():

@@ -59,7 +59,7 @@ class RocketLandingEnv(MujocoEnv):
         self.barge = Barge(self.model)
         self.sensors = Sensors(self.model, self.rocket, self.barge)
         self.decision_dt = self.frame_skip * self.model.opt.timestep
-        self.max_steps = round(self.config.max_time / self.config.control_dt)
+        self.max_steps = round(self.config.end.max_time / self.config.control_dt)
         self.fuel = 0.0
         self.ignitions, self._engine_on = 0, False
         self.touched, self.impact, self.steps = False, {}, 0
@@ -95,7 +95,7 @@ class RocketLandingEnv(MujocoEnv):
         self.set_state(qpos, qvel)
 
         self.touched, self.impact, self.steps = False, {}, 0
-        self.fuel = c.fuel_mass if c.has_fuel else 0.0
+        self.fuel = c.fuel.mass if c.has_fuel else 0.0
         self.ignitions, self._engine_on = 0, False
         self.rocket.set_fuel(self.model, self.fuel)
         self.engine.apply(self.data, 0.0, np.zeros(2))  # éteint, flamme cachée
@@ -130,12 +130,12 @@ class RocketLandingEnv(MujocoEnv):
         phi_next = reward.potential(c, state, self.deck_relative)
         # Φ calculé aussi en fin d'épisode : finir loin ou de travers coûte, finir posé rapporte.
         # (Avec Φ = 0 imposé à la fin, sortir de la zone loin du pont « encaissait » +|Φ| d'un coup.)
-        shaping = float(c.gamma * phi_next - self._phi)
+        shaping = float(c.reward.gamma * phi_next - self._phi)
         self._phi = phi_next
         final = float(reward.final_reward(c, result, state, self.impact))
-        if touched_now and c.w_touch:
-            final += c.w_touch * reward.touch_quality(self.impact)
-        fuel_cost = c.w_fuel * (fuel_before - self.fuel)
+        if touched_now and c.reward.w_touch:
+            final += c.reward.w_touch * reward.touch_quality(self.impact)
+        fuel_cost = c.reward.w_fuel * (fuel_before - self.fuel)
         info = {
             "outcome": result or "flying",
             "is_success": result == "landed",
@@ -156,7 +156,7 @@ class RocketLandingEnv(MujocoEnv):
         Rend (événements crash et eau, premier contact pendant cette décision)."""
         c = self.config
         events = {"crash": False, "water": False}
-        burn = thrust * self.model.opt.timestep / (c.isp * G) if c.has_fuel else 0.0
+        burn = thrust * self.model.opt.timestep / (c.fuel.isp * G) if c.has_fuel else 0.0
         vz_before, touched_now = 0.0, False
         if self.sensors.far_from_deck(self.data, self.decision_dt) and burn * self.frame_skip <= self.fuel:
             # Aucun contact possible d'ici la prochaine décision : tous les sous-pas d'un bloc, en C.
@@ -205,7 +205,7 @@ class RocketLandingEnv(MujocoEnv):
             return T_MAX * (command + 1) / 2
         if command < 0 or self.fuel <= 0:
             return 0.0
-        return T_MAX * (c.min_throttle + (1 - c.min_throttle) * command)
+        return T_MAX * (c.fuel.min_throttle + (1 - c.fuel.min_throttle) * command)
 
     def measure(self) -> State:
         """Les mesures de la décision, partagées par l'observation, la récompense et les issues."""

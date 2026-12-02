@@ -68,10 +68,10 @@ def test_reset_follows_contract(env):
         o = decode(obs)
         pos, vel = o["position"], o["velocity"]
         tilt = np.degrees(np.arccos(o["z_axis"][2]))
-        assert c.altitude[0] <= pos[2] <= c.altitude[1] + 1e-3
-        assert np.linalg.norm(pos[:2]) <= c.offset_radius + 1e-3
-        assert c.vertical_speed[0] - 0.5 <= vel[2] <= c.vertical_speed[1] + 0.5  # + rotation
-        assert tilt <= c.max_tilt_deg + 1e-3
+        assert c.start.altitude[0] <= pos[2] <= c.start.altitude[1] + 1e-3
+        assert np.linalg.norm(pos[:2]) <= c.start.offset_radius + 1e-3
+        assert c.start.vertical_speed[0] - 0.5 <= vel[2] <= c.start.vertical_speed[1] + 0.5  # + rotation
+        assert tilt <= c.start.max_tilt_deg + 1e-3
         assert not o["feet"].any()
         assert o["time_left"][0] == 1.0
 
@@ -109,7 +109,7 @@ def test_hovering_until_timeout_is_a_failure(env):
     place(env, base_height=50.0)
     obs, terminated, truncated, info = run(env, HOVER)
     assert terminated and not truncated and info["outcome"] == "timeout"
-    assert info["reward_terms"]["final"] == env.config.failure_reward
+    assert info["reward_terms"]["final"] == env.config.reward.failure_reward
     assert env.data.time == pytest.approx(30.0, abs=env.config.control_dt)
     assert decode(obs)["time_left"][0] == pytest.approx(0.0, abs=1e-6)
 
@@ -137,7 +137,7 @@ def test_barge_moves_in_phase_1():
     accelerations = np.linalg.norm(np.diff(velocities, axis=0), axis=1) / env.config.control_dt
     assert np.linalg.norm(barge_position(env) - start) > 0.5
     assert np.linalg.norm(velocities, axis=1).max() <= 3.0 + 1e-6
-    assert accelerations.max() <= env.config.barge_max_accel + 1e-3  # pas d'à-coups
+    assert accelerations.max() <= env.config.barge.max_accel + 1e-3  # pas d'à-coups
     assert barge_position(env)[2] == pytest.approx(0.0, abs=1e-3)  # pas de vagues avant la phase 3
 
 

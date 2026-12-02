@@ -1,7 +1,7 @@
 """Regarder un agent voler en direct, dans le visualiseur interactif de MuJoCo.
 
     uv run mjpython -m rocket_mathis.viz.watch players/mathis/models/ppo-grouped-phase2.zip --phase 2
-    uv run mjpython -m rocket_mathis.viz.watch burn --phase 2 --set fuel_mass=50   # PD à un seul allumage
+    uv run mjpython -m rocket_mathis.viz.watch burn --phase 2 --set fuel.mass=50   # PD à un seul allumage
 
 Sur macOS, le visualiseur interactif demande `mjpython` (installé avec MuJoCo) ; ailleurs, `python`.
 Les épisodes s'enchaînent sur les graines du contrat (10 000…), en temps réel (`--speed` pour
@@ -55,7 +55,7 @@ def main():
                     o = decode(obs)
                     status = f"t = {env.data.time:4.1f} s   h = {o['position'][2]:5.1f} m"
                     if "fuel" in o:
-                        status += f"   carburant {o['fuel'][0] * env.config.fuel_mass:4.1f} kg"
+                        status += f"   carburant {o['fuel'][0] * env.config.fuel.mass:4.1f} kg"
                     viewer.set_texts((None, mujoco.mjtGridPos.mjGRID_TOPLEFT, f"graine {seed}", status))
                 viewer.sync()
                 time.sleep(max(0.0, period - (time.perf_counter() - start)))

@@ -100,7 +100,7 @@ def encode(config: EnvConfig, s: State) -> np.ndarray:
             velocity_error,
             (math.copysign(math.log1p(abs(altitude)), altitude) / LOG_ALTITUDE_SCALE,),
             (s.time_left,),
-            (s.fuel / config.fuel_mass,) if config.has_fuel else (),
+            (s.fuel / config.fuel.mass,) if config.has_fuel else (),
             *((deck_normal[:2], (s.deck_heave_velocity,), deck_omega[:2]) if config.has_waves else ()),
         ]
     )

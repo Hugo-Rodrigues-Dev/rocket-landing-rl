@@ -70,7 +70,7 @@ class PDController(Controller):
 
     def modulate(self, thrust: float) -> float:
         """Phase 2 : sous la poussée minimale, impulsions à 60 % dont la moyenne vaut `thrust`."""
-        minimum = self.config.min_throttle * T_MAX
+        minimum = self.config.fuel.min_throttle * T_MAX
         if thrust >= minimum:
             return thrust
         self._pulse += thrust / minimum

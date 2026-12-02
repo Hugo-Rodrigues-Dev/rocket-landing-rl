@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from rocket_mathis.env import RocketLandingEnv, decode
-from rocket_mathis.env.config import EnvConfig
+from rocket_mathis.env.config import EnvConfig, RewardConfig
 from rocket_mathis.env.reward import contact_penalty, potential, touch_quality
 from rocket_mathis.sim.scene import BASE_DEPTH, DECK_TOP_Z
 
@@ -135,8 +135,11 @@ CONTACT = {"w_deck_tilt": 20.0, "w_deck_omega": 5.0, "w_drift": 2.0, "w_touch": 
 def test_contact_terms_are_off_by_default():
     """Sans réglage, la récompense est celle des étapes précédentes ; loin du pont, les termes de
     contact ne changent rien."""
-    assert not any(getattr(EnvConfig(), k) for k in CONTACT)
-    env, with_terms = RocketLandingEnv(EnvConfig(phase=3)), RocketLandingEnv(EnvConfig(phase=3, **CONTACT))
+    assert not any(getattr(EnvConfig().reward, k) for k in CONTACT)
+    env, with_terms = (
+        RocketLandingEnv(EnvConfig(phase=3)),
+        RocketLandingEnv(EnvConfig(phase=3, reward=RewardConfig(**CONTACT))),
+    )
     env.reset(seed=3)
     with_terms.reset(seed=3)
     np.testing.assert_allclose(
@@ -146,7 +149,7 @@ def test_contact_terms_are_off_by_default():
 
 
 def test_contact_penalty_grows_near_the_deck_when_tilted_or_sliding():
-    env = RocketLandingEnv(EnvConfig(phase=3, **CONTACT))
+    env = RocketLandingEnv(EnvConfig(phase=3, reward=RewardConfig(**CONTACT)))
     env.reset(seed=4)
     rot = env.data.xmat[env.barge.body].reshape(3, 3)
 
@@ -181,7 +184,7 @@ def test_touch_quality():
 
 
 def test_touch_bonus_is_paid_once_at_first_contact():
-    env = RocketLandingEnv(EnvConfig(phase=3, **CONTACT))
+    env = RocketLandingEnv(EnvConfig(phase=3, reward=RewardConfig(**CONTACT)))
     env.reset(seed=4)
     rot = env.data.xmat[env.barge.body].reshape(3, 3)
     qpos, qvel = env.data.qpos.copy(), env.data.qvel.copy()

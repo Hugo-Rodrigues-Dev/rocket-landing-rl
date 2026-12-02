@@ -36,7 +36,7 @@ SUITES: dict[str, list[Config]] = {
     # Ablations de l'étape 6 : on retire un seul changement à la fois (réseau grouped).
     "ablations": [
         Config("sans-cap", "ppo", "grouped", PPO_STEPS, ("--set", "heading_frame=false")),
-        Config("sans-cone", "ppo", "grouped", PPO_STEPS, ("--set", "ref_cone_slope=0")),
+        Config("sans-cone", "ppo", "grouped", PPO_STEPS, ("--set", "guidance.cone_slope=0")),
         Config("sans-curriculum", "ppo", "grouped", PPO_STEPS, ("--no-curriculum",)),
     ],
     # Les autres algorithmes sur la nouvelle base (GPU utilisé s'il y en a un).
@@ -48,7 +48,9 @@ SUITES: dict[str, list[Config]] = {
     # Phase 2 (RCS, 50 kg) : poids du coût du carburant brûlé (w_fuel, par kg). 0 = sans coût, PPO
     # pulsait ; on cherche le poids qui pousse vers un seul allumage sans faire peur d'allumer.
     "phase2": [
-        Config(f"carburant-{w:g}", "ppo", "grouped", 3_000_000, ("--set", f"w_fuel={w}"), (0,), phase=2)
+        Config(
+            f"carburant-{w:g}", "ppo", "grouped", 3_000_000, ("--set", f"reward.w_fuel={w}"), (0,), phase=2
+        )
         for w in (0.0, 0.5, 1.0, 2.0)
     ],
     # Le meilleur poids de « phase2 » (1/kg, la valeur par défaut) sur quatre graines : les 96 %
@@ -57,7 +59,9 @@ SUITES: dict[str, list[Config]] = {
     # Phase 3 (vagues) : PPO de bout en bout, réglages de la phase 2 inchangés, vagues du contrat
     # dès le départ facile. Mesure de départ (lancée avant wave_curriculum, qui vaut True par défaut).
     "phase3": [
-        Config("base", "ppo", "grouped", 3_000_000, ("--set", "wave_curriculum=false"), (0, 1, 2, 3), phase=3)
+        Config(
+            "base", "ppo", "grouped", 3_000_000, ("--set", "waves.curriculum=false"), (0, 1, 2, 3), phase=3
+        )
     ],
     # Phase 3 : les vagues grandissent avec le curriculum (0 au départ facile → contrat).
     "phase3-vagues": [Config("vagues", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=3)],
@@ -144,10 +148,10 @@ SUITES: dict[str, list[Config]] = {
                 "--throttle-log-std",
                 "-1.6",
                 "--set",
-                "w_deck_tilt=20",
-                "w_deck_omega=5",
-                "w_drift=2",
-                "w_touch=15",
+                "reward.w_deck_tilt=20",
+                "reward.w_deck_omega=5",
+                "reward.w_drift=2",
+                "reward.w_touch=15",
             ),
             (0, 1, 2, 3),
             phase=3,

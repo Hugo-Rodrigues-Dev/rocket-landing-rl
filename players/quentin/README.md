@@ -2,7 +2,7 @@
 
 Environnement et agents de Quentin. Voir le [contrat](../../CONTRACT.md) pour le problème et les critères.
 
-La [méthodologie](METHODOLOGIE.md) explique les essais SAC et PPO, en commande directe et résiduelle.
+La [fiche du modèle de référence](MODELE_REFERENCE.md) décrit le relais à 2 m, ses hyperparamètres et ses résultats sur les cinq phases.
 
 ## Relais à 2 m de référence
 
@@ -229,8 +229,6 @@ uv run --locked python -m rocket_quentin.residual.experiment evaluate --algo pil
 
 Pour évaluer un poids d’Hugo sans l’entraîner, utilise `evaluate --algo ppo`
 ou `evaluate --algo sac` avec `--model <fichier.zip> --split official`.
-Le [document de méthodologie](METHODOLOGIE.md#pourquoi-lexpérience-résiduelle-relève-du-rl)
-explique le signal d’apprentissage et le rôle du pilote.
 
 <details>
 <summary>Historique des essais d’affinage et d’autonomie avec SAC</summary>

@@ -1,18 +1,99 @@
-"""Création des modèles SB3 (PPO, SAC, TD3), politique déterministe, gel de la politique."""
+"""Les algorithmes SB3 (PPO, SAC, TD3) et leurs réglages, politique déterministe, gel de la politique.
+
+Registre : ALGORITHMS associe un nom à un Algorithm (classe SB3, nombre d'environnements par
+défaut, hyperparamètres). Ajouter un algorithme revient à y ajouter une entrée.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 import numpy as np
 from stable_baselines3 import PPO, SAC, TD3
+from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.noise import NormalActionNoise
 
 from rocket_mathis.rl.networks import policy_kwargs
 
 
-def deterministic(model):
+def _ppo(env, ent_coef: float) -> dict:
+    return {
+        "n_steps": 1024,
+        "batch_size": 256,
+        "n_epochs": 10,
+        "learning_rate": 3e-4,
+        "gae_lambda": 0.95,
+        "clip_range": 0.2,
+        "ent_coef": ent_coef,  # v5 : 0,005 par défaut, sinon l'écart-type s'effondre (v4)
+    }
+
+
+def _sac(env, ent_coef: float) -> dict:
+    return {
+        "learning_rate": 3e-4,
+        "buffer_size": 1_000_000,
+        "learning_starts": 10_000,
+        "batch_size": 256,
+        "tau": 0.005,
+        "ent_coef": "auto",
+    }
+
+
+def _td3(env, ent_coef: float) -> dict:
+    n = env.action_space.shape[0]  # 3 actions, 6 avec les RCS
+    return {
+        "learning_rate": 3e-4,
+        "buffer_size": 1_000_000,
+        "learning_starts": 10_000,
+        "batch_size": 256,
+        "tau": 0.005,
+        "policy_delay": 2,
+        # bruit d'exploration gaussien sur l'action (SB3 n'en met aucun par défaut)
+        "action_noise": NormalActionNoise(mean=np.zeros(n), sigma=0.1 * np.ones(n)),
+    }
+
+
+@dataclass(frozen=True)
+class Algorithm:
+    """Un algorithme SB3 et ses réglages."""
+
+    cls: type[BaseAlgorithm]
+    n_envs: int  # environnements en parallèle par défaut
+    settings: Callable[..., dict]  # (env, ent_coef) → hyperparamètres SB3
+    policy: dict = field(default_factory=dict)  # ajouts aux policy_kwargs du réseau
+
+
+ALGORITHMS = {
+    # écart-type initial 0,6 au lieu de 1 : moins de chaos au début
+    "ppo": Algorithm(PPO, n_envs=8, settings=_ppo, policy={"log_std_init": -0.5}),
+    "sac": Algorithm(SAC, n_envs=1, settings=_sac),
+    "td3": Algorithm(TD3, n_envs=1, settings=_td3),
+}
+
+
+def make_model(
+    algo: str, env, gamma: float, seed: int, arch: str, ent_coef: float, device: str
+) -> BaseAlgorithm:
+    """Algorithme `algo` (ALGORITHMS) avec le réseau `arch` (networks.ARCHITECTURES)."""
+    spec = ALGORITHMS[algo]
+    net = policy_kwargs(arch) | spec.policy
+    return spec.cls(
+        "MlpPolicy",
+        env,
+        gamma=gamma,
+        seed=seed,
+        verbose=0,
+        device=device,
+        policy_kwargs=net,
+        **spec.settings(env, ent_coef),
+    )
+
+
+def deterministic(model: BaseAlgorithm):
     """Politique en lot du modèle SB3 : l'action moyenne, sans tirage."""
     return lambda observations: model.predict(observations, deterministic=True)[0]
 
 
-def freeze_policy(model, frozen: bool) -> list[str]:
+def freeze_policy(model: BaseAlgorithm, frozen: bool) -> list[str]:
     """Fige (ou libère) tout ce qui décide de l'action : seul le critique (la valeur) apprend.
 
     Pour reprendre un modèle d'une phase précédente : son critique ne connaît pas la nouvelle tâche,
@@ -27,49 +108,3 @@ def freeze_policy(model, frozen: bool) -> list[str]:
         if param.requires_grad:
             learning.append(name)
     return learning
-
-
-def make_model(algo: str, env, gamma: float, seed: int, arch: str, ent_coef: float, device: str):
-    """Algorithme `algo` avec le réseau `arch` (voir networks.py)."""
-    net = policy_kwargs(arch)
-    common = {"gamma": gamma, "seed": seed, "verbose": 0, "device": device, "policy_kwargs": net}
-    if algo == "ppo":
-        net["log_std_init"] = -0.5  # écart-type initial 0,6 au lieu de 1 : moins de chaos au début
-        return PPO(
-            "MlpPolicy",
-            env,
-            n_steps=1024,
-            batch_size=256,
-            n_epochs=10,
-            learning_rate=3e-4,
-            gae_lambda=0.95,
-            clip_range=0.2,
-            ent_coef=ent_coef,  # v5 : 0,005 par défaut, sinon l'écart-type s'effondre (v4)
-            **common,
-        )
-    if algo == "td3":
-        # bruit d'exploration gaussien sur l'action (SB3 n'en met aucun par défaut)
-        noise = NormalActionNoise(mean=np.zeros(3), sigma=0.1 * np.ones(3))
-        return TD3(
-            "MlpPolicy",
-            env,
-            learning_rate=3e-4,
-            buffer_size=1_000_000,
-            learning_starts=10_000,
-            batch_size=256,
-            tau=0.005,
-            policy_delay=2,
-            action_noise=noise,
-            **common,
-        )
-    return SAC(
-        "MlpPolicy",
-        env,
-        learning_rate=3e-4,
-        buffer_size=1_000_000,
-        learning_starts=10_000,
-        batch_size=256,
-        tau=0.005,
-        ent_coef="auto",
-        **common,
-    )

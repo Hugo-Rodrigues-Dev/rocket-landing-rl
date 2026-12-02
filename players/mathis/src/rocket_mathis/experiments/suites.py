@@ -179,6 +179,20 @@ SUITES: dict[str, list[Config]] = {
             "retours-normalises", "ppo", "grouped", 3_000_000, ("--normalize-reward",), (0, 1, 2, 3), phase=2
         ),
     ],
+    # Les trois gagnants de « concepts » ensemble (critique séparé, réseau large, retours normalisés),
+    # phase 2 depuis zéro sur 4 graines. « concepts » a été arrêtée à 12 runs sur 20 : chaque gagnant
+    # avait déjà 97 à 100 % sur 2 graines, contre 90 % ± 4 % sans option.
+    "combinee": [
+        Config(
+            "large-separe-normalise",
+            "ppo",
+            "grouped-large-separe",
+            3_000_000,
+            ("--normalize-reward",),
+            (0, 1, 2, 3),
+            phase=2,
+        )
+    ],
     "phase3-combine": [
         Config(
             "contact-bruit",

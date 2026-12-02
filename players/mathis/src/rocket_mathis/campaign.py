@@ -14,6 +14,7 @@
     uv run python -m rocket_mathis.campaign phase3-jumpstart --jobs 4 --n-envs 8   # le PD guide le début
     uv run python -m rocket_mathis.campaign phase3-jumpstart-transfert --jobs 4 --n-envs 8   # + phase 2
     uv run python -m rocket_mathis.campaign phase3-combine --jobs 4 --n-envs 8   # contact, bruit, sélection
+    uv run python -m rocket_mathis.campaign phase3-jambes --jobs 4 --n-envs 8   # ±2,1°, jambes amorties
 
 Chaque run est un `rocket_mathis.train` dans son propre processus, nommé <suite>-<config>-s<graine>.
 Un run terminé (evaluation.json présent) est sauté : relancer la commande reprend là où elle
@@ -189,6 +190,11 @@ SUITES: dict[str, list[Config]] = {
     # tirées du diagnostic du PD et des essais de Quentin : récompense de contact (sous 5 m, aligné
     # sur le pont, sans glisser, bonus au toucher), moins de bruit d'exploration (surtout la poussée,
     # qui clignotait), meilleur modèle choisi au nombre de poses (par défaut depuis cette campagne).
+    # Phase 3 dans les conditions de l'étape 11 (bascule ±2,1°, jambes amorties) : la meilleure méthode
+    # (jump start depuis zéro), les autres réglages par défaut. À comparer aux 91 % du modèle de phase 2.
+    "phase3-jambes": [
+        Config("jumpstart", "ppo", "grouped", 3_000_000, ("--jump-start",), (0, 1, 2, 3), phase=3)
+    ],
     "phase3-combine": [
         Config(
             "contact-bruit",

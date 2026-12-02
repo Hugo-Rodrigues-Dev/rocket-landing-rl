@@ -10,8 +10,8 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
-| 2 | ✅ (seuil 85 %, contrat v2) | **99 %** (98 % en moyenne sur 2 graines ; avant l'étape 13 : 98 % pour le meilleur modèle, 90 % ± 4 % sur 4 graines) | 1,45 m | −1,1 m/s | PPO + `grouped`, retours normalisés, 3 M pas ([modèle](models/ppo-grouped-phase2-normalise.zip), étape 13) |
-| 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **99 %** (avant l'étape 13 : 91 %) | — | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
+| 2 | ✅ (seuil 85 %, contrat v2) | **100 %** (500/500 sur d'autres graines ; avant l'étape 13 : 98 % pour le meilleur modèle, 90 % ± 4 % sur 4 graines) | 0,68 m | −1,2 m/s | PPO + `grouped-separe` (critique séparé), 3 M pas ([modèle](models/ppo-separe-phase2.zip), modèle de démo, étape 13) |
+| 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **98 %** (98,6 % sur 500 autres vols ; avant l'étape 13 : 91 %) | 0,77 m | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -592,7 +592,23 @@ Pistes, non testées : bruit réduit dès le départ et sans bonus d'entropie (`
 | Réseau large | 97 % | **99 %** |
 | Retours normalisés | 98 % | **99 %** |
 
-Un meilleur pilote de phase 2 encaisse aussi les vagues : 95 à 99 %, contre 91 % et un seuil de 80 %. Le modèle retenu ([`ppo-grouped-phase2-normalise.zip`](models/ppo-grouped-phase2-normalise.zip), retours normalisés, graine 1) fait 99 % en phase 2 et 99 % en phase 3.
+Un meilleur pilote de phase 2 encaisse aussi les vagues : 95 à 99 %, contre 91 % et un seuil de 80 %.
+
+**Modèle de démo.** Les 10 meilleurs modèles (`concepts` et `combinee`) rejoués sur 500 vols par phase, graines 30 000 à 30 499 (jamais vues, ni à l'entraînement ni au contrat) :
+
+| Modèle | Phase 2 | Phase 3 | Précision | Durée du vol | Stabilisation (phase 3) | Allumages |
+|---|---|---|---|---|---|---|
+| **Critique séparé, graine 1** | **100 %** (500/500) | **98,6 %** | **0,70 m** | 9,6 s | **1,0 s** | 14 |
+| Réseau large, graine 1 | 98,4 % | 97,8 % | 1,90 m | 9,4 s | 1,8 s | 6 |
+| Réseau large, graine 0 | 99,4 % | 97,6 % | 2,31 m | 9,9 s | 2,5 s | 11 |
+| Retours normalisés, graine 1 | 98,4 % | 97,0 % | 1,34 m | 8,7 s | 1,5 s | 9 |
+| Combinée (4 graines) | 96,8 à 98,6 % | 94,0 à 97,6 % | 1,1 à 2,0 m | 9,5 à 11,3 s | 1,2 à 2,1 s | 22 à 35 |
+
+Le modèle retenu ([`ppo-separe-phase2.zip`](models/ppo-separe-phase2.zip)) fait aussi 100 % en phase 2 et 98 % en phase 3 sur les 100 vols du contrat. Pour le voir voler :
+
+```bash
+uv run mjpython -m rocket_mathis.viz.watch players/mathis/models/ppo-separe-phase2.zip --phase 3
+```
 
 **Les trois ensemble** (campagne `combinee`, `--arch grouped-large-separe --normalize-reward`, 4 graines, 60 min par run) :
 

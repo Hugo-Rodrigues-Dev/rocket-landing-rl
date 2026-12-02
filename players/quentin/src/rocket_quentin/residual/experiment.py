@@ -9,13 +9,14 @@ from statistics import mean, median
 
 import numpy as np
 import torch
-import wandb
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import BaseCallback
 
+import wandb
 from rocket_quentin.common.env import ACTION_SIZES, OBSERVATION_SIZES
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS
 from rocket_quentin.residual.phase0 import DEVELOPMENT_SEEDS, ResidualPhase0
+from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
 
 ALGORITHMS = {"ppo": PPO, "sac": SAC}
 EVALUATION_SPLITS = {
@@ -137,7 +138,7 @@ def train(args) -> dict:
             group="quentin",
             tags=[f"phase{args.phase}", args.algo, "residual"],
             name=f"residual-p{args.phase}-{args.algo}-direct{args.direct_share:g}-s{args.seed}",
-            mode=args.wandb,
+            mode=configure_wandb(args.wandb),
             dir=str(args.out),
             config=config,
         ) as run:
@@ -216,7 +217,7 @@ def main() -> None:
     training.add_argument("--seed", type=int, required=True)
     training.add_argument("--steps", type=int, default=8192)
     training.add_argument("--out", type=Path, required=True)
-    training.add_argument("--wandb", choices=("offline", "disabled"), default="offline")
+    add_wandb_argument(training)
     training.add_argument("--resume", type=Path, help="modèle de départ à affiner")
     training.add_argument("--learning-rate", type=float, help="taux d’apprentissage à appliquer")
 
@@ -232,6 +233,7 @@ def main() -> None:
     replay.add_argument("--checkpoint-steps", type=int, nargs="+", help="pas des checkpoints à départager")
     replay.add_argument("--split", choices=EVALUATION_SPLITS, default="development")
     replay.add_argument("--out", type=Path)
+    add_wandb_argument(replay)
     for command in (training, replay):
         command.add_argument(
             "--direct-share", type=float, default=0.0, help="part de commande directe, de 0 à 1"
@@ -293,6 +295,11 @@ def main() -> None:
             report["development_ranking"] = ranking
         if args.out:
             save_report(args.out, report)
+        track_evaluation(
+            f"residual-{args.algo}-p{args.phase}-{args.split}", report, algorithm=args.algo, mode=args.wandb,
+            config={key: report[key] for key in ("phase", "policy_phase", "split", "model", "direct_share")},
+            out=args.out,
+        )
     summary = {key: value for key, value in report.items() if key not in ("episodes", "development_ranking")}
     print(dumps(summary, indent=2))
 

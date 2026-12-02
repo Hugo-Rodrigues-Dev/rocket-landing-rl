@@ -7,13 +7,14 @@ from math import isfinite
 from pathlib import Path
 
 import torch
-import wandb
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
+import wandb
 from rocket_quentin.common.evaluation import COMPARISON_SEEDS, CONTRACT_SEEDS, evaluate_policy
 from rocket_quentin.ppo.approach_env import BAND_WIDTH, CONTROL_INTERVAL_S, GAMMA, ApproachEnv
+from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
 
 SETTINGS = {
     "n_steps": 1024,
@@ -118,7 +119,7 @@ def train(args):
             tags=["phase0", "ppo", "direct", "cone"],
             name=args.out.name,
             dir=str(args.out.resolve()),
-            mode=args.wandb,
+            mode=configure_wandb(args.wandb),
             config=config,
         ) as run:
             model = PPO("MlpPolicy", env, seed=args.seed, device="cpu", **settings)
@@ -138,11 +139,12 @@ def main():
     learning.add_argument("--steps", type=int, default=1_499_136)
     learning.add_argument("--probe-every", type=int, default=102_400)
     learning.add_argument("--initial-log-std", type=float, default=SETTINGS["policy_kwargs"]["log_std_init"])
-    learning.add_argument("--wandb", choices=("offline", "disabled"), default="offline")
+    add_wandb_argument(learning)
     testing = commands.add_parser("evaluate")
     testing.add_argument("model", type=Path)
     testing.add_argument("--split", choices=("development", "official"), default="development")
     testing.add_argument("--out", type=Path)
+    add_wandb_argument(testing)
     args = parser.parse_args()
     torch.set_num_threads(1)
     if args.command == "train":
@@ -160,6 +162,10 @@ def main():
         if args.out:
             args.out.write_text(dumps(result, indent=2), encoding="utf-8")
         print(dumps(result, indent=2))
+        track_evaluation(
+            f"{args.model.stem}-approach-{args.split}", result, algorithm="ppo", mode=args.wandb,
+            config={"model": str(args.model), "phase": 0, "split": args.split}, out=args.out,
+        )
 
 
 if __name__ == "__main__":

@@ -36,8 +36,13 @@ class BargeMotion:
             self._prescribed_acceleration = np.zeros(model.nv)
             self._inertial_force = np.zeros(model.nv)
 
-    def reset(self) -> None:
-        self.target_velocity.fill(0)
+    def reset(self, rng: np.random.Generator | None = None) -> None:
+        if rng is None:
+            self.target_velocity.fill(0)
+        else:
+            stationary_std = BARGE_SIGMA / sqrt(2 * BARGE_THETA)
+            self.velocity[:] = _limit_norm(rng.normal(0, stationary_std, size=2), MAX_BARGE_SPEED)
+            self.target_velocity[:] = self.velocity
         self.acceleration.fill(0)
 
     def choose_target(self, rng: np.random.Generator, interval: float) -> None:

@@ -12,8 +12,9 @@ MIN_THRUST_N = MIN_THRUST_FRACTION * MAX_THRUST_N
 
 
 class FuelSystem:
-    def __init__(self, model: mujoco.MjModel):
+    def __init__(self, model: mujoco.MjModel, initial_kg: float = INITIAL_FUEL_KG):
         self.model = model
+        self.initial_kg = initial_kg
         self.rocket_id = model.body("rocket").id
         self.dry_mass_kg = float(model.body_mass[self.rocket_id])
         self.dry_inertia = model.body_inertia[self.rocket_id].copy()
@@ -30,7 +31,7 @@ class FuelSystem:
         mujoco.mj_setConst(self.model, self.workspace)
 
     def reset(self) -> None:
-        self._set_remaining(INITIAL_FUEL_KG)
+        self._set_remaining(self.initial_kg)
 
     def burn(self, requested_thrust: float, interval: float) -> float:
         """Consomme le carburant et renvoie la durée réellement propulsée."""

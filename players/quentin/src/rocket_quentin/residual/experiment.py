@@ -9,10 +9,10 @@ from statistics import mean, median
 
 import numpy as np
 import torch
+import wandb
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import BaseCallback
 
-import wandb
 from rocket_quentin.common.env import ACTION_SIZES, OBSERVATION_SIZES
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS
 from rocket_quentin.residual.phase0 import DEVELOPMENT_SEEDS, ResidualPhase0

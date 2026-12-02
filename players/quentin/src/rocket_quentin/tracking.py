@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import wandb
+
 from rocket_common.tracking import PROJECT, has_netrc_key, wandb_host, wandb_mode
 
 TEAM = "quentin-bouchot-cpe-lyon-formation-continue"

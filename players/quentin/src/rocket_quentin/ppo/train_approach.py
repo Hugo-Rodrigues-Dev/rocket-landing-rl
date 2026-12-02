@@ -7,11 +7,11 @@ from math import isfinite
 from pathlib import Path
 
 import torch
+import wandb
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
-import wandb
 from rocket_quentin.common.evaluation import COMPARISON_SEEDS, CONTRACT_SEEDS, evaluate_policy
 from rocket_quentin.ppo.approach_env import BAND_WIDTH, CONTROL_INTERVAL_S, GAMMA, ApproachEnv
 from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation

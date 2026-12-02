@@ -199,13 +199,15 @@ class RocketLandingEnv(MujocoEnv):
     # ------------------------------------------------------------------ mesures
 
     def thrust(self, command: float) -> float:
-        """Action [-1, 1] → poussée (N). Phase 2 : éteint sous 0, sinon 60 à 100 % ; réservoir vide = 0."""
+        """Action [-1, 1] → poussée (N). Phase 2 : éteint sous 0, sinon 60 à 100 % ; réservoir vide = 0.
+        Avec engine_hysteresis h : s'allume au-dessus de +h, ne s'éteint qu'en dessous de −h."""
         c = self.config
         if not c.has_fuel:
             return T_MAX * (command + 1) / 2
-        if command < 0 or self.fuel <= 0:
+        threshold = -c.engine_hysteresis if self._engine_on else c.engine_hysteresis
+        if command < threshold or self.fuel <= 0:
             return 0.0
-        return T_MAX * (c.fuel.min_throttle + (1 - c.fuel.min_throttle) * command)
+        return T_MAX * (c.fuel.min_throttle + (1 - c.fuel.min_throttle) * max(command, 0.0))
 
     def measure(self) -> State:
         """Les mesures de la décision, partagées par l'observation, la récompense et les issues."""

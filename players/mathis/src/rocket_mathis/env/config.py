@@ -176,6 +176,14 @@ class EnvConfig:
     heading_frame: bool = True
     # Phase d'apparition des RCS (contrat v2 : 2). Elle fixe la taille des actions, donc le modèle.
     rcs_phase: int = 2
+    # Observations du freinage (3 de plus, observation de 35 valeurs) : décélération nécessaire pour
+    # s'arrêter au pont, poussée correspondante, marge de temps pour rattraper l'écart latéral. Ce
+    # sont les grandeurs qui décident de l'allumage du PD ; l'agent apprend seul quoi en faire.
+    obs_braking: bool = False
+    # Moteur à hystérésis (phase 2) : il s'allume au-dessus de +h et ne s'éteint qu'en dessous de −h
+    # (entre les deux, il garde son état, à la poussée minimale s'il tourne). 0 = seuil à 0 : le
+    # bruit d'exploration fait clignoter le moteur autour du seuil.
+    engine_hysteresis: float = 0.0
 
     # La tâche
     rcs_torque: tuple[float, float, float] = (1000.0, 1000.0, 100.0)  # N·m, couples purs, sans carburant
@@ -263,6 +271,8 @@ class EnvConfig:
             control_dt=self.control_dt,
             heading_frame=self.heading_frame,
             rcs_phase=self.rcs_phase,
+            obs_braking=self.obs_braking,
+            engine_hysteresis=self.engine_hysteresis,
             guidance=self.guidance,
             reward=self.reward,
             waves=replace(WavesConfig(), curriculum=self.waves.curriculum),

@@ -158,6 +158,27 @@ SUITES: dict[str, list[Config]] = {
             phase=3,
         ),
     ],
+    # Phase 2 depuis zéro, 4 graines : un seul changement architectural ou conceptuel par config,
+    # à comparer au réglage actuel (campagne « jambes », config phase2).
+    "concepts": [
+        Config(
+            "obs-freinage", "ppo", "grouped", 3_000_000, ("--set", "obs_braking=true"), (0, 1, 2, 3), phase=2
+        ),
+        Config(
+            "hysteresis",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--set", "engine_hysteresis=0.2"),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+        Config("critique-separe", "ppo", "grouped-separe", 3_000_000, seeds=(0, 1, 2, 3), phase=2),
+        Config("reseau-large", "ppo", "grouped-large", 3_000_000, seeds=(0, 1, 2, 3), phase=2),
+        Config(
+            "retours-normalises", "ppo", "grouped", 3_000_000, ("--normalize-reward",), (0, 1, 2, 3), phase=2
+        ),
+    ],
     "phase3-combine": [
         Config(
             "contact-bruit",

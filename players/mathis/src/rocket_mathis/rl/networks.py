@@ -26,7 +26,8 @@ from rocket_mathis.env.observation import OBS_LAYOUT
 
 # Groupes d'observations : chacun a son encodeur. Ils couvrent toute l'observation, une seule fois.
 OBS_GROUPS = {
-    "guidage": ("position", "velocity", "velocity_error", "log_altitude"),  # où aller, à quelle vitesse
+    # où aller, à quelle vitesse ; le freinage (option obs_braking) avec
+    "guidage": ("position", "velocity", "velocity_error", "log_altitude", "braking"),
     "attitude": ("x_axis", "z_axis", "angular_velocity"),  # orientation et rotation de la fusée
     # barge, contact, temps, carburant, vagues
     "contexte": (
@@ -84,6 +85,21 @@ ARCHITECTURES = {
         "features_extractor_class": GroupedEncoder,
         "features_extractor_kwargs": {"group_dim": 64, "features_dim": 256},
         "net_arch": [256],  # têtes politique / valeur au-dessus de la fusion
+    },
+    # Variantes (campagne « concepts ») : un seul changement à la fois par rapport à grouped.
+    # Politique et critique séparés : chacun son encodeur, les erreurs du critique ne déforment plus
+    # les caractéristiques de la politique (PPO de SB3 partage l'extracteur par défaut).
+    "grouped-separe": {
+        "features_extractor_class": GroupedEncoder,
+        "features_extractor_kwargs": {"group_dim": 64, "features_dim": 256},
+        "net_arch": [256],
+        "share_features_extractor": False,
+    },
+    # Plus large et plus profond : encodeurs de 128, fusion de 512, deux couches de tête.
+    "grouped-large": {
+        "features_extractor_class": GroupedEncoder,
+        "features_extractor_kwargs": {"group_dim": 128, "features_dim": 512},
+        "net_arch": [256, 256],
     },
 }
 

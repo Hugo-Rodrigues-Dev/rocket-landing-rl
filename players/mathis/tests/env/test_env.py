@@ -266,3 +266,28 @@ def test_fast_path_gives_the_same_flight(monkeypatch):
     assert outcome == slow_outcome
     # carburant décompté d'un bloc plutôt que sous-pas par sous-pas : écarts d'arrondi seulement
     np.testing.assert_allclose(fast, slow, rtol=1e-9, atol=1e-9)
+
+
+@pytest.mark.parametrize("phase", [0, 2, 3])
+def test_braking_observations(phase):
+    """Option obs_braking : 35 valeurs dans toutes les phases (absentes à 0), freinage en [32:35]."""
+    config = EnvConfig(phase=phase).with_overrides(["obs_braking=true"])
+    env = RocketLandingEnv(config)
+    obs, _ = env.reset(seed=0)
+    assert obs.shape == (35,) == env.observation_space.shape
+    plain = RocketLandingEnv(EnvConfig(phase=phase)).reset(seed=0)[0]
+    np.testing.assert_array_equal(obs[: len(plain)], plain)  # même début que sans l'option
+    assert not obs[len(plain) : 32].any()
+    decel, throttle, _ = decode(obs)["braking"]
+    assert decel > 0 and throttle > 0  # la fusée tombe : il faudra freiner
+
+
+def test_engine_hysteresis():
+    """Seuil de ±0,2 : allumé au-dessus de +0,2, éteint seulement sous −0,2, poussée minimale entre."""
+    env = RocketLandingEnv(EnvConfig(phase=2).with_overrides(["engine_hysteresis=0.2"]))
+    env.reset(seed=0)
+    assert env.thrust(0.1) == 0.0  # éteint : 0,1 ne suffit pas à allumer
+    env.step(np.array([0.5, 0, 0, 0, 0, 0]))  # allumé
+    minimum = env.config.fuel.min_throttle * 19_620
+    assert env.thrust(-0.1) == pytest.approx(minimum)  # reste allumé, à la poussée minimale
+    assert env.thrust(-0.3) == 0.0

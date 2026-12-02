@@ -32,7 +32,7 @@ from stable_baselines3.common.callbacks import CallbackList
 from stable_baselines3.common.logger import HumanOutputFormat, Logger
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.utils import get_schedule_fn
-from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv, VecNormalize
 
 from rocket_common.tracking import TRACKERS, RunInfo, start_trackers
 from rocket_mathis.env import EnvConfig, RocketLandingEnv
@@ -71,6 +71,9 @@ class TrainConfig:
     ent_coef: float = 0.005  # bonus d'entropie de PPO
     log_std: float | None = None  # PPO : log de l'écart-type des actions
     throttle_log_std: float | None = None  # PPO : idem pour la poussée seule
+    # Récompense mise à l'échelle par l'écart-type du retour (VecNormalize), pendant l'entraînement
+    # seulement : les retours vont de −100 à +150 et le critique les apprend bruts sinon.
+    normalize_reward: bool = False
     # suivi
     track: tuple[str, ...] = TRACKERS
     wandb: str = "auto"  # auto, online, offline, disabled
@@ -143,6 +146,8 @@ class Training:
         factory = partial(make_training_env, c.env, c.jump_start, c.handover_floor, monitor=True)
         envs = vec_cls([factory for _ in range(c.envs)])
         envs.seed(c.seed)
+        if c.normalize_reward:
+            envs = VecNormalize(envs, norm_obs=False, norm_reward=True, gamma=c.env.reward.gamma)
         return envs
 
     def build_model(self, env: VecEnv) -> BaseAlgorithm:
@@ -279,6 +284,7 @@ def parse_args(argv: list[str] | None = None) -> TrainConfig:
     option("--ent-coef", type=float, default=d.ent_coef, help="bonus d'entropie de PPO")
     option("--log-std", type=float, default=d.log_std, help="PPO : log de l'écart-type des actions")
     option("--throttle-log-std", type=float, default=d.throttle_log_std, help="PPO : idem, poussée seule")
+    option("--normalize-reward", action="store_true", help="récompense mise à l'échelle (VecNormalize)")
     option("--track", choices=TRACKERS, nargs="*", default=list(d.track), help="suivis")
     option("--wandb", choices=["auto", "online", "offline", "disabled"], default=d.wandb)
     args = parser.parse_args(argv)

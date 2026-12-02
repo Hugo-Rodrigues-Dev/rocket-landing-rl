@@ -18,6 +18,9 @@ modèle d'une phase antérieure en lit les premières valeurs.
     [27:29] inclinaison du pont : composantes horizontales de sa normale ÷ 0,05 (phase 3)
     [29]    vitesse verticale du pont                                     ÷ 0,5 m/s (phase 3)
     [30:32] vitesse angulaire du pont, composantes horizontales           ÷ 0,05 rad/s (phase 3)
+    [32:35] freinage (option obs_braking ; les valeurs absentes de la phase avant 32 valent 0) :
+            décélération pour s'arrêter au pont ÷ 10 m/s², poussée correspondante (fraction de
+            T_MAX), marge de temps pour rattraper l'écart latéral ÷ 10 s
 
 Action (3 valeurs dans [-1, 1], 6 avec les RCS) :
     [0]   poussée     phases 0 et 1 : -1 → 0, +1 → T_MAX
@@ -32,6 +35,9 @@ import numpy as np
 
 from rocket_mathis.env.config import EnvConfig
 from rocket_mathis.env.state import State
+from rocket_mathis.sim.engine import T_MAX, G
+
+DRY_MASS = 1000.0  # kg, masse à vide (contrat)
 
 # Disposition de l'observation : nom → (tranche, échelle). `decode` rend les unités physiques.
 OBS_LAYOUT = {
@@ -49,8 +55,9 @@ OBS_LAYOUT = {
     "deck_tilt": (slice(27, 29), 0.05),  # phase 3 et au-delà : ce qu'un capteur du pont mesure
     "deck_heave_velocity": (slice(29, 30), 0.5),
     "deck_angular_velocity": (slice(30, 32), 0.05),
+    "braking": (slice(32, 35), 1.0),  # option obs_braking : déjà à l'échelle (braking_features)
 }
-OBS_SCALES = np.ones(32)
+OBS_SCALES = np.ones(35)
 for _slice, _scale in OBS_LAYOUT.values():
     OBS_SCALES[_slice] = _scale
 LOG_ALTITUDE_SCALE = math.log1p(100.0)
@@ -58,8 +65,31 @@ LOG_ALTITUDE_SCALE = math.log1p(100.0)
 
 def obs_size(config: EnvConfig) -> int:
     """26 valeurs, 27 avec le carburant (phase 2), 32 avec les vagues (phase 3) : les modèles des
-    phases précédentes gardent leur taille d'observation."""
+    phases précédentes gardent leur taille d'observation. 35 avec les observations du freinage."""
+    if config.obs_braking:
+        return 35
     return 32 if config.has_waves else 27 if config.has_fuel else 26
+
+
+TOUCHDOWN_SPEED = 0.8  # m/s, vitesse verticale visée au contact (comme le PD)
+LATERAL_ACCEL = 3.0  # m/s², accélération horizontale de référence pour rattraper l'écart
+ATTITUDE_DELAY = 3.0  # s, marge pour orienter la fusée
+
+
+def braking_features(config: EnvConfig, s: State) -> np.ndarray:
+    """Ce qui décide de l'allumage du PD, donné à l'agent comme mesure (pas comme consigne) :
+    décélération constante qui amène au pont à la vitesse de contact, poussée qu'elle demande
+    (fraction de T_MAX, masse actuelle), et marge entre le temps pour rattraper l'écart latéral
+    et la durée du brûlage restant (> 0 : il est temps d'allumer pour l'horizontal)."""
+    height, speed = max(s.rel_pos[2], 0.1), -s.rel_vel[2]
+    decel = max(speed**2 - TOUCHDOWN_SPEED**2, 0.0) / (2 * height)
+    throttle = (DRY_MASS + s.fuel) * (G + decel) / T_MAX
+    burn_time = 2 * height / max(speed + TOUCHDOWN_SPEED, 1.0)
+    distance, drift = math.hypot(*s.rel_pos[:2]), math.hypot(*s.rel_vel[:2])
+    lateral_time = 2 * math.sqrt(distance / (0.5 * LATERAL_ACCEL)) + drift / LATERAL_ACCEL + ATTITUDE_DELAY
+    return np.array(
+        [min(decel, 30.0) / 10, min(throttle, 3.0), np.clip((lateral_time - burn_time) / 10, -3, 3)]
+    )
 
 
 def action_size(config: EnvConfig) -> int:
@@ -104,4 +134,6 @@ def encode(config: EnvConfig, s: State) -> np.ndarray:
             *((deck_normal[:2], (s.deck_heave_velocity,), deck_omega[:2]) if config.has_waves else ()),
         ]
     )
+    if config.obs_braking:  # valeurs absentes de la phase à 0, puis le freinage en [32:35]
+        obs = np.concatenate([obs, np.zeros(32 - len(obs)), braking_features(config, s)])
     return (obs / OBS_SCALES[: len(obs)]).astype(np.float32)

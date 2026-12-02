@@ -47,3 +47,35 @@ def test_mlflow_uses_the_shared_server_when_configured(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("MLFLOW_TRACKING_URI=https://exemple.org/equipe.mlflow\n")
     assert mlflow_uri(tmp_path) == "https://exemple.org/equipe.mlflow"
     monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+
+
+def test_wandb_mode_finds_the_key_for_the_configured_server(tmp_path, monkeypatch):
+    """`wandb login` enregistre la clé pour le serveur configuré (aujourd'hui api.forge.coreweave.com),
+    plus forcément api.wandb.ai : auto doit passer en ligne dans les deux cas."""
+    from rocket_common import tracking
+
+    path = tmp_path / "netrc"
+    path.write_text("machine api.forge.coreweave.com\n  login user\n  password secret\n")
+    path.chmod(0o600)
+    monkeypatch.setenv("NETRC", str(path))
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
+
+    monkeypatch.setenv("WANDB_BASE_URL", "https://api.forge.coreweave.com")
+    assert tracking.wandb_mode("auto") == "online"
+    monkeypatch.setenv("WANDB_BASE_URL", "https://api.wandb.ai")
+    assert tracking.wandb_mode("auto") == "offline"  # pas de clé pour ce serveur
+    monkeypatch.setenv("WANDB_API_KEY", "x")
+    assert tracking.wandb_mode("auto") == "online"
+    assert tracking.wandb_mode("disabled") == "disabled"
+
+
+def test_windows_netrc_is_found(tmp_path, monkeypatch):
+    """Sous Windows, `wandb login` écrit ~/_netrc, que le module netrc de Python ne lit pas seul."""
+    from rocket_common import tracking
+
+    (tmp_path / "_netrc").write_text("machine api.forge.coreweave.com\n  login user\n  password secret\n")
+    (tmp_path / "_netrc").chmod(0o600)
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setattr(tracking.Path, "home", staticmethod(lambda: tmp_path))
+    assert tracking.has_netrc_key("api.forge.coreweave.com")
+    assert not tracking.has_netrc_key("api.wandb.ai")

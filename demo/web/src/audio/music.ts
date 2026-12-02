@@ -2,7 +2,7 @@
  * La musique de la démo (et d'elle seule : la présentation et l'explorateur sont muets). Le spectacle (show/show.ts)
  * place les atterrissages sur les moments forts du morceau ; ici, on se contente de le jouer à la bonne position.
  *
- * Fichiers (facultatifs, non publiés) : audio/music.mp3 et audio/music.json (tempo, temps, drops ; écrit par
+ * Fichiers (facultatifs) : audio/music.mp3 et audio/music.json (tempo, temps, drops ; écrit par
  * demo/export/analyze_music.py). S'ils manquent, la démo tourne sans musique.
  *
  * Le morceau est décodé en mémoire et joué sur l'horloge audio, à l'échantillon près. Pendant qu'il joue, c'est lui

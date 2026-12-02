@@ -149,3 +149,33 @@ def test_flights_played_in_batch_match_one_by_one():
     one_by_one = evaluate(pd, EnvConfig(phase=1), seeds)
     in_batch = evaluate(batched(pd), EnvConfig(phase=1), seeds, batch=True)
     assert in_batch == one_by_one
+
+
+def test_efficiency_bonus_only_when_landed():
+    """Vol court et stabilisation rapide : bonus de 0 à leur poids, versés seulement si posée."""
+    from rocket_mathis.env.reward import efficiency_bonus
+
+    config = EnvConfig().with_overrides(["w_quick=10", "w_settle=10"])
+    assert efficiency_bonus(config, 6.0, 0.0) == pytest.approx(20.0)
+    assert efficiency_bonus(config, 10.0, 1.5) == pytest.approx(5.0 + 5.0)
+    assert efficiency_bonus(config, 20.0, 5.0) == 0.0
+    assert efficiency_bonus(EnvConfig(), 6.0, 0.0) == 0.0  # sans poids : rien ne change
+
+    for weights, bonus in ((["w_quick=0", "w_settle=0"], 0.0), (["w_quick=10", "w_settle=10"], None)):
+        env = RocketLandingEnv(EnvConfig().with_overrides(weights))
+        place(env, base_height=0.02)
+        _, _, _, info = run(env, OFF)
+        expected = (
+            bonus
+            if bonus is not None
+            else efficiency_bonus(env.config, info["touchdown_time"], info["settle_time"])
+        )
+        plain = RocketLandingEnv()
+        place(plain, base_height=0.02)
+        reference = run(plain, OFF)[3]["reward_terms"]["final"]
+        assert info["reward_terms"]["final"] == pytest.approx(reference + expected)
+        assert expected > 0 or bonus == 0.0
+
+    env = RocketLandingEnv(EnvConfig().with_overrides(["w_quick=10", "w_settle=10"]))
+    place(env, base_height=0.5, vz=-4.0)
+    assert run(env, OFF)[3]["reward_terms"]["final"] < -50.0  # échec : aucun bonus

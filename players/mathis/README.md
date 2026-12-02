@@ -44,6 +44,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 11 | Bascule du pont ± 2,1° (contrat, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)), jambes amorties | ✅ phase 3 validée par PPO (91 %) |
 | 12 | PD à un seul allumage : l'excédent de poussée minimale compte pour le rattrapage latéral | ✅ PD à 100 % en phases 2 et 3 |
 | 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
+| 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | 🔄 campagne `un-allumage` |
 
 ## Journal visuel
 
@@ -603,3 +604,34 @@ Un meilleur pilote de phase 2 encaisse aussi les vagues : 95 à 99 %, contre 91 
 - Les gains ne s'additionnent pas : chaque option seule atteint déjà le plafond du contrat. La combinée est surtout très régulière (aucune graine sous 96 % en phase 2).
 - Elle rallume beaucoup plus : 26 allumages par vol, contre ~10 pour chaque option seule.
 - Pour savoir quelles options servent vraiment, la campagne `ablation-combinee` retire un des trois à la fois (en cours).
+
+### Étape 14 : un seul allumage et un atterrissage efficace ([`landing_env.py`](src/rocket_mathis/env/landing_env.py), [`reward.py`](src/rocket_mathis/env/reward.py), [`config.py`](src/rocket_mathis/env/config.py))
+
+Les agents de l'étape 13 se posent presque toujours, mais en pulsant : 9 allumages par vol en moyenne. Rien ne l'interdisait : le contrat permet de rallumer, et la récompense ne compte que le carburant brûlé. Pulser permet même de doser une poussée moyenne sous la poussée minimale (60 %, plus que le poids). Objectif : se poser comme un Falcon 9, en un seul allumage, vite, sans gaspiller et en se stabilisant tout de suite.
+
+**Mesures** (nouvelles, dans `evaluate` et les résumés de campagne, sur les vols réussis) : durée du vol jusqu'au premier contact, puis du contact à la fusée immobile. Point de départ, 100 vols du contrat (10ᵉ percentile, médiane, 90ᵉ percentile) :
+
+| Phase 2 | Posées | Durée du vol | Stabilisation | Carburant restant | Allumages |
+|---|---|---|---|---|---|
+| PD à un seul allumage | 100 % | 8,8 · 9,9 · 10,7 s | 0,1 · 0,4 · 1,6 s | 9 · 12 · 16 kg | 1 |
+| PPO, retours normalisés (étape 13) | 99 % | **7,6 · 8,7 · 10,4 s** | 0,2 · 0,7 · 1,9 s | **10 · 16 · 20 kg** | 6 · 9 · 13 |
+| PPO, réglages d'avant l'étape 13 | 98 % | 11,5 · 12,4 · 13,2 s | 0,3 · 2,0 · 3,5 s | 1 · 4 · 7 kg | 11 · 14 · 18 |
+
+- Le meilleur agent vole déjà plus vite que le PD et garde plus de carburant, malgré ses rallumages : le PD allume prudemment (à 80 % de poussée demandée), l'agent plus tard et plus fort.
+- En phase 3, mêmes valeurs, sauf la stabilisation de l'agent : 1,7 s en médiane (0,3 à 3 s), le pont qui bascule le fait davantage osciller après le contact.
+
+**Un seul allumage** (`single_burn=true`) : une contrainte du moteur, pas une pénalité. Une fois allumé, il tourne jusqu'au contact, au moins à la poussée minimale (une commande sous 0 la donne), comme le landing burn d'un booster. Une pénalité par allumage serait un compromis à régler, que l'agent pourrait juger rentable de payer.
+
+- L'agent sait si le moteur tourne : le carburant observé passe sous 1 au premier allumage. Aucune observation n'est ajoutée (une nouvelle valeur après celles du pont aurait cassé le passage des modèles de phase 2 à la phase 3).
+- C'est un choix plus strict que le contrat, gardé par `contract()` : les évaluations et le choix du meilleur modèle se font avec la contrainte.
+- Avec la contrainte, le PD à un seul allumage fait 100 % en phase 2 et 97 % en phase 3 (il coupait parfois quand la fusée remontait). Le modèle de l'étape 13, qui pulse, tombe à **20 %** : il faut réentraîner.
+
+**Bonus d'efficacité** (`w_quick`, `w_settle`), versés **seulement si la fusée est posée** : rater n'est jamais plus rentable que se poser lentement. Ils restent petits (+10 chacun, contre +100 à +150 pour un atterrissage) : la réussite d'abord, l'efficacité pour départager.
+
+- Vol court : bonus plein si le premier contact arrive avant 6 s, nul après 14 s (échelle choisie sur les mesures ci-dessus).
+- Stabilisation rapide : bonus plein si la fusée est immobile dès le contact, nul après 3 s. Moteur et RCS sont coupés au contact : seule la qualité du toucher (vitesse, glissement, alignement sur le pont) la raccourcit.
+- Carburant : déjà compté pendant le vol (1 par kg brûlé), et la mesure montre que ça marche (16 kg restants). Pas de terme de plus.
+
+Vérifications : 124 tests (dont la contrainte, les mesures et les bonus) ; avec les réglages par défaut, les 320 vols de l'outil de non-régression sont identiques au bit près.
+
+**Campagne `un-allumage`** (phase 2 depuis zéro, critique séparé et retours normalisés, 4 graines, puis évaluée en phase 3) : la contrainte seule, puis la contrainte avec les deux bonus. Elle part après `ablation-combinee`, avec le réseau que celle-ci désignera.

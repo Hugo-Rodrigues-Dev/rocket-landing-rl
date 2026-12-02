@@ -217,6 +217,30 @@ SUITES: dict[str, list[Config]] = {
         ),
         Config("large-separe", "ppo", "grouped-large-separe", 3_000_000, seeds=(0, 1, 2, 3), phase=2),
     ],
+    # Un seul allumage, comme un Falcon 9 (single_burn : allumé, le moteur ne coupe plus avant le
+    # contact), réseau et retours de l'étape 13. Phase 2 depuis zéro, puis évaluée en phase 3 :
+    # - la contrainte seule ;
+    # - avec les bonus d'efficacité versés si posée : vol court, stabilisation rapide (+10 chacun).
+    "un-allumage": [
+        Config(
+            "contrainte",
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward", "--set", "single_burn=true"),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+        Config(
+            "contrainte-bonus",
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward", "--set", "single_burn=true", "reward.w_quick=10", "reward.w_settle=10"),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+    ],
     "phase3-combine": [
         Config(
             "contact-bruit",

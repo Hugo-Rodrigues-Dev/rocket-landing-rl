@@ -6,14 +6,13 @@ from dataclasses import dataclass
 import numpy as np
 
 from rocket_mathis.env.config import EnvConfig
-from rocket_mathis.env.observation import decode
+from rocket_mathis.env.observation import action_size, decode
 from rocket_mathis.sim.engine import GIMBAL_MAX, T_MAX
 
 MASS = 1000.0  # masse à vide (kg)
 INERTIA = 11_632.0  # tangage / lacet (kg·m²), calculé par MuJoCo
 LEVER = 3.854  # distance centre de masse → pivot de la tuyère (m)
 ROLL_DAMPING = 500.0  # N·m par rad/s de roulis
-G = 9.81
 
 
 @dataclass(frozen=True)
@@ -59,7 +58,7 @@ class Controller:
 
     def off(self) -> np.ndarray:
         """Tout coupé (après le contact)."""
-        return np.array([-1.0] + [0.0] * (5 if self.config.has_rcs else 2))
+        return np.r_[-1.0, np.zeros(action_size(self.config) - 1)]
 
     def target_axis(self, o: dict, f: np.ndarray) -> np.ndarray:
         """Axe voulu pour la fusée : la direction de poussée `f`, puis la normale du pont près du

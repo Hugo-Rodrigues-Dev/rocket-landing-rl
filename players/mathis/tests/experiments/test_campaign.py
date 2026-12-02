@@ -32,9 +32,8 @@ def test_summary_averages_over_seeds(tmp_path, monkeypatch):
         run.run_dir.mkdir()
         result = {"success_rate": success, "precision_median_m": 0.3, "impact_speed_mean": -0.5}
         (run.run_dir / "evaluation.json").write_text(json.dumps(result), encoding="utf-8")
-        (log_dir / f"{run.name}.log").write_text(
-            "[curriculum] difficulté → 1.0 (pas 300,000)\nterminé en 30.0 min\n", encoding="utf-8"
-        )
+        info = {"name": run.name, "minutes": 30.0, "steps_to_contract": 300_000}  # écrit par l'entraînement
+        (run.run_dir / "run.json").write_text(json.dumps(info), encoding="utf-8")
     table = summary.summarize("principal", runs, log_dir)
     assert "| ppo-grouped | 2 | 95% ± 7% |" in table
     assert "300 000 ± 0" in table

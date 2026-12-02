@@ -16,7 +16,7 @@ Les choix de récompense sont expliqués dans le README (étape 6).
 
 import argparse
 import math
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 
 import numpy as np
 
@@ -161,20 +161,6 @@ class RewardConfig:
 
 # ---------------------------------------------------------------------------- l'ensemble
 
-# Anciens noms à plat (avant le regroupement) → chemin, pour que `--set fuel_mass=80` marche encore.
-LEGACY_NAMES = {
-    **{f"barge_{name}": f"barge.{name}" for name in ("theta", "sigma", "max_speed", "max_accel")},
-    "fuel_mass": "fuel.mass",
-    "isp": "fuel.isp",
-    "min_throttle": "fuel.min_throttle",
-    "wave_heave": "waves.heave",
-    "wave_heave_period": "waves.heave_period",
-    "wave_tilt_deg": "waves.tilt_deg",
-    "wave_tilt_period": "waves.tilt_period",
-    "wave_curriculum": "waves.curriculum",
-    **{f"ref_{f.name}": f"guidance.{f.name}" for f in fields(GuidanceConfig)},
-}
-
 
 @dataclass(frozen=True)
 class EnvConfig:
@@ -284,8 +270,7 @@ class EnvConfig:
 
     def with_overrides(self, assignments: list[str]) -> "EnvConfig":
         """`["gamma=0.995", "fuel.mass=80"]` → nouveau config, pour les ablations en ligne de
-        commande. Un nom sans groupe est cherché dans tous les groupes (les noms y sont uniques),
-        et les anciens noms à plat (fuel_mass, ref_cone_slope…) restent acceptés."""
+        commande. Un nom sans groupe est cherché dans tous les groupes (les noms y sont uniques)."""
         config = self
         for item in assignments:
             key, _, value = item.partition("=")
@@ -297,22 +282,22 @@ class EnvConfig:
         return config
 
 
-GROUPS = ("start", "barge", "fuel", "waves", "end", "guidance", "reward")
+# Groupes de réglages (start, barge, fuel…) → leurs champs
+GROUP_FIELDS = {f.name: {g.name for g in fields(f.type)} for f in fields(EnvConfig) if is_dataclass(f.type)}
 
 
 def _resolve(key: str) -> tuple[str | None, str]:
-    """Nom d'un réglage (« fuel.mass », « w_fuel », « fuel_mass ») → (groupe ou None, champ)."""
-    key = LEGACY_NAMES.get(key, key)
-    if "." in key:
-        group, name = key.split(".", 1)
-        if group in GROUPS and name in {f.name for f in fields(getattr(EnvConfig(), group))}:
+    """Nom d'un réglage (« fuel.mass », « w_fuel », « heading_frame ») → (groupe ou None, champ)."""
+    group, _, name = key.rpartition(".")
+    if group:
+        if name in GROUP_FIELDS.get(group, ()):
             return group, name
-    elif key in {f.name for f in fields(EnvConfig)} and key not in GROUPS:
-        return None, key
+    elif name in {f.name for f in fields(EnvConfig)} and name not in GROUP_FIELDS:
+        return None, name
     else:
-        matches = [g for g in GROUPS if key in {f.name for f in fields(getattr(EnvConfig(), g))}]
+        matches = [g for g, names in GROUP_FIELDS.items() if name in names]
         if len(matches) == 1:
-            return matches[0], key
+            return matches[0], name
     raise KeyError(f"paramètre inconnu : {key}")
 
 

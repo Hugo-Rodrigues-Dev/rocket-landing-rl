@@ -19,9 +19,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from rocket_mathis.control.base import AttitudeSettings, Controller, G
+from rocket_mathis.control.base import AttitudeSettings, Controller
 from rocket_mathis.env.config import EnvConfig
-from rocket_mathis.sim.engine import T_MAX
+from rocket_mathis.sim.engine import T_MAX, G
 
 
 @dataclass(frozen=True)
@@ -60,10 +60,8 @@ class SingleBurnController(Controller):
         a_xy = self.horizontal_accel(o)
         f = np.array([a_xy[0], a_xy[1], G + az])
         self._lit = self.engine_on(o, mass, height, speed, az)
-        if not self._lit:
-            return self.command(o, f, 0.0, mass)
         minimum = self.config.fuel.min_throttle * T_MAX if self.config.has_fuel else 0.0
-        thrust = float(np.clip(mass * f @ o["z_axis"], minimum, T_MAX))
+        thrust = float(np.clip(mass * f @ o["z_axis"], minimum, T_MAX)) if self._lit else 0.0
         return self.command(o, f, thrust, mass)
 
     def braking(self, height: float, speed: float) -> float:

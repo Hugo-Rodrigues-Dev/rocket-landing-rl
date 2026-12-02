@@ -4,9 +4,7 @@ Registre : ALGORITHMS associe un nom à un Algorithm (classe SB3, nombre d'envir
 défaut, hyperparamètres). Ajouter un algorithme revient à y ajouter une entrée.
 """
 
-import importlib
 import json
-import re
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,29 +30,24 @@ def _ppo(env, ent_coef: float) -> dict:
     }
 
 
+# SAC et TD3 : réglages hors politique communs
+OFF_POLICY = {
+    "learning_rate": 3e-4,
+    "buffer_size": 1_000_000,
+    "learning_starts": 10_000,
+    "batch_size": 256,
+    "tau": 0.005,
+}
+
+
 def _sac(env, ent_coef: float) -> dict:
-    return {
-        "learning_rate": 3e-4,
-        "buffer_size": 1_000_000,
-        "learning_starts": 10_000,
-        "batch_size": 256,
-        "tau": 0.005,
-        "ent_coef": "auto",
-    }
+    return OFF_POLICY | {"ent_coef": "auto"}
 
 
 def _td3(env, ent_coef: float) -> dict:
     n = env.action_space.shape[0]  # 3 actions, 6 avec les RCS
-    return {
-        "learning_rate": 3e-4,
-        "buffer_size": 1_000_000,
-        "learning_starts": 10_000,
-        "batch_size": 256,
-        "tau": 0.005,
-        "policy_delay": 2,
-        # bruit d'exploration gaussien sur l'action (SB3 n'en met aucun par défaut)
-        "action_noise": NormalActionNoise(mean=np.zeros(n), sigma=0.1 * np.ones(n)),
-    }
+    # bruit d'exploration gaussien sur l'action (SB3 n'en met aucun par défaut)
+    return OFF_POLICY | {"policy_delay": 2, "action_noise": NormalActionNoise(np.zeros(n), 0.1 * np.ones(n))}
 
 
 @dataclass(frozen=True)
@@ -93,33 +86,13 @@ def make_model(
     )
 
 
-# Modules déplacés depuis l'enregistrement de certains modèles : ancien chemin → nouveau.
-MOVED_MODULES = {"rocket_mathis.networks": "rocket_mathis.rl.networks"}
-
-
 def load_model(path: str | Path, device: str = "cpu") -> BaseAlgorithm:
-    """Charge un modèle SB3 enregistré (.zip), quel que soit l'algorithme et l'époque du code.
-
-    L'algorithme se lit dans le fichier (PPO, SAC ou TD3 ont chacun leurs réglages). Le fichier garde
-    aussi le chemin Python de la classe du réseau : pour un modèle enregistré avant le découpage en
-    sous-modules (`rocket_mathis.networks.GroupedEncoder`), on reconstruit ses policy_kwargs avec le
-    chemin actuel.
-    """
+    """Charge un modèle SB3 enregistré (.zip) ; l'algorithme se lit dans le fichier (PPO, SAC et TD3
+    ont chacun leurs réglages)."""
     with zipfile.ZipFile(path) as archive:
         data = json.loads(archive.read("data"))
     algo = PPO if "n_epochs" in data else TD3 if "policy_delay" in data else SAC
-    return algo.load(path, device=device, custom_objects=_moved_objects(data))
-
-
-def _moved_objects(data: dict) -> dict:
-    kwargs = data.get("policy_kwargs", {})
-    extractor = kwargs.get("features_extractor_class", "")
-    match = re.fullmatch(r"<class '(.+)\.(\w+)'>", extractor if isinstance(extractor, str) else "")
-    if not match or match.group(1) not in MOVED_MODULES:
-        return {}
-    module = importlib.import_module(MOVED_MODULES[match.group(1)])
-    readable = {k: v for k, v in kwargs.items() if not k.startswith(":") and k != "features_extractor_class"}
-    return {"policy_kwargs": readable | {"features_extractor_class": getattr(module, match.group(2))}}
+    return algo.load(path, device=device)
 
 
 def deterministic(model: BaseAlgorithm):

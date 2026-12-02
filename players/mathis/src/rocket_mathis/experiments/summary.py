@@ -1,13 +1,11 @@
 """Résumé d'une campagne : moyenne ± écart-type sur les graines, en Markdown et en CSV.
 
 Chaque run laisse dans son dossier evaluation.json (contrat), run.json (durée, pas pour atteindre
-le contrat) et, après une phase 0, evaluation-phase1.json. Les runs d'avant run.json se lisent
-encore dans leur journal.
+le contrat) et, après une phase 0, evaluation-phase1.json.
 """
 
 import csv
 import json
-import re
 import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -32,41 +30,21 @@ def _json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-@dataclass
-class RunResult:
-    """Les mesures d'un run terminé (None : non disponible)."""
-
-    config: str
-    seed: int
-    values: dict[str, float | None]
-
-    @classmethod
-    def load(cls, run: Run, log_dir: Path) -> "RunResult | None":
-        evaluation = _json(run.run_dir / "evaluation.json")
-        if not evaluation:
-            return None  # pas encore fini
-        info = _json(run.run_dir / "run.json") or _from_log(log_dir / f"{run.name}.log")
-        values = {
-            "contract": evaluation["success_rate"],
-            "precision": evaluation["precision_median_m"],
-            "impact": evaluation["impact_speed_mean"],
-            "ignitions": evaluation.get("ignitions_mean"),
-            "fuel": evaluation.get("fuel_remaining_mean_kg"),
-            "phase1": _json(run.run_dir / "evaluation-phase1.json").get("success_rate"),
-            "steps_to_contract": info.get("steps_to_contract"),
-            "minutes": info.get("minutes"),
-        }
-        return cls(run.config.name, run.seed, values)
-
-
-def _from_log(log: Path) -> dict:
-    """Runs d'avant run.json : durée et pas pour atteindre le contrat, lus dans le journal."""
-    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-    steps = re.search(r"difficulté → 1\.0 \(pas ([\d,\s ]+)\)", text)
-    minutes = re.search(r"terminé en ([\d.]+) min", text)
+def run_values(run: Run) -> dict[str, float | None] | None:
+    """Les mesures d'un run terminé (None : non disponible), ou None s'il n'est pas fini."""
+    evaluation = _json(run.run_dir / "evaluation.json")
+    if not evaluation:
+        return None
+    info = _json(run.run_dir / "run.json")
     return {
-        "steps_to_contract": float(re.sub(r"\D", "", steps.group(1))) if steps else None,
-        "minutes": float(minutes.group(1)) if minutes else None,
+        "contract": evaluation["success_rate"],
+        "precision": evaluation["precision_median_m"],
+        "impact": evaluation["impact_speed_mean"],
+        "ignitions": evaluation.get("ignitions_mean"),
+        "fuel": evaluation.get("fuel_remaining_mean_kg"),
+        "phase1": _json(run.run_dir / "evaluation-phase1.json").get("success_rate"),
+        "steps_to_contract": info.get("steps_to_contract"),
+        "minutes": info.get("minutes"),
     }
 
 
@@ -78,9 +56,9 @@ class ConfigSummary:
     seeds: list[int] = field(default_factory=list)
     values: dict[str, list[float]] = field(default_factory=dict)
 
-    def add(self, result: RunResult) -> None:
-        self.seeds.append(result.seed)
-        for key, value in result.values.items():
+    def add(self, seed: int, values: dict[str, float | None]) -> None:
+        self.seeds.append(seed)
+        for key, value in values.items():
             if value is not None:
                 self.values.setdefault(key, []).append(float(value))
 
@@ -102,9 +80,9 @@ def summarize(suite: str, runs: list[Run], log_dir: Path) -> str:
     """Tableau de la suite (Markdown), écrit aussi dans log_dir/resume.md et resume.csv."""
     configs: dict[str, ConfigSummary] = {}
     for run in runs:
-        result = RunResult.load(run, log_dir)
-        if result:
-            configs.setdefault(result.config, ConfigSummary(result.config)).add(result)
+        values = run_values(run)
+        if values:
+            configs.setdefault(run.config.name, ConfigSummary(run.config.name)).add(run.seed, values)
     header = ["Configuration", "Graines", *(title for title, _ in COLUMNS.values())]
     rows = [summary.row() for summary in configs.values()]
     table = "\n".join(

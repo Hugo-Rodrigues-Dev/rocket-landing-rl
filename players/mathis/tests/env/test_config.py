@@ -5,12 +5,11 @@ import pytest
 from rocket_mathis.env.config import EnvConfig
 
 
-def test_overrides_accept_paths_unique_names_and_legacy_names():
-    c = EnvConfig(phase=2).with_overrides(
-        ["fuel.mass=80", "w_fuel=2", "ref_cone_slope=0", "heading_frame=false"]
-    )
+def test_overrides_accept_paths_and_unique_names():
+    c = EnvConfig(phase=2).with_overrides(["fuel.mass=80", "w_fuel=2", "cone_slope=0", "heading_frame=false"])
     assert c.fuel.mass == 80 and c.reward.w_fuel == 2 and c.guidance.cone_slope == 0 and not c.heading_frame
-    assert EnvConfig().with_overrides(["fuel_mass=80"]).fuel.mass == 80  # ancien nom à plat
+    with pytest.raises(KeyError):
+        EnvConfig().with_overrides(["fuel_mass=80"])  # anciens noms à plat : remplacés par fuel.mass
     assert EnvConfig().with_overrides(["waves.tilt_period=7,9"]).waves.tilt_period == (7.0, 9.0)
     with pytest.raises(KeyError):
         EnvConfig().with_overrides(["inconnu=1"])

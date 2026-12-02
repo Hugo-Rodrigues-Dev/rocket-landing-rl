@@ -22,7 +22,8 @@ import argparse
 import json
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
+from functools import partial
 from pathlib import Path
 
 import torch
@@ -101,7 +102,9 @@ class Training:
         train_env = self.build_envs()
         model = self.build_model(train_env)
         model.set_logger(
-            Logger(folder=None, output_formats=[HumanOutputFormat(sys.stdout), *trackers.writers])
+            Logger(
+                folder=None, output_formats=[HumanOutputFormat(sys.stdout), *(t.writer() for t in trackers)]
+            )
         )
         start = time.time()
         callbacks = self.callbacks()
@@ -111,13 +114,15 @@ class Training:
         print(f"Entraînement terminé en {minutes:.1f} min")
         self.write_run_info(minutes, curriculum=callbacks.callbacks[0])
         results = self.evaluate()
-        trackers.report(results, minutes=(time.time() - start) / 60, files=[self.run_dir / "evaluation.json"])
+        report(
+            trackers, results, minutes=(time.time() - start) / 60, files=[self.run_dir / "evaluation.json"]
+        )
         train_env.close()
         return results
 
     # ------------------------------------------------------------------ étapes
 
-    def start_tracking(self) -> "Trackers":
+    def start_tracking(self) -> list:
         c = self.config
         info = RunInfo(
             name=self.name,
@@ -126,17 +131,17 @@ class Training:
             group="mathis",
             tags=[f"phase{c.env.phase}", c.algo, c.arch, *(["ablation"] if c.overrides else [])],
         )
-        return Trackers(start_trackers(list(c.track), info, RUNS_DIR, wandb=c.wandb))
+        return start_trackers(list(c.track), info, RUNS_DIR, wandb=c.wandb)
 
     def make_env(self) -> RocketLandingEnv | JumpStart:
-        """Environnement d'entraînement : avec jump start, le PD pilote le début des épisodes."""
-        env = RocketLandingEnv(self.config.env)
-        return JumpStart(env, floor=self.config.handover_floor) if self.config.jump_start else env
+        return make_training_env(self.config.env, self.config.jump_start, self.config.handover_floor)
 
     def build_envs(self) -> VecEnv:
         c = self.config
         vec_cls = SubprocVecEnv if c.envs > 1 else DummyVecEnv
-        envs = vec_cls([self._monitored for _ in range(c.envs)])
+        # chaque sous-processus reçoit seulement la config de l'environnement, pas tout l'entraînement
+        factory = partial(make_training_env, c.env, c.jump_start, c.handover_floor, monitor=True)
+        envs = vec_cls([factory for _ in range(c.envs)])
         envs.seed(c.seed)
         return envs
 
@@ -217,9 +222,6 @@ class Training:
 
     # ------------------------------------------------------------------ détails
 
-    def _monitored(self) -> Monitor:
-        return Monitor(self.make_env())
-
     def _device(self) -> str:
         if self.config.device != "auto":
             return self.config.device
@@ -227,79 +229,66 @@ class Training:
         return "cuda" if self.config.algo != "ppo" and torch.cuda.is_available() else "cpu"
 
 
-class Trackers:
-    """Les suivis du run (WandB, MLflow) derrière une seule interface."""
+def make_training_env(env_config: EnvConfig, jump_start: bool, handover_floor: float, monitor: bool = False):
+    """Environnement d'entraînement : avec jump start, le PD pilote le début des épisodes."""
+    env = RocketLandingEnv(env_config)
+    env = JumpStart(env, floor=handover_floor) if jump_start else env
+    return Monitor(env) if monitor else env
 
-    def __init__(self, trackers: list):
-        self.trackers = trackers
 
-    @property
-    def writers(self) -> list:
-        return [t.writer() for t in self.trackers]
-
-    def report(self, results: dict, minutes: float, files: list[Path]) -> None:
-        summary = {f"contract/{k}": v for k, v in results.items() if not isinstance(v, dict)}
-        summary |= {f"contract/outcome_{k}": v for k, v in results["outcomes"].items()}
-        summary["train/minutes"] = minutes
-        for tracker in self.trackers:
-            tracker.summary(summary)
-            for path in files:
-                tracker.artifact(path)
-            tracker.finish()
+def report(trackers: list, results: dict, minutes: float, files: list[Path]) -> None:
+    """Résultats du contrat et fichiers du run vers chaque suivi (WandB, MLflow), puis clôture."""
+    summary = {f"contract/{k}": v for k, v in results.items() if not isinstance(v, dict)}
+    summary |= {f"contract/outcome_{k}": v for k, v in results["outcomes"].items()}
+    summary["train/minutes"] = minutes
+    for tracker in trackers:
+        tracker.summary(summary)
+        for path in files:
+            tracker.artifact(path)
+        tracker.finish()
 
 
 def parse_args(argv: list[str] | None = None) -> TrainConfig:
-    defaults = TrainConfig()
+    """Ligne de commande → TrainConfig. Les valeurs par défaut sont celles de TrainConfig ; chaque
+    option porte le nom d'un champ (sauf --phase et --set, qui donnent env, et --no-curriculum)."""
+    d = TrainConfig()
     parser = argparse.ArgumentParser(description="Entraînement SB3 de la fusée")
-    parser.add_argument("--algo", choices=list(ALGORITHMS), default=defaults.algo)
     add_config_args(parser)
-    parser.add_argument("--steps", type=int, default=defaults.steps)
-    parser.add_argument("--seed", type=int, default=defaults.seed)
-    parser.add_argument("--n-envs", type=int, default=None, help="par défaut : 8 pour PPO, 1 sinon")
-    parser.add_argument(
-        "--arch", choices=list(ARCHITECTURES), default=defaults.arch, help="réseau (networks.py)"
+    option = parser.add_argument
+    option("--algo", choices=list(ALGORITHMS), default=d.algo)
+    option("--arch", choices=list(ARCHITECTURES), default=d.arch, help="réseau (networks.py)")
+    option("--steps", type=int, default=d.steps)
+    option("--seed", type=int, default=d.seed)
+    option("--n-envs", type=int, default=d.n_envs, help="par défaut : celui de l'algorithme (8 pour PPO)")
+    option("--name", default=d.name)
+    option("--device", default=d.device, help="auto, cpu ou cuda")
+    option("--no-curriculum", action="store_true", help="départs du contrat dès le début")
+    option(
+        "--curriculum-start", type=float, default=d.curriculum_start, help="niveau de départ du curriculum"
     )
-    parser.add_argument("--no-curriculum", action="store_true", help="départs du contrat dès le début")
-    parser.add_argument("--curriculum-start", type=float, default=0.0, help="niveau de départ du curriculum")
-    parser.add_argument("--jump-start", action="store_true", help="le PD pilote le début des épisodes")
-    parser.add_argument(
-        "--handover-floor", type=float, default=FLOOR, help="jump start : passation la plus basse (m)"
+    option("--jump-start", action="store_true", help="le PD pilote le début des épisodes")
+    option(
+        "--handover-floor",
+        type=float,
+        default=d.handover_floor,
+        help="jump start : passation la plus basse (m)",
     )
-    parser.add_argument("--init", default=None, help="repartir d'un modèle (.zip)")
-    parser.add_argument(
-        "--critic-warmup", type=int, default=0, help="pas d'échauffement du critique (avec --init)"
-    )
-    parser.add_argument("--lr", type=float, default=None, help="taux d'apprentissage (après l'échauffement)")
-    parser.add_argument("--ent-coef", type=float, default=defaults.ent_coef, help="bonus d'entropie de PPO")
-    parser.add_argument("--log-std", type=float, default=None, help="PPO : log de l'écart-type des actions")
-    parser.add_argument("--throttle-log-std", type=float, default=None, help="PPO : idem, poussée seule")
-    parser.add_argument("--device", default=defaults.device, help="auto, cpu ou cuda")
-    parser.add_argument("--track", choices=TRACKERS, nargs="*", default=list(TRACKERS), help="suivis")
-    parser.add_argument("--wandb", choices=["auto", "online", "offline", "disabled"], default=defaults.wandb)
-    parser.add_argument("--name", default=None)
+    option("--init", default=d.init, help="repartir d'un modèle (.zip)")
+    option("--critic-warmup", type=int, default=d.critic_warmup, help="pas d'échauffement du critique")
+    option("--lr", type=float, default=d.lr, help="taux d'apprentissage (après l'échauffement)")
+    option("--ent-coef", type=float, default=d.ent_coef, help="bonus d'entropie de PPO")
+    option("--log-std", type=float, default=d.log_std, help="PPO : log de l'écart-type des actions")
+    option("--throttle-log-std", type=float, default=d.throttle_log_std, help="PPO : idem, poussée seule")
+    option("--track", choices=TRACKERS, nargs="*", default=list(d.track), help="suivis")
+    option("--wandb", choices=["auto", "online", "offline", "disabled"], default=d.wandb)
     args = parser.parse_args(argv)
+    named = {f.name for f in fields(TrainConfig)} - {"env", "overrides", "curriculum", "track"}
     return TrainConfig(
         env=config_from_args(args),
-        overrides=tuple(args.set or ()),
-        algo=args.algo,
-        arch=args.arch,
-        steps=args.steps,
-        seed=args.seed,
-        n_envs=args.n_envs,
-        name=args.name,
-        device=args.device,
+        overrides=tuple(args.set),
         curriculum=not args.no_curriculum,
-        curriculum_start=args.curriculum_start,
-        jump_start=args.jump_start,
-        handover_floor=args.handover_floor,
-        init=args.init,
-        critic_warmup=args.critic_warmup,
-        lr=args.lr,
-        ent_coef=args.ent_coef,
-        log_std=args.log_std,
-        throttle_log_std=args.throttle_log_std,
         track=tuple(args.track),
-        wandb=args.wandb,
+        **{name: value for name, value in vars(args).items() if name in named},
     )
 
 

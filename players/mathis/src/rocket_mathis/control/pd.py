@@ -12,9 +12,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from rocket_mathis.control.base import AttitudeSettings, Controller, G
+from rocket_mathis.control.base import AttitudeSettings, Controller
 from rocket_mathis.env.config import EnvConfig
-from rocket_mathis.sim.engine import T_MAX
+from rocket_mathis.sim.engine import T_MAX, G
 
 
 @dataclass(frozen=True)

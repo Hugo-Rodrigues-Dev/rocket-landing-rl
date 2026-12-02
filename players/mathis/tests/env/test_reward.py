@@ -108,7 +108,7 @@ def test_approach_cone_slows_descent_off_axis():
     off_axis = c.reference_velocity(np.array([25.0, 0.0, 20.0]))
     assert on_axis[2] == pytest.approx(-5.0)
     assert off_axis[2] == 0.0 and off_axis[0] < 0  # cap vers le pont, sans descendre
-    no_cone = c.with_overrides(["ref_cone_slope=0"]).reference_velocity(np.array([25.0, 0.0, 20.0]))
+    no_cone = c.with_overrides(["guidance.cone_slope=0"]).reference_velocity(np.array([25.0, 0.0, 20.0]))
     assert no_cone[2] == pytest.approx(-5.0)
 
 
@@ -120,7 +120,7 @@ def test_braking_profile_only_from_phase_2():
     assert c.reference_velocity(on_axis)[2] == pytest.approx(-np.sqrt(0.6**2 + 2 * 2.5 * 20))
     assert c.reference_velocity(np.zeros(3))[2] == pytest.approx(-0.6)  # touche à v_min
     assert c.reference_velocity(np.array([0.0, 0.0, 200.0]))[2] == -15.0  # plafond
-    linear = c.with_overrides(["ref_braking_accel=0"]).reference_velocity(on_axis)[2]
+    linear = c.with_overrides(["guidance.braking_accel=0"]).reference_velocity(on_axis)[2]
     assert linear == pytest.approx(-5.0)
 
 

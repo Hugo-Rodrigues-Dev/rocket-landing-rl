@@ -121,7 +121,7 @@ Dépendances à sens unique : `sim` → `env` → `control`, `rl` → `evaluatio
 | [`viz/`](src/rocket_mathis/viz) | GIF, visualisation en direct, captures du journal |
 | [`scripts/windows/`](scripts/windows) | lancer et suivre les campagnes sur le PC d'entraînement |
 
-**Réglages.** `EnvConfig` regroupe la tâche du contrat (`start`, `barge`, `fuel`, `waves`, `end`, couples des RCS) et les choix de l'agent (`guidance`, `reward`, fréquence, repère, phase des RCS) ; `contract()` garde les seconds et remet la première. En ligne de commande, `--set fuel.mass=80` ou `--set w_fuel=2` (un nom unique suffit ; les anciens noms à plat comme `fuel_mass` restent acceptés). Les PD ont leurs réglages en dataclasses (`PDGains`, `BurnSettings`, `AttitudeSettings`), l'entraînement aussi (`TrainConfig`, lancé par `Training(config).run()`), et les algorithmes sont dans un registre (`ALGORITHMS`).
+**Réglages.** `EnvConfig` regroupe la tâche du contrat (`start`, `barge`, `fuel`, `waves`, `end`, couples des RCS) et les choix de l'agent (`guidance`, `reward`, fréquence, repère, phase des RCS) ; `contract()` garde les seconds et remet la première. En ligne de commande, `--set fuel.mass=80` ou `--set w_fuel=2` (un nom unique suffit). Les PD ont leurs réglages en dataclasses (`PDGains`, `BurnSettings`, `AttitudeSettings`), l'entraînement aussi (`TrainConfig`, lancé par `Training(config).run()`), et les algorithmes sont dans un registre (`ALGORITHMS`).
 
 Pour ajouter : un contrôleur → `control/` et une entrée dans `POLICIES` ; un algorithme → une entrée dans `ALGORITHMS` ; une suite → une entrée dans `experiments/suites.py` ; une phase → un groupe ou un réglage `has_…` dans `EnvConfig` et, si besoin, un module dans `sim/` (par exemple `WindConfig` et `sim/wind.py` pour la phase 4).
 
@@ -202,7 +202,7 @@ Ce que ça montre :
 
 **Curriculum jugé sans bruit** ([`train.py`](src/rocket_mathis/rl/train.py)). Pourquoi PPO restait bloqué au niveau 0,2 : à ce niveau, la politique déterministe (l'action moyenne) se posait 9 fois sur 10, mais seulement 6 à 7 fois sur 10 avec le bruit d'exploration. Ce bruit fait clignoter le moteur allumé / éteint autour du seuil de l'action. Or le curriculum jugeait les épisodes d'entraînement, bruités. Il juge maintenant 20 vols déterministes au niveau atteint, tous les 20 000 pas, comme le fait l'évaluation du contrat.
 
-**PPO en phase 2** (`grouped`, RCS, entraîné avec `--set fuel_mass=50`, 3 M pas, 65 min) :
+**PPO en phase 2** (`grouped`, RCS, entraîné avec `--set fuel.mass=50`, 3 M pas, 65 min) :
 
 | Avant (bruit, sans RCS) | Après (sans bruit, RCS) |
 |---|---|
@@ -219,7 +219,7 @@ Ce qui reste :
 - **Une erreur au lancement.** Les évaluations périodiques, qui choisissent le meilleur modèle, passent par `config.contract()`. Cette fonction remet les champs de la tâche à leurs valeurs par défaut, donc 80 kg. C'est voulu pour les ablations de récompense, jugées sur la vraie tâche. Mais ici le modèle s'entraînait à 50 kg et a été choisi à 80 kg. Pour viser le contrat v2, il faut que 50 kg soit la valeur par défaut, pas un `--set`.
 - La courbe du contrat oscille entre 35 et 95 % d'une évaluation à l'autre, sur 20 vols : la politique reste instable après le dernier niveau.
 
-**Coût du carburant** (`w_fuel`, par kg brûlé, 1 par défaut) et **50 kg par défaut** (contrat v2 ; `--set fuel_mass=80` pour le contrat actuel), pour que le meilleur modèle soit aussi choisi à 50 kg. Comparaison de quatre poids, en parallèle sur le PC, l'ordinateur gardé éveillé le temps de la campagne :
+**Coût du carburant** (`w_fuel`, par kg brûlé, 1 par défaut) et **50 kg par défaut** (contrat v2 ; `--set fuel.mass=80` pour le contrat actuel), pour que le meilleur modèle soit aussi choisi à 50 kg. Comparaison de quatre poids, en parallèle sur le PC, l'ordinateur gardé éveillé le temps de la campagne :
 
 ```bash
 uv run python -m rocket_mathis.experiments.campaign phase2 --jobs 4 --n-envs 8   # ≈ 45 min sur le PC (4 runs en parallèle)
@@ -418,7 +418,7 @@ PPO après 1,5 M de pas (niveau 0,4), sur les 100 départs du contrat : **1 pos�
 - vitesse de référence : la descente ralentit puis s'arrête tant que la fusée est hors d'un cône centré sur le pont (pente 1,5, rayon 2 m) ;
 - observation exprimée dans le repère de cap de la fusée : la même situation se lit pareil quel que soit le roulis au départ.
 
-Avec le curriculum corrigé, PPO atteint le départ du contrat en 881 000 pas et se pose **100 fois sur 100** (phase 0), puis **99 sur 100** sur la barge mobile, qu'il n'a jamais vue. Ces trois changements ont été faits ensemble : les ablations (`--set heading_frame=false`, `--set ref_cone_slope=0`) restent à faire pour savoir lequel compte.
+Avec le curriculum corrigé, PPO atteint le départ du contrat en 881 000 pas et se pose **100 fois sur 100** (phase 0), puis **99 sur 100** sur la barge mobile, qu'il n'a jamais vue. Ces trois changements ont été faits ensemble : les ablations (`--set heading_frame=false`, `--set cone_slope=0`) restent à faire pour savoir lequel compte.
 
 TD3 n'en profite pas : il atteint 95 % au niveau 0, monte à 0,2 en 32 000 pas, puis apprend à planer jusqu'au temps écoulé (100 départs du contrat sur 100 finissent en temps écoulé). Élargir le cône à 5 m ne change rien : ce n'est pas la cause. Autre graine : même scénario (80 % au niveau 0,1, puis déclin et vol stationnaire). Sans repère de cap : TD3 oscille (de 84 % à 28 %, puis remonte à 79 %) sans s'effondrer, atteint 0,2 en 133 000 pas, 1 posé sur 100 au contrat. TD3 est instable dans les deux cas ; le repère de cap semble l'aggraver (2 effondrements sur 2, contre 0 sur 1), à confirmer sur plus de graines.
 

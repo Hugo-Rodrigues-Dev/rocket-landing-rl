@@ -3,9 +3,9 @@
 from dataclasses import dataclass
 
 from rocket_hugo.simulation.env import RocketLandingEnv
-from rocket_hugo.simulation.marine_env import WaveBargeEnv, WindBargeEnv
 from rocket_hugo.simulation.phase1_env import MovingBargeEnv
 from rocket_hugo.simulation.phase2_env import ContractFuelBargeEnv
+from rocket_hugo.simulation.phase3_4_env import WaveBargeEnv, WindBargeEnv
 
 OFFICIAL_SEEDS = range(10_000, 10_100)
 

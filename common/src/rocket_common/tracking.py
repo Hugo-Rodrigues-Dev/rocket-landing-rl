@@ -86,11 +86,26 @@ def wandb_mode(requested: str) -> str:
         return requested
     if os.environ.get("WANDB_API_KEY"):
         return "online"
-    try:
-        logged_in = netrc.netrc().authenticators(wandb_host()) is not None
-    except (FileNotFoundError, netrc.NetrcParseError):
-        logged_in = False
-    return "online" if logged_in else "offline"
+    return "online" if has_netrc_key(wandb_host()) else "offline"
+
+
+def netrc_files() -> list[Path]:
+    """Fichiers où `wandb login` range la clé : $NETRC, sinon ~/.netrc, ou ~/_netrc sous Windows
+    (le module netrc de Python ne lit que ~/.netrc)."""
+    if os.environ.get("NETRC"):
+        return [Path(os.environ["NETRC"])]
+    home = Path.home()
+    return [home / ".netrc", home / "_netrc"]
+
+
+def has_netrc_key(host: str) -> bool:
+    for path in netrc_files():
+        try:
+            if netrc.netrc(str(path)).authenticators(host) is not None:
+                return True
+        except (FileNotFoundError, netrc.NetrcParseError):
+            continue
+    return False
 
 
 class WandbTracker:

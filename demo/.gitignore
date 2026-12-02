@@ -1,0 +1,4 @@
+# Générés par blender/build_models.py (régénérables)
+blender/textures/
+blender/previews/
+__pycache__/

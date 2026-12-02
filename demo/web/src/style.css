@@ -1,0 +1,839 @@
+/*
+ * Direction artistique : celle des retransmissions d'atterrissage. Texte blanc posé sur la vidéo, dégradés sombres
+ * en haut et en bas plutôt que des panneaux, filets d'un pixel, chiffres condensés (DIN), capitales espacées.
+ * Une seule couleur d'accent (l'orangé de la flamme) ; vert et rouge réservés à l'issue du vol.
+ */
+:root {
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, 0.55);
+  --faint: rgba(255, 255, 255, 0.22);
+  --hair: rgba(255, 255, 255, 0.35);
+  --accent: #ff9a3c;
+  --good: #46e08a;
+  --bad: #ff5246;
+  --display: "DIN Condensed", "DIN Alternate", "D-DIN", "Barlow Condensed", "Roboto Condensed", "Arial Narrow",
+    sans-serif;
+  --digits: "DIN Alternate", "D-DIN", "Barlow", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--body);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #05080c;
+}
+
+.viewport,
+.viewport canvas {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+.hide-ui .ui {
+  opacity: 0;
+}
+
+.ui section {
+  position: absolute;
+}
+
+.ui button,
+.ui select,
+.ui input,
+.ui label {
+  pointer-events: auto;
+}
+
+/* dégradés : la lisibilité vient de l'image elle-même, assombrie en haut et en bas */
+.shade-top,
+.shade-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.shade-top {
+  top: 0;
+  height: 150px;
+  background: linear-gradient(rgba(2, 5, 9, 0.55), rgba(2, 5, 9, 0));
+}
+
+.shade-bottom {
+  bottom: 0;
+  height: 260px;
+  background: linear-gradient(rgba(2, 5, 9, 0), rgba(2, 5, 9, 0.72));
+}
+
+/* ---------------------------------------------------------------------------------------- mission (haut gauche) */
+
+.mission {
+  top: 26px;
+  left: 32px;
+  width: 340px;
+}
+
+.kicker {
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mission-title {
+  margin: 6px 0 2px;
+  font-family: var(--display);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mission-sub {
+  font-family: var(--display);
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.flight-select {
+  margin-top: 14px;
+  padding: 6px 22px 6px 0;
+  width: 100%;
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23fff'/%3E%3C/svg%3E")
+    no-repeat right 4px center;
+  border: none;
+  border-bottom: 1px solid var(--hair);
+  appearance: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.flight-select option {
+  color: #111;
+  text-transform: none;
+}
+
+/* ---------------------------------------------------------------------------------------- rejeu et commandes */
+
+.topbar {
+  top: 26px;
+  right: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.replay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 14px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.replay-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tool-group {
+  display: flex;
+  border: 1px solid var(--faint);
+}
+
+.btn {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 10px;
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: rgba(2, 5, 9, 0.25);
+  border: none;
+  border-right: 1px solid var(--faint);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+
+.tool-group .btn:last-child {
+  border-right: none;
+}
+
+.btn.icon {
+  padding: 0;
+  width: 34px;
+}
+
+.btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn.active {
+  color: #05080c;
+  background: var(--text);
+  text-shadow: none;
+}
+
+.chain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.chain input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------------------- horloge et frise */
+
+.timeline {
+  left: 50%;
+  bottom: 34px;
+  width: min(560px, 40vw);
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.clock {
+  font-family: var(--digits);
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.track {
+  position: relative;
+  margin-top: 30px;
+  height: 22px;
+}
+
+.track-line,
+.track-progress {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  height: 2px;
+}
+
+.track-line {
+  right: 0;
+  background: var(--faint);
+}
+
+.track-progress {
+  width: var(--progress, 0%);
+  background: var(--text);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+}
+
+.markers {
+  position: absolute;
+  inset: 0;
+}
+
+.marker {
+  position: absolute;
+  top: 5px;
+  transform: translateX(-50%);
+}
+
+.marker-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--hair);
+  border-radius: 50%;
+  background: #05080c;
+  transition:
+    background 0.3s,
+    border-color 0.3s;
+}
+
+.marker.passed .marker-dot {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.marker.good.passed .marker-dot {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+.marker.bad.passed .marker-dot {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+
+.marker-label {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+  transition: color 0.3s;
+}
+
+.marker.passed .marker-label {
+  color: var(--text);
+}
+
+.marker.below .marker-label {
+  bottom: auto;
+  top: 20px;
+}
+
+.marker.first .marker-label {
+  left: 0;
+  transform: none;
+}
+
+.marker.last .marker-label {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.scrub {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------------------- télémétrie (bas) */
+
+.cluster {
+  bottom: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stage {
+  left: 32px;
+}
+
+.engine {
+  right: 32px;
+  align-items: flex-end;
+}
+
+.cluster-title {
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--faint);
+  align-self: stretch;
+}
+
+.engine .cluster-title {
+  text-align: right;
+}
+
+.gauges {
+  display: flex;
+  gap: 18px;
+}
+
+.arc-gauge {
+  position: relative;
+  width: 118px;
+  height: 128px;
+}
+
+.arc-gauge svg {
+  width: 118px;
+  height: 118px;
+  overflow: visible;
+}
+
+.arc-track {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 2;
+}
+
+.arc-value {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 4;
+  stroke-linecap: butt;
+  stroke-dasharray: 0 100;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.5));
+  transition: stroke 0.25s;
+}
+
+.arc-value.hot {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 5px rgba(255, 154, 60, 0.8));
+}
+
+.arc-tick {
+  stroke: var(--hair);
+  stroke-width: 1;
+}
+
+.arc-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 36px;
+  text-align: center;
+}
+
+.arc-number {
+  font-family: var(--digits);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.arc-unit {
+  margin-top: 4px;
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.arc-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.tm-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tm-line {
+  display: grid;
+  grid-template-columns: 1fr auto 34px;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tm-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tm-value {
+  font-family: var(--digits);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-align: right;
+}
+
+.tm-unit {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* actionneurs : viseur de tuyère, RCS, compteur d'allumages */
+
+.actuators {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+}
+
+.gimbal,
+.rcs,
+.ignitions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-label {
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.reticle {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+}
+
+.reticle::before,
+.reticle::after {
+  content: "";
+  position: absolute;
+  background: var(--faint);
+}
+
+.reticle::before {
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+}
+
+.reticle::after {
+  top: 50%;
+  left: -4px;
+  right: -4px;
+  height: 1px;
+}
+
+.reticle-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: background 0.2s;
+}
+
+.reticle-dot.lit {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.rcs-bars {
+  display: flex;
+  gap: 6px;
+  height: 44px;
+}
+
+.rcs-bar {
+  position: relative;
+  width: 6px;
+  border: 1px solid var(--faint);
+}
+
+.rcs-bar::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 50%;
+  height: 1px;
+  background: var(--hair);
+}
+
+/* moitié haute de la barre, mise à l'échelle depuis le milieu : vers le haut si positif, vers le bas si négatif */
+.rcs-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 50%;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  background: var(--text);
+}
+
+.rcs-axis {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rcs .mini-label {
+  margin-top: 10px;
+}
+
+.ignitions-value {
+  font-family: var(--digits);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------------------------------------- issue du vol */
+
+.banner {
+  left: 50%;
+  top: 24%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transform: translate(-50%, -10px);
+  opacity: 0;
+  transition:
+    opacity 0.6s,
+    transform 0.6s;
+}
+
+.banner.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.banner-rule {
+  width: 0;
+  height: 1px;
+  background: var(--bad);
+  box-shadow: 0 0 10px var(--bad);
+  transition: width 0.9s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.banner.good .banner-rule {
+  background: var(--good);
+  box-shadow: 0 0 10px var(--good);
+}
+
+.banner.visible .banner-rule {
+  width: 420px;
+}
+
+.banner-title {
+  font-family: var(--display);
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+  color: var(--bad);
+  text-shadow: 0 0 30px rgba(255, 82, 70, 0.45);
+}
+
+.banner.good .banner-title {
+  color: var(--good);
+  text-shadow: 0 0 30px rgba(70, 224, 138, 0.4);
+}
+
+.banner-details {
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: pre;
+}
+
+/* ---------------------------------------------------------------------------------------- chargement */
+
+.loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: #05080c;
+}
+
+.loading.error {
+  color: var(--bad);
+  letter-spacing: 0.05em;
+  text-transform: none;
+}
+
+/* ---------------------------------------------------------------------------------------- écrans étroits */
+
+@media (max-width: 1100px) {
+  .arc-gauge,
+  .arc-gauge svg {
+    width: 92px;
+  }
+  .arc-gauge {
+    height: 102px;
+  }
+  .arc-gauge svg {
+    height: 92px;
+  }
+  .arc-center {
+    top: 28px;
+  }
+  .arc-number,
+  .ignitions-value {
+    font-size: 24px;
+  }
+  .timeline {
+    width: min(420px, 34vw);
+  }
+  .actuators {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 760px) {
+  .mission {
+    top: 14px;
+    left: 16px;
+    width: calc(100vw - 32px);
+  }
+  .mission-title {
+    font-size: 28px;
+  }
+  .topbar {
+    top: auto;
+    bottom: 12px;
+    right: 16px;
+    left: 16px;
+    align-items: stretch;
+  }
+  .replay,
+  .chain,
+  .toolbar .tool-group:nth-child(2) {
+    display: none;
+  }
+  .toolbar {
+    justify-content: space-between;
+  }
+  .timeline {
+    bottom: 60px;
+    width: calc(100vw - 32px);
+  }
+  .clock {
+    font-size: 24px;
+  }
+  .marker-label {
+    display: none;
+  }
+  .cluster {
+    bottom: 140px;
+  }
+  .stage {
+    left: 16px;
+  }
+  .engine {
+    right: 16px;
+  }
+  .gauges {
+    gap: 8px;
+  }
+  .arc-gauge,
+  .arc-gauge svg {
+    width: 72px;
+  }
+  .arc-gauge {
+    height: 82px;
+  }
+  .arc-gauge svg {
+    height: 72px;
+  }
+  .arc-center {
+    top: 22px;
+  }
+  .arc-number,
+  .ignitions-value {
+    font-size: 18px;
+  }
+  .arc-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+  }
+  .tm-lines,
+  .actuators {
+    display: none;
+  }
+  .banner-title {
+    font-size: 36px;
+  }
+  .banner.visible .banner-rule {
+    width: 260px;
+  }
+  .banner-details {
+    font-size: 12px;
+    white-space: normal;
+    text-align: center;
+  }
+}

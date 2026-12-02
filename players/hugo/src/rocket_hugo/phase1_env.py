@@ -38,7 +38,8 @@ class MovingBargeEnv(RocketLandingEnv):
         root = ET.parse(SCENE).getroot()
         root.set("model", "rocket_hugo_phase1")
         world = root.find("worldbody")
-        barge = ET.parse(SCENE.with_name("barge.xml")).getroot()
+        self._configure_rocket(world.find("body[@name='rocket']"))
+        barge = self._barge_body()
         for element in list(world):
             if element.get("name") in ("deck", "deck_center") or element.get("class") == "paint":
                 world.remove(element)
@@ -46,6 +47,12 @@ class MovingBargeEnv(RocketLandingEnv):
         # Le joint libre de la fusée reste en premier : qpos[:7] et qvel[:6].
         world.append(barge)
         return mujoco.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
+
+    def _configure_rocket(self, rocket):
+        pass
+
+    def _barge_body(self):
+        return ET.parse(SCENE.with_name("barge.xml")).getroot()
 
     # Le départ normal garde une vitesse nulle. L'exercice demande explicitement une barge en mouvement.
     def reset(self, *, seed=None, options=None):

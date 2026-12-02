@@ -25,6 +25,7 @@ from rocket_hugo.direct_curriculum import (
 from rocket_hugo.env import GIMBAL_LIMIT_RAD
 from rocket_hugo.landing_experiment import CONTROL_MODES, apply_residual
 from rocket_hugo.phase0_pilot import pilot_action
+from rocket_hugo.phase2_env import FuelBargeEnv
 from rocket_hugo.phases import PHASES
 from rocket_hugo.replay_visuals import OUTCOMES, FlightGif, draw_flame, engine_force, telemetry_rows
 from rocket_hugo.vertical import CONTROL_DT_S, VerticalState
@@ -234,6 +235,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=(*MODES, "compare"), default="brake")
     parser.add_argument("--phase", type=int, choices=PHASES, default=0)
+    parser.add_argument("--legacy-phase2", action="store_true", help="Rejoue la scène historique à 80 kg.")
     parser.add_argument("--seed", type=int, help="Graine du départ ; la comparaison a des départs par phase.")
     parser.add_argument(
         "--checkpoint", type=int, help="Nombre de décisions apprises à rejouer en comparaison."
@@ -245,6 +247,9 @@ def main():
     )
     parser.add_argument("--algo", choices=("ppo", "sac", "td3", "tqc", "trpo"))
     parser.add_argument("--model", type=Path)
+    parser.add_argument(
+        "--relay-model", type=Path, help="PPO spécialiste associé au modèle d'approche de phase 1."
+    )
     parser.add_argument("--control", choices=CONTROL_MODES, default="residual")
     parser.add_argument(
         "--direct-level", type=int, choices=range(len(LEVELS)), help="Palier du rejeu direct."
@@ -276,6 +281,10 @@ def main():
             f"--direct-{algo}", type=Path, help=f"Sauvegarde directe {algo.upper()} à rejouer en comparaison."
         )
     args = parser.parse_args()
+    if args.relay_model and (
+        args.mode != "learned" or args.phase != 1 or args.algo != "ppo" or args.control != "direct"
+    ):
+        parser.error("--relay-model exige --mode learned --phase 1 --algo ppo --control direct.")
     if args.gif:
         if args.mode == "compare" or args.gif.suffix.lower() != ".gif":
             parser.error("--gif exige un scénario individuel et un fichier .gif.")
@@ -297,6 +306,7 @@ def _run_phase(parser, args):
     seed = args.seed if args.seed is not None else (presets[0] if compare else 12)
     policies = {}
     results = {}
+    relay = None
     if args.direct_level is not None and (args.mode != "learned" or args.control != "direct"):
         parser.error("--direct-level exige --mode learned --control direct.")
     if args.direct_bridge and not args.direct_level:
@@ -352,7 +362,7 @@ def _run_phase(parser, args):
                 if mode not in DIRECT_MODES
             ),
             "D Changer le depart | V / B Apprentissage avec pilote",
-            "P Lecture / pause | N Un pas | R Rejouer | F Changer de phase (0 / 1 / 2)",
+            "P Lecture / pause | N Un pas | R Rejouer | F Changer de phase (0 a 4)",
         ]
         if direct_paths:
             control_lines.insert(
@@ -369,12 +379,20 @@ def _run_phase(parser, args):
     if args.mode == "learned":
         if args.model is None or args.algo is None:
             parser.error("--mode learned nécessite --algo et --model.")
+        if args.phase >= 3 and (args.control != "direct" or args.direct_level is None):
+            parser.error("En phase 3 ou 4, utilise --control direct --direct-level 7 pour rejouer un PPO.")
         if args.algo in ("td3", "tqc", "trpo") and args.direct_level is None:
             parser.error("Ce modèle exige --control direct et --direct-level.")
-        direct_phase = args.phase if args.direct_level is not None else None
-        policies["learned"] = _load_policy(args.algo, args.model, direct_phase=direct_phase)
+        if args.relay_model:
+            from rocket_hugo.terminal_ppo import load_relay
 
-    env, mode, keys = phase.environment(), ("pilot" if compare else args.mode), SimpleQueue()
+            relay = load_relay(args.model, args.relay_model)
+        else:
+            direct_phase = args.phase if args.direct_level is not None else None
+            policies["learned"] = _load_policy(args.algo, args.model, direct_phase=direct_phase)
+
+    environment = FuelBargeEnv if args.phase == 2 and args.legacy_phase2 else phase.environment
+    env, mode, keys = environment(), ("pilot" if compare else args.mode), SimpleQueue()
     start_label = phase.label
     if approach_level is not None:
         env.start_ranges = APPROACH_LEVELS[approach_level]
@@ -409,7 +427,9 @@ def _run_phase(parser, args):
             camera = mujoco.MjvCamera()
             _reset_camera(camera, obs, info)
             heading = f"Phase {args.phase} | Depart {seed}"
-            recording_mode = f"{args.algo.upper()} ({args.control})" if args.algo else mode
+            recording_mode = (
+                "PPO avec relais" if relay else f"{args.algo.upper()} ({args.control})" if args.algo else mode
+            )
             capture.capture(env, camera, recording_mode, obs, action, info, heading=heading)
             frame_step = 0
         if window:
@@ -481,6 +501,8 @@ def _run_phase(parser, args):
                         # Reprend le dernier fichier publié lorsqu'un entraînement tourne à côté.
                         policies.pop(mode, None)
                     obs, info, rng = _reset(env, mode, seed)
+                    if relay is not None:
+                        relay.reset()
                     done, action, total_reward = False, None, 0.0
                     if window:
                         if compare and key == ord("D"):
@@ -502,8 +524,17 @@ def _run_phase(parser, args):
                             DIRECT_MODES[mode], direct_paths[mode], direct_phase=args.phase
                         )
                     policy, control = policies[mode], "direct"
-                action = _action(mode, obs, rng, policy, control)
+                action = (
+                    relay.command(obs, info)
+                    if relay and mode == "learned"
+                    else _action(mode, obs, rng, policy, control)
+                )
+                if env.action_space.shape == (6,) and len(action) == 3:
+                    # Les scénarios manuels de la démo gardent le RCS au neutre.
+                    action = (*action, 0.0, 0.0, 0.0)
                 obs, reward, terminated, truncated, info = env.step(action)
+                if relay and mode == "learned":
+                    info["handover_time_s"] = relay.handover_time_s
                 total_reward += reward
                 done = terminated or truncated
                 if window:
@@ -521,6 +552,7 @@ def _run_phase(parser, args):
                                 "mode": mode,
                                 "algo": args.algo,
                                 "model": str(args.model) if args.model else None,
+                                "relay_model": str(args.relay_model) if args.relay_model else None,
                                 "return": total_reward,
                                 "barge_xy_m": [0.0, 0.0],
                                 "barge_velocity_m_s": [0.0, 0.0],

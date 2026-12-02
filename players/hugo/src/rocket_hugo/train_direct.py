@@ -31,6 +31,7 @@ from rocket_hugo.direct_curriculum import (
     uses_deck_velocity,
 )
 from rocket_hugo.landing_experiment import evaluate
+from rocket_hugo.phase2_env import ContractFuelBargeEnv
 from rocket_hugo.phases import OFFICIAL_SEEDS, PHASES
 
 ALGORITHMS = {"ppo": PPO, "sac": SAC, "td3": TD3}
@@ -186,36 +187,56 @@ def _enable_sac_auto_alpha(model, initial_alpha):
 # Reprend un agent en initialisant à zéro les poids des nouvelles mesures.
 def _resume_with_observations(algorithm, path, env, **overrides):
     model = algorithm.load(path, device="cpu", **overrides)
-    if model.observation_space.shape == env.observation_space.shape:
+    if (
+        model.observation_space.shape == env.observation_space.shape
+        and model.action_space == env.action_space
+    ):
         model.set_env(env)
         return model
     old_size = model.observation_space.shape[0]
     new_size = env.observation_space.shape[0]
+    old_actions = model.action_space.shape[0]
+    new_actions = env.action_space.shape[0]
     compatible = (old_size == DIRECT_FEATURES and DIRECT_FEATURES < new_size <= DIRECT_FEATURES + 3) or (
         old_size in (DIRECT_FEATURES + 1, DIRECT_FEATURES + 2) and new_size == DIRECT_FEATURES + 3
     )
+    if new_actions == 6 and algorithm is PPO:
+        compatible = old_actions in (3, 6) and old_size in (15, 16, 17, 18, 23, 25) and old_size <= new_size
+    elif old_actions != new_actions:
+        compatible = False
     if not compatible:
         raise ValueError("La reprise attend un agent direct compatible avec les mesures de la phase.")
 
     weights = model.policy.state_dict()
     model.observation_space = env.observation_space
+    model.action_space = env.action_space
     model.set_env(env)
     # Reconstruit les réseaux, les optimiseurs et les tampons pour les nouvelles dimensions.
     model._setup_model()
-    action_size = env.action_space.shape[0]
     for name, target in model.policy.state_dict().items():
         source = weights[name]
         if source.shape != target.shape:
+            if old_actions != new_actions and name in ("action_net.weight", "action_net.bias", "log_std"):
+                replacement = torch.zeros_like(target)
+                replacement[:old_actions] = source
+                if name == "log_std":
+                    replacement[old_actions:] = -1.5
+                weights[name] = replacement
+                continue
             # Les critiques hors politique concatènent les actions après les observations.
-            split = old_size
-            if old_size == DIRECT_FEATURES + 1 and new_size == DIRECT_FEATURES + 3:
-                # Un ancien PPO de phase 2 avait le carburant juste après les entrées historiques.
-                split = DIRECT_FEATURES
-            expected_widths = (old_size, old_size + action_size)
+            expected_widths = (old_size, old_size + old_actions)
             if source.ndim != 2 or source.shape[1] not in expected_widths:
                 raise ValueError(f"Entrée réseau incompatible avec le transfert : {name}")
-            prefix = torch.nn.functional.pad(source[:, :split], (0, new_size - old_size))
-            weights[name] = torch.cat((prefix, source[:, split:]), dim=1)
+            # Un ancien PPO de phase 2 voyait le carburant avant les mesures du pont.
+            prefix = source[:, :old_size]
+            added_velocity = 0
+            if old_size == DIRECT_FEATURES + 1 and new_size >= DIRECT_FEATURES + 3:
+                prefix = torch.cat(
+                    (prefix[:, :-1], prefix.new_zeros((prefix.shape[0], 2)), prefix[:, -1:]), dim=1
+                )
+                added_velocity = 2
+            prefix = torch.nn.functional.pad(prefix, (0, new_size - old_size - added_velocity))
+            weights[name] = torch.cat((prefix, source[:, old_size:]), dim=1)
     model.policy.load_state_dict(weights)
     return model
 
@@ -248,6 +269,7 @@ def evaluate_model(
     env = DirectCurriculum(
         level,
         phase=phase,
+        legacy_phase2=phase == 2 and model.action_space.shape == (3,),
         observe_deck_velocity=uses_deck_velocity(model.observation_space.shape, phase),
         contact_focus=contact_focus,
         brake_focus=brake_focus,
@@ -321,6 +343,7 @@ def _save_best_full(model, args):
             str(args.out / "best-full.zip"),
             "--gif",
             str(destination),
+            *(["--legacy-phase2"] if args.phase == 2 and model.action_space.shape == (3,) else []),
         ],
         check=False,
     )
@@ -378,6 +401,8 @@ def train(args):
     env = DirectCurriculum(
         args.level,
         phase=args.phase,
+        legacy_phase2=args.algo != "ppo",
+        fuel_cost=args.fuel_cost,
         mix_previous=True,
         contact_focus=args.contact_focus or args.approach or args.braking,
         brake_focus=args.brake_focus,
@@ -409,7 +434,7 @@ def train(args):
             # Le ZIP mémorise la classe de rejeu. Laisse SB3 choisir celle du nouvel horizon.
             overrides.update(n_steps=reward_steps, replay_buffer_class=None, replay_buffer_kwargs={})
         algorithm = {"sac": DirectSAC, "td3": DirectTD3}.get(args.algo) or get_algorithm(args.algo)
-        if args.algo == "ppo" and (args.phase == 2 or args.observe_deck_velocity):
+        if args.algo == "ppo" and (args.phase >= 2 or args.observe_deck_velocity):
             model = _resume_ppo(args.resume, env, seed=args.seed, **overrides)
         elif args.phase == 2:
             model = _resume_with_observations(algorithm, args.resume, env, seed=args.seed, **overrides)
@@ -450,6 +475,10 @@ def train(args):
     config = {
         "algo": args.algo,
         "phase": args.phase,
+        "fuel_cost_per_kg": args.fuel_cost,
+        "suspended_feet": isinstance(env.env, ContractFuelBargeEnv),
+        "rcs_enabled": env.action_space.shape == (6,),
+        "fuel_initial_kg": getattr(env.env, "initial_fuel_kg", None),
         "seed": args.seed,
         "initial_level": args.level,
         "budget": args.steps,
@@ -693,7 +722,10 @@ def _train_night(args):
         if validated is None:
             return
         if args.phase + 1 not in PHASES:
-            print(f"Phase {args.phase} validée. La phase suivante reste à implémenter.", flush=True)
+            print(f"Phase {args.phase} validée. Dernière phase du contrat atteinte.", flush=True)
+            return
+        if args.phase == 2 and args.algo != "ppo":
+            print("Phase 2 validée. Le transfert vers la phase 3 est disponible avec PPO.", flush=True)
             return
         if monotonic() >= args.night_deadline:
             print("Durée de nuit atteinte après la validation.", flush=True)
@@ -715,6 +747,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--algo", choices=DIRECT_ALGORITHMS, required=True)
     parser.add_argument("--phase", type=int, choices=PHASES, default=0)
+    parser.add_argument("--fuel-cost", type=float, default=0.0, help="Pénalité par kg brûlé (phases 2 à 4).")
     parser.add_argument("--seed", type=int, default=0)
     budget = parser.add_mutually_exclusive_group()
     budget.add_argument("--steps", type=int, help="Nombre de décisions à ajouter. Par défaut : 131072.")
@@ -863,6 +896,12 @@ def main(argv=None):
         "--contact-focus", action="store_true", help="Récompense le contact et la stabilisation."
     )
     args = parser.parse_args(argv)
+    if not isfinite(args.fuel_cost) or args.fuel_cost < 0:
+        parser.error("--fuel-cost exige un coefficient fini et positif ou nul.")
+    if args.fuel_cost and (args.phase < 2 or args.model):
+        parser.error("--fuel-cost exige un entraînement en phase 2, 3 ou 4.")
+    if args.phase >= 3 and args.algo != "ppo":
+        parser.error("Les entraînements directs des phases 3 et 4 utilisent PPO.")
     if args.night_hours is not None and (
         not isfinite(args.night_hours)
         or args.night_hours <= 0
@@ -991,6 +1030,7 @@ def main(argv=None):
             blend=0.5 if args.bridge else 1.0,
         )
         report["phase"] = args.phase
+        report["evaluated_steps"] = model.num_timesteps
         text = json.dumps(report, indent=2) + "\n"
         if args.out:
             args.out.write_text(text, encoding="utf-8")

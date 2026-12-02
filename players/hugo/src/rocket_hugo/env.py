@@ -68,6 +68,15 @@ class RocketLandingEnv(gym.Env):
     def _begin_decision(self):
         pass
 
+    def _initialize_scene(self):
+        pass
+
+    def _set_auxiliary_action(self, action):
+        pass
+
+    def _decision_limit(self):
+        return MAX_DECISIONS
+
     # Convertit la commande du moteur ; les phases peuvent ajouter des limites physiques.
     def _requested_thrust(self, command):
         return thrust_newtons(command)
@@ -99,6 +108,7 @@ class RocketLandingEnv(gym.Env):
             self._sample_start()
         else:
             raise ValueError(f"Départ inconnu : {start!r}")
+        self._initialize_scene()
         # Recalcule les positions des sites et les contacts pour la première observation.
         mujoco.mj_forward(self.model, self.data)
         self._decisions = 0
@@ -137,15 +147,20 @@ class RocketLandingEnv(gym.Env):
         if self._episode_done:
             raise gym.error.ResetNeeded("Appelle reset() avant de commencer un nouvel épisode.")
         action = np.asarray(action, dtype=np.float64)
-        if action.shape != (3,) or not np.all(np.isfinite(action)) or np.any(np.abs(action) > 1):
-            raise ValueError("Trois commandes finies dans [-1, 1] sont attendues.")
+        if (
+            action.shape != self.action_space.shape
+            or not np.all(np.isfinite(action))
+            or np.any(np.abs(action) > 1)
+        ):
+            raise ValueError(f"{self.action_space.shape[0]} commandes finies dans [-1, 1] sont attendues.")
 
-        # Les deux dernières commandes deviennent des angles en radians, limités à ±10°.
-        angle_x, angle_y = action[1:] * GIMBAL_LIMIT_RAD
+        # Les commandes de tuyère deviennent des angles limités à ±10°.
+        angle_x, angle_y = action[1:3] * GIMBAL_LIMIT_RAD
         # Tourne le vecteur de poussée vertical autour de x, puis autour de y, dans le repère fusée.
         local_force = self._requested_thrust(action[0]) * np.array(
             (sin(angle_y) * cos(angle_x), -sin(angle_x), cos(angle_y) * cos(angle_x))
         )
+        self._set_auxiliary_action(action[3:])
         self._begin_decision()
         outcome = "flying"
         for _ in range(self.substeps):
@@ -164,7 +179,7 @@ class RocketLandingEnv(gym.Env):
         self._decisions += 1
         # Une fin physique conserve son issue même si elle arrive à la dernière décision.
         terminated = outcome != "flying"
-        truncated = not terminated and self._decisions >= MAX_DECISIONS
+        truncated = not terminated and self._decisions >= self._decision_limit()
         if truncated:
             outcome = "timeout"
         self._episode_done = terminated or truncated
@@ -211,7 +226,7 @@ class RocketLandingEnv(gym.Env):
         hard = False
         if new_feet:
             # La vitesse inclut la rotation : deux pieds peuvent toucher à des vitesses différentes.
-            speeds = [self._velocity_over_deck(feet[i])[2] for i in sorted(new_feet)]
+            speeds = [self._foot_vertical_speed(i, feet[i]) for i in sorted(new_feet)]
             collision_speed = min(speeds)
             if self._impact_speed is None:
                 self._impact_speed = float(collision_speed)
@@ -229,7 +244,7 @@ class RocketLandingEnv(gym.Env):
         if (
             len(feet) == 4
             and np.linalg.norm(self._velocity_over_deck(self.data.site_xpos[self._base])) < 0.2
-            and np.linalg.norm(self.data.qvel[3:6]) < 0.1
+            and np.linalg.norm(self._angular_velocity_over_deck()) < 0.1
         ):
             return feet, "landed"
         if hypot(x, y) > 100 or height > 200 or self.data.xmat[self._rocket, 8] < MIN_UPRIGHT_Z:
@@ -251,6 +266,12 @@ class RocketLandingEnv(gym.Env):
     # En phase 0 le pont est fixe, donc sa vitesse relative est la vitesse monde de la fusée.
     def _velocity_over_deck(self, point):
         return self._velocity_at(point)
+
+    def _foot_vertical_speed(self, index, point):
+        return self._velocity_over_deck(point)[2]
+
+    def _angular_velocity_over_deck(self):
+        return self.data.qvel[3:6]
 
     # Mesure l'angle en degrés entre l'axe de la fusée et la verticale.
     def _tilt_deg(self):

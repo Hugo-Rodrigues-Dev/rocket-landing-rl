@@ -35,7 +35,7 @@ class TrainingSnapshots(BaseCallback):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--algo", choices=ALGORITHMS, required=True)
-    parser.add_argument("--phase", type=int, choices=PHASES, default=0)
+    parser.add_argument("--phase", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--control", choices=CONTROL_MODES, default="residual")
     parser.add_argument("--starts", choices=DIRECT_STARTS, default="contract")
     parser.add_argument("--seed", type=int, default=0)

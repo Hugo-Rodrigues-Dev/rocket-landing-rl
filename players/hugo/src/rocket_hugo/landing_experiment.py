@@ -8,6 +8,7 @@ import numpy as np
 
 from rocket_hugo.direct_starts import DIRECT_STARTS, NearDeckEnv
 from rocket_hugo.phase0_pilot import pilot_action
+from rocket_hugo.phase2_env import FuelBargeEnv
 from rocket_hugo.phases import PHASES
 
 RESIDUAL_SCALE = np.array((0.12, 0.22, 0.22))
@@ -32,7 +33,8 @@ class LandingExperiment(gym.Wrapper):
             raise ValueError(f"Mode de pilotage inconnu : {control!r}")
         if starts not in DIRECT_STARTS or (starts == "near-deck" and (control != "direct" or phase != 0)):
             raise ValueError("Le départ proche du pont est réservé au pilotage direct en phase 0.")
-        super().__init__(NearDeckEnv() if starts == "near-deck" else PHASES[phase].environment())
+        environment = FuelBargeEnv if phase == 2 else PHASES[phase].environment
+        super().__init__(NearDeckEnv() if starts == "near-deck" else environment())
         self.control = control
 
     # Mémorise l'observation de départ pour composer la première commande.
@@ -97,4 +99,7 @@ def evaluate(env, policy, seeds):
     if any("fuel_remaining_kg" in item for item in episodes):
         fuel = [item["fuel_remaining_kg"] for item in episodes if item["is_success"]]
         report["mean_fuel_remaining_kg"] = mean(fuel) if fuel else None
+    if any("ignitions" in item for item in episodes):
+        ignitions = [item["ignitions"] for item in episodes if item["is_success"]]
+        report["mean_ignitions"] = mean(ignitions) if ignitions else None
     return report

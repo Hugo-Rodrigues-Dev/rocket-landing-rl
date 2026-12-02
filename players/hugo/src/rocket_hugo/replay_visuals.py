@@ -82,13 +82,21 @@ def telemetry_rows(mode, obs, action, info, thrust_n, *, paused=False):
     ]
     if "fuel_remaining_kg" in info:
         fuel = info["fuel_remaining_kg"]
-        gauge = min(10, max(0, round(fuel / 8)))
-        rows.append(("Carburant", f"[{'#' * gauge}{'-' * (10 - gauge)}] {fuel:.2f} / 80 kg"))
+        capacity = info.get("fuel_capacity_kg", 80)
+        gauge = min(10, max(0, round(10 * fuel / capacity)))
+        rows.append(("Carburant", f"[{'#' * gauge}{'-' * (10 - gauge)}] {fuel:.2f} / {capacity:g} kg"))
+    if "deck_heave_m" in info:
+        rows.append(("Houle", f"{info['deck_heave_m']:+.2f} m"))
+    if "wind_xy_m_s" in info:
+        wx, wy = info["wind_xy_m_s"]
+        rows.append(("Vent X / Y", f"{wx:+.2f} / {wy:+.2f} m/s"))
     if "wind_velocity_m_s" in info:
         wx, wy = info["wind_velocity_m_s"][:2]
         rows.append(("Vent X / Y", f"{wx:+.2f} / {wy:+.2f} m/s"))
     if info["impact_vertical_m_s"] is not None:
         rows.append(("Premier contact", f"{info['impact_vertical_m_s']:+.2f} m/s"))
+    if info.get("handover_time_s") is not None:
+        rows.append(("Relais terminal", f"{info['handover_time_s']:.2f} s"))
     return rows
 
 

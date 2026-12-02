@@ -76,12 +76,14 @@ def test_night_transfers_only_from_validated_checkpoints(tmp_path, monkeypatch):
 
     monkeypatch.setattr(train_direct, "train", train)
     root = tmp_path / "night"
-    args = Namespace(out=root, night_hours=1, phase=0, resume=None, level=7, gif_seed=7200)
+    args = Namespace(out=root, algo="ppo", night_hours=1, phase=0, resume=None, level=7, gif_seed=7200)
     train_direct._train_night(args)
     assert started == [
         (0, None, 7, 7200),
         (1, root / "phase-0" / "validated.zip", 6, 7300),
         (2, root / "phase-1" / "validated.zip", 4, 7400),
+        (3, root / "phase-2" / "validated.zip", 4, 7500),
+        (4, root / "phase-3" / "validated.zip", 4, 7700),
     ]
 
 

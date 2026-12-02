@@ -41,7 +41,7 @@ def select_candidate(directories, algo, control, phase=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--algo", choices=("pilot", *ALGORITHMS), required=True)
-    parser.add_argument("--phase", type=int, choices=PHASES, default=0)
+    parser.add_argument("--phase", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--control", choices=CONTROL_MODES, default="residual")
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--model", type=Path)
@@ -59,7 +59,7 @@ def main():
     torch.set_num_threads(1)
     selection = None
     if args.algo == "pilot":
-        env, policy = PHASES[args.phase].environment(), pilot_action
+        env, policy = LandingExperiment("direct", phase=args.phase).env, pilot_action
     else:
         if args.candidates:
             args.model, report = select_candidate(args.candidates, args.algo, args.control, args.phase)

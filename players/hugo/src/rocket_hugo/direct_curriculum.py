@@ -48,13 +48,13 @@ DIRECT_FEATURES = 15
 
 # Convertit les sorties du réseau en poussée et en deux commandes de tuyère bornées.
 def direct_command(action):
-    thrust, x, y = action
-    return thrust, GIMBAL_FRACTION * x, GIMBAL_FRACTION * y
+    thrust, x, y, *rcs = action
+    return thrust, GIMBAL_FRACTION * x, GIMBAL_FRACTION * y, *rcs
 
 
 # Reconnaît l'encodage augmenté à partir de la taille du réseau chargé.
 def uses_deck_velocity(shape, phase):
-    return phase in (1, 2) and shape == (DIRECT_FEATURES + 2 + (phase == 2),)
+    return phase >= 3 or (phase in (1, 2) and shape == (DIRECT_FEATURES + 2 + (phase == 2),))
 
 
 # Encode les mesures horizontales dans le repère fusée, indépendamment de son roulis initial.
@@ -75,7 +75,7 @@ def direct_observation(observation, *, observe_deck_velocity=False):
             *(observation[12:15] * 4),
             *observation[15:19],
             *deck_velocity,
-            # Le carburant reste en dernière position en phase 2.
+            # Carburant, puis mesures de houle et de vent selon la phase.
             *observation[21:],
         ),
         dtype=np.float32,
@@ -238,6 +238,8 @@ class DirectCurriculum(gym.Wrapper):
         level,
         *,
         phase=0,
+        legacy_phase2=False,
+        fuel_cost=0.0,
         mix_previous=False,
         contact_focus=False,
         brake_focus=False,
@@ -258,13 +260,15 @@ class DirectCurriculum(gym.Wrapper):
     ):
         if moving_deck_practice and phase != 1:
             raise ValueError("L'exercice d'appui sur barge mobile est réservé à la phase 1.")
-        if observe_deck_velocity and phase not in (1, 2):
+        if observe_deck_velocity and phase == 0:
             raise ValueError("La vitesse du pont doit être mesurée dans une phase à barge mobile.")
-        super().__init__(PHASES[phase].environment())
-        # Les phases 0 et 1 partagent 15 entrées ; la phase 2 ajoute le carburant.
-        size = DIRECT_FEATURES + isinstance(self.env, FuelBargeEnv)
-        self.observe_deck_velocity = observe_deck_velocity
-        if observe_deck_velocity:
+        environment = FuelBargeEnv if phase == 2 and legacy_phase2 else PHASES[phase].environment
+        super().__init__(environment())
+        self.fuel_cost = fuel_cost
+        self.observe_deck_velocity = observe_deck_velocity or phase >= 3
+        self.phase = phase
+        size = DIRECT_FEATURES + max(0, self.env.observation_space.shape[0] - 21)
+        if self.observe_deck_velocity:
             size += 2
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, shape=(size,), dtype=np.float32)
         self.level = level
@@ -293,7 +297,9 @@ class DirectCurriculum(gym.Wrapper):
 
     # Tire un départ du niveau courant, avec parfois un niveau plus facile pour conserver les acquis.
     def reset(self, *, seed=None, options=None):
-        if seed is not None:
+        if seed is not None and self.phase >= 3:
+            self.env.np_random, _ = gym.utils.seeding.np_random(seed)
+        elif seed is not None:
             self.env.reset(seed=seed, options={"start": "vertical"})
         if (
             self.moving_deck_practice
@@ -323,6 +329,10 @@ class DirectCurriculum(gym.Wrapper):
     # Prépare les mêmes observations et compteurs pour les deux distributions de départ.
     def _reset_observation(self, options):
         raw, info = self.env.reset(options=options)
+        return self._start_observation(raw, info)
+
+    # Démarre la récompense et la télémétrie depuis un état initial déjà installé dans le simulateur.
+    def _start_observation(self, raw, info):
         self.raw = raw
         self.potential = self._potential(raw) if self.reference else 0.0
         self.peak_tilt_deg = float(np.degrees(acos(float(np.clip(raw[11], -1, 1)))))
@@ -338,6 +348,7 @@ class DirectCurriculum(gym.Wrapper):
         command = direct_command(action)
         thrust = command[0]
         previous = self.raw
+        fuel_before = self.env.fuel_kg if self.fuel_cost else 0.0
         self.raw, _, terminated, truncated, info = self.env.step(command)
         if "thrust_n" in info:
             thrust = 2 * info["thrust_n"] / MAX_THRUST_N - 1
@@ -409,5 +420,7 @@ class DirectCurriculum(gym.Wrapper):
                 # Après contact, dépenser de la poussée et prolonger l'épisode coûtent des points.
                 # Cette pénalité ne change jamais la commande choisie par le réseau.
                 reward -= 0.1 + 0.25 * (thrust + 1) / 2
+        if self.fuel_cost:
+            reward -= self.fuel_cost * (fuel_before - self.env.fuel_kg)
         obs = direct_observation(self.raw, observe_deck_velocity=self.observe_deck_velocity)
         return obs, float(reward), terminated, truncated, info

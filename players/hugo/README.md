@@ -2,21 +2,98 @@
 
 Environnement et agents de Hugo. Le [contrat](../../CONTRACT.md) définit les scénarios et leur évaluation.
 
-Le [guide pas à pas](GUIDE.md) explique le code actuel, les outils, la boucle d'apprentissage et les tests et rejeux prévus à chaque étape.
+Le [bilan d’équipe](ANALYSE.md) rapproche les expériences de Hugo, Mathis et Quentin, retrace leurs hyperparamètres et détaille [ce qui reste à faire pour viser « Excellent »](ANALYSE.md#sujet-cpe-et-objectif-excellent). Le [guide pas à pas](GUIDE.md) explique le code et la boucle d’apprentissage.
 
-Pour l'expérience sur les départs complets, voir la [comparaison PPO/SAC par phase](comparaisons/README.md).
-Les réglages des deux algorithmes vivent dans `algorithms.py`. Ils partagent le simulateur `env.py`,
-le protocole `landing_experiment.py`, l'entraînement `train_landing.py` et l'évaluation `evaluate_landing.py`.
-Le registre `phases.py` choisit le simulateur, les graines de développement et le seuil de la phase.
+## Où j’en suis
 
-## Voir la phase 1, barge mobile
+| Phase | Politique | Poses sur 100 | Précision médiane | Vitesse verticale au contact | État |
+|---|---|---:|---:|---:|---|
+| 0 · Barge fixe | PPO direct | **98** | 1,555 m | −0,415 m/s | Seuil de 95 atteint. [Modèle](models/phase0-ppo-direct.zip) |
+| 0 · Barge fixe | SAC direct | **95** | 2,474 m | −1,178 m/s | Seuil de 95 atteint par le checkpoint local `validated.zip`. |
+| 0 · Barge fixe | PPO / SAC résiduels | **98 / 98** | 0,273 / 0,492 m | −1,353 / −1,269 m/s | Pilote seul à 97 poses. [Comparaison](comparaisons/phase-0.md) |
+| 1 · Barge mobile | PPO direct | **87** | 2,046 m | −0,633 m/s | Sous le seuil de 90. Meilleur contrôle de nuit conservé. |
+| 1 · Barge mobile | TRPO direct | **78** | — | — | Sous le seuil de 90. Meilleur contrôle de nuit conservé. |
+| 2 · Carburant | PPO direct | **63** | — | — | Essai historique à 80 kg sans RCS. [Écarts au contrat v2](ANALYSE.md#ce-que-les-scores-permettent-de-comparer) |
+
+Le [bilan](ANALYSE.md#progression-des-algorithmes) résume les contrôles de nuit. Le [comparatif PPO/SAC](comparaisons/README.md) conserve les mesures et la reproduction des expériences résiduelles.
+
+### Suivi dans W&B
+
+[Rapport des résultats de Hugo](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/reports/Hugo-R-sultats-des-agents-en-commande-directe--VmlldzoxODM5NTkxMw)
+
+L’import des entraînements directs relit les rapports locaux de Hugo. Les runs sont regroupés sous `hugo` dans le [projet d’équipe](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/table). Dans les graphiques, `decisions` donne le nombre de décisions cumulées. Les mesures du curriculum, du développement et de l’évaluation officielle ont chacune leur série.
+
+```powershell
+& .\players\hugo\run.ps1 import_wandb
+& .\players\hugo\run.ps1 import_wandb --publish
+```
+
+La première commande affiche les données retenues depuis `players/hugo/runs/`. Les campagnes historiques doivent être présentes sur le poste. La publication requiert la connexion W&B du poste.
+Après la campagne PPO ci-dessous, ajoute `--campaign $root --publish` pour publier ses rapports.
+
+## Avancement de l’environnement
+
+| Étape | Travail réalisé | État |
+|---|---|---|
+| Descente verticale | Calcul de la poussée, du temps et de la vitesse au premier contact. Apprentissage sur deux observations. | Référence analytique et tests. |
+| Scène 3D | Fusée libre, pont, mer, quatre jambes, tuyère orientable et télémétrie. | Rejeu MuJoCo des commandes manuelles et apprises. |
+| Phase 0 | API Gymnasium, fins de vol, pilote de référence, agents résiduels et directs. | Seuil atteint avec PPO et SAC en commande directe. |
+| Phase 1 | Glissières horizontales, vitesse relative au pont, curriculum et travail sur les appuis. | PPO direct à 87/100. Stabilisation après contact à améliorer. |
+| Phase 2 | Réservoir de 50 kg, poussée minimale de 60 %, RCS sur trois axes et quatre pieds amortis. | PPO à évaluer avec les pieds amortis. |
+| Phase 3 | Pilonnement ±0,50 m, roulis et tangage ±2,1°, sur la base de la phase 2. | PPO à réévaluer avec les pieds amortis. |
+| Phase 4 | Vent moyen aléatoire, rafales bornées et traînée dans l’air relatif. | PPO à réévaluer avec les pieds amortis. |
+
+Les pieds de Mathis coulissent sur 30 cm, avec un ressort de 35 kN/m et un amortissement de 6 kN·s/m.
+Son PPO de phase 2 atteint 98/100 en phase 2 et 91/100 en phase 3. Le relais d’approche et de pose de
+Quentin bascule à 2 m et atteint 100/100, 98/100 et 97/100 en phases 2, 3 et 4 sur son simulateur.
+Les commandes de reproduction sont dans les README de [la branche de Mathis](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/blob/bfffb97/players/mathis/README.md) et
+[Quentin](../quentin/README.md#contrat-v2-avec-pieds-amortis).
+
+Pour rejouer le relais de Quentin depuis `main`, lance la commande ci-dessous
+depuis la racine du dépôt. Le rapport reste dans `players/hugo/runs/`.
+
+```powershell
+uv run --locked --all-packages python -m rocket_quentin.ppo.terminal_experiment evaluate players/quentin/models/ppo-terminal-p4.zip --phase 4 --contract-version v2 --physics suspended --split contract --batch-size 20 --wandb disabled --out "players/hugo/runs/quentin-v2-p4-$(Get-Date -Format yyyyMMdd-HHmmss).json"
+```
+
+## Journal visuel
+
+| Scène | Ce qu’on peut observer | Rejeu |
+|---|---|---|
+| Descente verticale | Une poussée égale au poids conserve la vitesse. Le freinage la réduit avant le premier contact. | [Premier apprentissage vertical](#rejouer-le-premier-apprentissage-ppo) |
+| Phase 0, barge fixe | Sur le départ 10 046, les deux agents résiduels récupèrent la pose perdue par le pilote seul. | [Comparaison dans la même fenêtre](#phase-0-complète-pilotage-assisté) |
+| Phase 1, barge mobile | La télémétrie montre la vitesse du pont et le mouvement de la fusée à son contact. | [Rejeu de phase 1](#voir-la-phase-1-barge-mobile) |
+| Phase 2, carburant | La jauge baisse pendant la poussée, avec l’état du moteur et la dérive du pont. | [Rejeu de phase 2](#voir-la-phase-2-barge-mobile-et-carburant) |
+
+![Descente de phase 2 avec la télémétrie du moteur, du pont et du carburant](docs/phase-2-telemetrie.png)
+
+Départ de développement 7 400, extrait historique à 80 kg. Le vol complet se termine par une pose à 3,77 m du centre et conserve 26,14 kg. L’image montre la descente à 9 s.
+
+## Lancer
+
+Depuis la racine du dépôt, installe l’espace de travail puis compare les politiques publiées.
+
+```powershell
+uv sync --all-packages --locked
+& .\players\hugo\run.ps1 demo_3d --mode compare --phase 0 --seed 10046
+uv run --locked python -m rocket_hugo.train_direct --phase 0 --algo ppo --braking --official --model players/hugo/models/phase0-ppo-direct.zip
+```
+
+Le SAC direct de nuit se rejoue sur cette copie avec la sauvegarde locale suivante.
+
+```powershell
+$sac = 'players/hugo/runs/nuit-sac-20261129-230215/phase-0/validated.zip'
+& .\players\hugo\run.ps1 train_direct --phase 0 --algo sac --braking --official --model $sac
+```
+
+### Voir la phase 1, barge mobile
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path players/hugo/src).Path
 & .\players\hugo\run.ps1 demo_3d --mode compare --phase 1 --seed 7300
 ```
 
-**F** fait défiler les phases 0, 1 et 2 dans le visualiseur. Chaque changement
+**F** fait défiler les phases 0 à 4 dans le visualiseur. Chaque changement
 ouvre la scène de la phase sélectionnée et recommence le vol. **P** lance le vol ; **D** alterne
 les deux départs de démonstration si tu veux comparer un autre scénario. En phase 1, l'affichage
 ajoute la dérive et la vitesse du pont. La vitesse horizontale de la fusée y est relative au pont.
@@ -32,25 +109,73 @@ La phase 1 étend la scène avec deux glissières dans `assets/barge.xml`. `phas
 donne une vitesse réelle dans MuJoCo. Ainsi, les pieds frottent contre une surface en mouvement.
 Voir la [fiche de phase 1](comparaisons/phase-1.md) pour les limites physiques et les résultats.
 
-## Voir la phase 2, barge mobile et carburant
+### Phases 3 et 4, vagues et vent
+
+Le pont monte et descend de ±0,5 m à période de 8 s et bascule jusqu’à ±2,1° par axe. Le contact utilise le mouvement du point du pont sous la fusée. En phase 4, le vent courant alimente la traînée et entre dans l’observation. PPO commande la poussée, les deux angles de tuyère et les trois couples RCS. Le transfert ajoute les nouvelles entrées à poids nuls et initialise les commandes RCS au neutre si le modèle source en était dépourvu.
+
+```powershell
+& .\players\hugo\run.ps1 demo_3d --phase 3 --mode gimbal
+& .\players\hugo\run.ps1 demo_3d --phase 4 --mode gimbal
+```
+
+Le premier essai avec pieds rigides affine le PPO local de phase 2 en phases 3 et 4.
+Chaque reprise utilise le palier complet, le taux `3e-5`, `gamma=0.999` à 20 Hz et
+quatre blocs de 4 096 décisions par graine. Le classement des sauvegardes utilise
+20 départs de développement, puis le test officiel en utilise 100.
+
+| Phase | Graine 0 | Graine 1 | Seuil du contrat |
+|---|---:|---:|---:|
+| 3 · Vagues | 13/100 | 13/100 | 80/100 |
+| 4 · Vent | 15/100 | 16/100 | 75/100 |
+
+Les quatre rapports `official.json`, les historiques et les modèles sont sous `players/hugo/runs/ppo-phases-3-4/`. Le réservoir était vide lors de 215 des 244 impacts durs. La campagne et le rejeu sans fenêtre ont été exécutés sous Linux via Docker, avec les dépendances verrouillées du dépôt.
+
+### Entraîner le PPO avec le RCS et les pieds amortis
+
+Depuis la racine du dépôt, ces commandes reprennent le PPO historique et enchaînent
+les phases 2 à 4. Le coût de 1 point par kilogramme brûlé reprend le réglage de Mathis.
+Le budget proposé est de 131 072 décisions par phase pour une première comparaison.
+Sur le poste de Hugo, l’image Docker locale `rocket-hugo-verification:local` fournit
+le Python Linux avec les dépendances verrouillées. Les autres postes peuvent utiliser
+directement `uv`.
+
+```powershell
+function Invoke-HugoPpo {
+    uv run --locked --package rocket_hugo python -m rocket_hugo.train_direct @args
+}
+$source = 'players/hugo/runs/cone-smoke-p2-20261129-180457/best-full.zip'
+if (-not (Test-Path $source)) { $source = 'players/hugo/models/phase0-ppo-direct.zip' }
+$root = "players/hugo/runs/ppo-v2-amorti-$(Get-Date -Format yyyyMMdd-HHmmss)"
+foreach ($phase in 2, 3, 4) {
+    $run = "$root/phase-$phase"
+    $options = @()
+    if ($phase -eq 2) { $options += '--observe-deck-velocity' }
+    Invoke-HugoPpo --algo ppo --phase $phase --seed 0 --level 7 --braking --high-starts --settle-focus --fuel-cost 1 --gamma 0.999 --learning-rate 0.00003 --steps 131072 --resume $source --out $run @options
+    if ($LASTEXITCODE -ne 0) { break }
+    $source = "$run/best-full.zip"
+    Invoke-HugoPpo --algo ppo --phase $phase --braking --official --model $source --out "$run/official.json"
+    if ($LASTEXITCODE -ne 0) { break }
+}
+```
+
+Pour utiliser l’image locale, remplace le contenu de la fonction `Invoke-HugoPpo`
+par la commande suivante.
+
+```powershell
+docker run --rm --mount "type=bind,source=$($PWD.Path),target=/work" -w /work rocket-hugo-verification:local /tmp/rocket-venv/bin/python -m rocket_hugo.train_direct @args
+```
+
+### Voir la phase 2, barge mobile et carburant
 
 ```powershell
 & .\players\hugo\run.ps1 demo_3d --phase 2 --mode gimbal
 ```
 
-La démo commande 65 % de poussée. La jauge affiche le carburant en kilogrammes,
-et l'affichage de la poussée indique celle effectivement appliquée. La phase 2 reprend
-la barge mobile de la phase 1. Elle démarre à 1 080 kg, dont 80 kg de carburant.
-La poussée entre 60 et 100 % brûle du carburant à raison de `T / (300 × 9,81)` kg/s.
-Sous 60 % ou à réservoir vide, le moteur est coupé. La masse et l'inertie de la
-fusée diminuent à mesure que le carburant est consommé.
-
-Une fois le PPO phase 1 validé à 90/100 sur le test officiel, passe sa
-sauvegarde à `train_direct --algo ppo --phase 2 --resume CHEMIN`.
-Le transfert garde les poids appris et ajoute une entrée pour le carburant.
-Les poids de cette entrée démarrent à zéro et l'optimiseur repart à neuf.
-En phase 2, l'évaluation officielle exige 85 poses sur 100 et rapporte la
-moyenne de carburant restant parmi les poses réussies.
+La démo démarre à 1 050 kg, dont 50 kg de carburant. La poussée brûle
+`T / (300 × 9,81)` kg/s. Sous 60 % ou à réservoir vide, le moteur se coupe et
+le RCS reste disponible pour la politique. Le transfert PPO ajoute trois sorties
+RCS au neutre et initialise à zéro les poids des nouvelles mesures.
+Ajoute `--legacy-phase2` pour rejouer l’ancienne scène à 80 kg.
 
 ### Voir et exporter la télémétrie
 
@@ -85,10 +210,38 @@ Dans un même palier, un score de 5/20 ou moins déclenche une reprise du
 meilleur checkpoint. Le troisième contrôle faible consécutif arrête le run.
 Avant le palier final, cette surveillance juge le palier travaillé. Au
 palier final, elle utilise les départs complets à 80–120 m. Le budget de temps
-est vérifié entre les blocs. Chaque phase écrit ses modèles et rapports sous
-`phase-0/`, `phase-1/` ou `phase-2/` dans le dossier du run. Chaque
+est vérifié entre les blocs. Chaque phase écrit ses modèles et rapports dans
+son dossier `phase-N/`. Chaque
 contrôle officiel conserve son ZIP. `best-official.json` désigne le
 checkpoint le mieux classé sur les 100 départs, même sous le seuil.
+
+### Tester un relais PPO pour la pose en phase 1
+
+Le PPO existant pilote l'approche. Pendant la descente, à 2 m du pont et
+avant tout appui, le spécialiste prend la main jusqu'à la fin. Les deux
+réseaux commandent la poussée et la tuyère. La banque d'entraînement
+conserve les états MuJoCo proches du pont, le temps déjà écoulé et la
+vitesse cible de la barge. Elle utilise des graines distinctes des lots
+de développement et du contrat.
+
+```powershell
+$approche = "players/hugo/runs/nuit-ppo-20261129-230053/phase-1/audit-matin-palier.zip"
+$relais = "players/hugo/runs/relais-phase1-$(Get-Date -Format yyyyMMdd-HHmmss)"
+& .\players\hugo\run.ps1 terminal_ppo collect --approach $approche --height 2 --count 256 --out "$relais/banque.npz"
+& .\players\hugo\run.ps1 terminal_ppo train --approach $approche --bank "$relais/banque.npz" --seed 0 --steps 65536 --out "$relais/s0"
+& .\players\hugo\run.ps1 terminal_ppo evaluate --approach $approche --specialist "$relais/s0/specialist.zip" --out "$relais/s0/developpement.json"
+```
+
+Le rapport compare le PPO seul au relais sur les mêmes départs complets.
+Il indique les vols gagnés, perdus et ceux où le spécialiste prend la main.
+Pour comparer plusieurs graines, répète l'entraînement avec les graines
+1 et 2 dans `s1/` et `s2/`. Après sélection en développement, ajoute
+`--official` à l'évaluation du candidat retenu pour rejouer les 100 départs
+du contrat. Le simulateur applique les mêmes critères aux deux politiques.
+
+```powershell
+& .\players\hugo\run.ps1 demo_3d --mode learned --phase 1 --algo ppo --control direct --direct-level 7 --seed 7300 --model $approche --relay-model "$relais/s0/specialist.zip" --gif "$relais/s0/relais-7300.gif"
+```
 
 ### Suivre la validation de PPO en phase 1
 
@@ -107,7 +260,7 @@ Ajoute `--phase2-out "players/hugo/runs/NOUVEAU_DOSSIER_PHASE2"` pour démarrer
 la phase 2 avec ces poids. Le processus de phase 1 garde sa propre console
 et continue jusqu'à Ctrl+C. L'option `--once` permet une vérification ponctuelle.
 
-## Guidage par cône sans pilote
+### Guidage par cône sans pilote
 
 `train_direct --cone-guidance` récompense une vitesse relative orientée vers le
 pont. Le cône réduit la vitesse de descente visée quand la fusée est basse et
@@ -128,14 +281,15 @@ profil de guidage et les critères physiques de leur simulateur.
 
 ### Comparer avec la recette complète de Mathis
 
-`train_mathis` charge le paquet `rocket_mathis` depuis la copie isolée de sa
-branche. Il réutilise son simulateur à 10 Hz, ses observations, son curriculum
-et son entraînement parallèle. La poussée demandée par le réseau reste
+`train_mathis` importe le paquet `rocket_mathis` de l’environnement Python.
+Le paquet est disponible dans l’espace de travail après fusion de sa branche.
+Le lanceur réutilise son simulateur à 10 Hz, ses observations, son curriculum
+et son entraînement parallèle pour l’ablation en phases 0 et 1. La poussée demandée par le réseau reste
 appliquée après le premier contact. L'évaluation conserve les critères du
 simulateur de Mathis. Les modèles et le rapport sont enregistrés dans
 `players/hugo/runs/mathis-sans-coupure/`.
 
-## Phase 0 complète, pilotage assisté
+### Phase 0 complète, pilotage assisté
 
 PPO et SAC franchissent le seuil du contrat avec **98 poses sur 100 chacun**. Les réseaux
 apprennent des corrections sur les trois commandes d'un pilote manuel. Le pilote seul obtient
@@ -361,7 +515,7 @@ il reste possible de comparer les deux modèles finaux dans `models/`.
 Le mode `compare` démarre en **phase 0** par défaut. Ses modèles et ses versions restent
 distincts de ceux de la phase 1. Tu peux spécifier `--phase 0` ou y revenir avec **F**.
 
-## Rejouer le premier apprentissage PPO
+### Rejouer le premier apprentissage PPO
 
 Depuis la racine du dépôt, avec PyTorch et Stable-Baselines3 installés dans `.venv` :
 
@@ -378,7 +532,7 @@ dans le terminal, ajoute `--headless`.
 Sur cet exercice, l'agent part entre 1 et 6 m du pont et n'observe que la hauteur et la vitesse.
 Il ne contrôle que la poussée. Une arrivée à moins de 0,2 m/s compte comme un contact doux.
 La scène 3D affiche la trajectoire calculée par le modèle vertical analytique qui a servi à
-l'entraînement. L'évaluation de la phase 0 complète utilisera le simulateur 3D et ses 100 graines.
+l'entraînement. Les résultats de la phase 0 complète sont mesurés à part dans le simulateur 3D sur 100 graines.
 
 Les versions et les résultats sont dans `players/hugo/runs/`, un dossier local ignoré par Git.
 Pour reproduire un essai dans un nouveau dossier :
@@ -404,14 +558,14 @@ Sur 20 autres départs (graines 6 100 à 6 119), les trois modèles finaux obtie
 au-dessus du seuil. Pour voir cette régression dans le visualiseur, ouvre `vertical-ppo-s1`
 et compare les touches `4` et `5` sur le même départ. Les tests du contrat restent à part.
 
-## Voir la scène 3D de Hugo
+### Voir la scène 3D de Hugo
 
 Depuis la racine, après `uv sync --all-packages --locked` :
 
 ```powershell
-uv run --locked & .\players\hugo\run.ps1 demo_3d --mode brake
-uv run --locked & .\players\hugo\run.ps1 demo_3d --mode freefall
-uv run --locked & .\players\hugo\run.ps1 demo_3d --mode gimbal
+uv run --locked python -m rocket_hugo.demo_3d --mode brake
+uv run --locked python -m rocket_hugo.demo_3d --mode freefall
+uv run --locked python -m rocket_hugo.demo_3d --mode gimbal
 ```
 
 La fenêtre suit la descente et affiche la hauteur, la vitesse verticale, l'inclinaison,
@@ -439,7 +593,7 @@ nécessaires. Cette commande utilise les versions de MuJoCo et Gymnasium du verr
 ```powershell
 Push-Location players/hugo/src
 try {
-    uv run --no-project --python 3.12 --with mujoco==4.0.1 --with gymnasium==1.4.0 & .\players\hugo\run.ps1 demo_3d --mode brake
+    uv run --no-project --python 3.12 --with mujoco==4.0.1 --with gymnasium==1.4.0 python -m rocket_hugo.demo_3d --mode brake
 } finally {
     Pop-Location
 }
@@ -449,7 +603,7 @@ Pour inspecter la scène seule, ouvre [MuJoCo Studio dans le navigateur](https:/
 et dépose `players/hugo/src/rocket_hugo/assets/scene.xml`. La scène s'ouvre avec la gravité et les contacts.
 Le programme Python `demo_3d` est nécessaire pour voir les scénarios de freinage et de tuyère.
 
-## Première expérience : descente verticale
+### Première expérience : descente verticale
 
 Depuis la racine du dépôt, après `uv sync --all-packages --locked` :
 
@@ -480,9 +634,11 @@ et affiche la vitesse juste avant l'impact.
 
 Ce modèle sert de référence pour vérifier les unités et les trajectoires. L'altitude et la vitesse verticale
 suffisent pour cette expérience. La phase 0 du contrat nécessite aussi les mouvements latéraux, l'attitude,
-les quatre contacts et les règles complètes de fin d'épisode. Elle reste à implémenter et à valider.
+les quatre contacts et les règles complètes de fin d'épisode, implémentés dans le simulateur 3D.
 
-## Où lire le code
+## Notes
+
+### Où lire le code
 
 | Emplacement | Rôle |
 |---|---|
@@ -495,8 +651,8 @@ les quatre contacts et les règles complètes de fin d'épisode. Elle reste à i
 | `tests/test_env.py` | Vérifie Gymnasium, les commandes, la reproductibilité, le contact et la troncature. |
 | `tests/test_setup.py` | Vérifie les imports du projet et la chute libre dans MuJoCo. |
 | `pyproject.toml` | Déclare le paquet `rocket_hugo` et ses dépendances dans l'espace de travail `uv`. |
-| `models/` | Accueillera les modèles finaux des phases validées. |
+| `models/` | Modèles publiés de la phase 0, en commande directe ou avec pilote. |
 
 `reset()` tire un départ du contrat par défaut. Le départ vertical centré de la démo est une option de
 diagnostic. `step(action)` renvoie l'observation suivante, la récompense et l'issue de l'épisode.
-La performance d'un agent sur les 100 départs du contrat reste à mesurer.
+Les résultats à 100 départs et les réglages détaillés sont dans le [bilan d’équipe](ANALYSE.md).

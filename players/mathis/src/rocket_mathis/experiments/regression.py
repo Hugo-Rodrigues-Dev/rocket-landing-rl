@@ -37,9 +37,8 @@ def _flights(case: tuple[int, str]) -> tuple[str, list]:
     import torch
 
     torch.set_num_threads(1)
-    from rocket_mathis.config import EnvConfig
-    from rocket_mathis.env import RocketLandingEnv
-    from rocket_mathis.video import make_policy
+    from rocket_mathis.env import EnvConfig, RocketLandingEnv
+    from rocket_mathis.evaluation.policies import make_policy
 
     phase, name = case
     config = EnvConfig(phase=phase)
@@ -57,8 +56,7 @@ def _flights(case: tuple[int, str]) -> tuple[str, list]:
 
 
 def _speed(n: int = 3000) -> float:
-    from rocket_mathis.config import EnvConfig
-    from rocket_mathis.env import RocketLandingEnv
+    from rocket_mathis.env import EnvConfig, RocketLandingEnv
 
     env = RocketLandingEnv(EnvConfig(phase=3))
     action = np.zeros(env.action_space.shape)
@@ -76,7 +74,7 @@ def _speed(n: int = 3000) -> float:
 def record() -> dict:
     with ProcessPoolExecutor(len(CASES)) as pool:
         flights = dict(pool.map(_flights, CASES))
-    return {"flights": flights, "speed": _speed()}
+    return {"flights": flights, "speed": max(_speed() for _ in range(3))}  # meilleure de 3 : moins de bruit
 
 
 def compare(reference: dict, current: dict) -> list[str]:

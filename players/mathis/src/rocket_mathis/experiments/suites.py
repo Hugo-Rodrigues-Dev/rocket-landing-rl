@@ -1,0 +1,157 @@
+"""Les suites d'expériences : quelles configurations, sur quelles graines, avec quel budget.
+
+Une suite est une liste de Config ; chaque Config est répétée sur ses graines. Ajouter une
+expérience revient à ajouter une entrée à SUITES.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+SEEDS = (0, 1, 2)
+
+
+@dataclass(frozen=True)
+class Config:
+    """Une configuration d'entraînement, répétée sur plusieurs graines."""
+
+    name: str
+    algo: str
+    arch: str
+    steps: int
+    args: tuple[str, ...] = ()  # options supplémentaires de train.py (--set …, --no-curriculum)
+    seeds: tuple[int, ...] = SEEDS
+    phase: int = 0
+
+
+PPO_STEPS = 1_500_000
+PHASE2_MODEL = Path(__file__).resolve().parents[3] / "models" / "ppo-grouped-phase2.zip"
+OFF_POLICY_STEPS = 1_000_000
+
+SUITES: dict[str, list[Config]] = {
+    # Le résultat principal, sur plusieurs graines : notre réseau contre celui de SB3.
+    "principal": [
+        Config("ppo-grouped", "ppo", "grouped", PPO_STEPS),
+        Config("ppo-mlp", "ppo", "mlp", PPO_STEPS),
+    ],
+    # Ablations de l'étape 6 : on retire un seul changement à la fois (réseau grouped).
+    "ablations": [
+        Config("sans-cap", "ppo", "grouped", PPO_STEPS, ("--set", "heading_frame=false")),
+        Config("sans-cone", "ppo", "grouped", PPO_STEPS, ("--set", "ref_cone_slope=0")),
+        Config("sans-curriculum", "ppo", "grouped", PPO_STEPS, ("--no-curriculum",)),
+    ],
+    # Les autres algorithmes sur la nouvelle base (GPU utilisé s'il y en a un).
+    "algos": [
+        Config("sac-grouped", "sac", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
+        Config("sac-mlp", "sac", "mlp", OFF_POLICY_STEPS, seeds=(0, 1)),
+        Config("td3-grouped", "td3", "grouped", OFF_POLICY_STEPS, seeds=(0, 1)),
+    ],
+    # Phase 2 (RCS, 50 kg) : poids du coût du carburant brûlé (w_fuel, par kg). 0 = sans coût, PPO
+    # pulsait ; on cherche le poids qui pousse vers un seul allumage sans faire peur d'allumer.
+    "phase2": [
+        Config(f"carburant-{w:g}", "ppo", "grouped", 3_000_000, ("--set", f"w_fuel={w}"), (0,), phase=2)
+        for w in (0.0, 0.5, 1.0, 2.0)
+    ],
+    # Le meilleur poids de « phase2 » (1/kg, la valeur par défaut) sur quatre graines : les 96 %
+    # d'une seule graine tiennent-ils ? Relancé aussi sur la graine 0 avec la simulation de l'étape 8.
+    "phase2-graines": [Config("carburant-1", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=2)],
+    # Phase 3 (vagues) : PPO de bout en bout, réglages de la phase 2 inchangés, vagues du contrat
+    # dès le départ facile. Mesure de départ (lancée avant wave_curriculum, qui vaut True par défaut).
+    "phase3": [
+        Config("base", "ppo", "grouped", 3_000_000, ("--set", "wave_curriculum=false"), (0, 1, 2, 3), phase=3)
+    ],
+    # Phase 3 : les vagues grandissent avec le curriculum (0 au départ facile → contrat).
+    "phase3-vagues": [Config("vagues", "ppo", "grouped", 3_000_000, seeds=(0, 1, 2, 3), phase=3)],
+    # Phase 3 : repartir du modèle de phase 2 (71 % sans réentraînement), entrées du pont à 0.
+    "phase3-transfert": [
+        Config(
+            "depuis-phase2", "ppo", "grouped", 3_000_000, ("--init", str(PHASE2_MODEL)), (0, 1, 2, 3), phase=3
+        )
+    ],
+    # Idem, curriculum au niveau 1 dès le départ : le modèle repris ne repasse pas par les seuls
+    # départs faciles (oubli catastrophique de la campagne précédente).
+    "phase3-transfert-n1": [
+        Config(
+            "depuis-phase2-niveau1",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--init", str(PHASE2_MODEL), "--curriculum-start", "1"),
+            (0, 1, 2, 3),
+            phase=3,
+        )
+    ],
+    # Idem, critique échauffé 300 000 pas la politique figée, puis taux d'apprentissage divisé par 3 :
+    # réentraîner faisait perdre ce que le modèle savait (71 % → ~40 %).
+    "phase3-transfert-critique": [
+        Config(
+            "critique-echauffe",
+            "ppo",
+            "grouped",
+            3_000_000,
+            (
+                "--init",
+                str(PHASE2_MODEL),
+                "--curriculum-start",
+                "1",
+                "--critic-warmup",
+                "300000",
+                "--lr",
+                "1e-4",
+            ),
+            (0, 1, 2, 3),
+            phase=3,
+        )
+    ],
+    # Jump start (jumpstart.py) : PPO depuis zéro, le PD pilote le début des épisodes d'entraînement,
+    # sa part diminue jusqu'à 0. Départs et vagues du contrat dès le début.
+    "phase3-jumpstart": [
+        Config("jumpstart", "ppo", "grouped", 3_000_000, ("--jump-start",), (0, 1, 2, 3), phase=3)
+    ],
+    # Jump start depuis le modèle de phase 2 (71 % sans réentraînement), passation au plus bas à 10 m :
+    # reprendre la main à 3 m, en plein freinage du PD, était peut-être plus dur qu'un vol entier.
+    "phase3-jumpstart-transfert": [
+        Config(
+            "jumpstart-phase2",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--jump-start", "--handover-floor", "10", "--init", str(PHASE2_MODEL)),
+            (0, 1, 2, 3),
+            phase=3,
+        )
+    ],
+    # Campagne combinée : le jump start depuis zéro (51 %, sans oubli à gérer), plus les trois idées
+    # tirées du diagnostic du PD et des essais de Quentin : récompense de contact (sous 5 m, aligné
+    # sur le pont, sans glisser, bonus au toucher), moins de bruit d'exploration (surtout la poussée,
+    # qui clignotait), meilleur modèle choisi au nombre de poses (par défaut depuis cette campagne).
+    # Phase 3 dans les conditions de l'étape 11 (bascule ±2,1°, jambes amorties) : la meilleure méthode
+    # (jump start depuis zéro), les autres réglages par défaut. À comparer aux 91 % du modèle de phase 2.
+    "phase3-jambes": [
+        Config("jumpstart", "ppo", "grouped", 3_000_000, ("--jump-start",), (0, 1, 2, 3), phase=3)
+    ],
+    "phase3-combine": [
+        Config(
+            "contact-bruit",
+            "ppo",
+            "grouped",
+            3_000_000,
+            (
+                "--jump-start",
+                "--handover-floor",
+                "10",
+                "--log-std",
+                "-1.0",
+                "--throttle-log-std",
+                "-1.6",
+                "--set",
+                "w_deck_tilt=20",
+                "w_deck_omega=5",
+                "w_drift=2",
+                "w_touch=15",
+            ),
+            (0, 1, 2, 3),
+            phase=3,
+        )
+    ],
+}
+SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]

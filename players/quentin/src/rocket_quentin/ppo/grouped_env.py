@@ -19,7 +19,11 @@ class GroupedEnv(RocketLandingEnv):
     """Réutilise la dynamique de décision, le reset et la récompense de Mathis."""
 
     def __init__(
-        self, config: EnvConfig | None = None, *, render_mode: str | None = None, suspension: bool = False,
+        self,
+        config: EnvConfig | None = None,
+        *,
+        render_mode: str | None = None,
+        suspension: bool = False,
     ):
         if config is not None and config.phase not in (0, 1):
             raise ValueError("Le protocole PPO grouped couvre les phases 0 et 1.")
@@ -45,15 +49,27 @@ class GroupedEnv(RocketLandingEnv):
 
         # Les éléments d'affichage du moteur sont sans masse ni collision.
         rocket.add_geom(
-            name="tuyere", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[0.1, 0.15, 0],
-            mass=0, contype=0, conaffinity=0, rgba=[0.18, 0.18, 0.18, 1],
+            name="tuyere",
+            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+            size=[0.1, 0.15, 0],
+            mass=0,
+            contype=0,
+            conaffinity=0,
+            rgba=[0.18, 0.18, 0.18, 1],
         )
         rocket.add_geom(
-            name="flamme", type=mujoco.mjtGeom.mjGEOM_CAPSULE, size=[0.25, 0.5, 0],
-            mass=0, contype=0, conaffinity=0, rgba=[1, 0.55, 0.12, 0],
+            name="flamme",
+            type=mujoco.mjtGeom.mjGEOM_CAPSULE,
+            size=[0.25, 0.5, 0],
+            mass=0,
+            contype=0,
+            conaffinity=0,
+            rgba=[1, 0.55, 0.12, 0],
         )
         spec.worldbody.add_camera(
-            name="suivi", mode=mujoco.mjtCamLight.mjCAMLIGHT_TARGETBODY, targetbody="fusee",
+            name="suivi",
+            mode=mujoco.mjtCamLight.mjCAMLIGHT_TARGETBODY,
+            targetbody="fusee",
             pos=[-18, -18, 10],
         )
         model = spec.compile()

@@ -270,7 +270,11 @@ def train(args):
     approach = PPO.load(args.approach, device="cpu") if args.approach else None
     if args.bank:
         starts = load_bank(
-            args.bank, args.phase, args.bank_height, control_hz, contract_v2=args.contract_v2_suspension,
+            args.bank,
+            args.phase,
+            args.bank_height,
+            control_hz,
+            contract_v2=args.contract_v2_suspension,
         )
     else:
         starts = collect_starts(
@@ -332,7 +336,10 @@ def train(args):
             name=args.out.name,
             run_dir=args.out.resolve(),
             params={
-                "phase": args.phase, "seed": args.seed, "steps": args.steps, **settings,
+                "phase": args.phase,
+                "seed": args.seed,
+                "steps": args.steps,
+                **settings,
                 "simulator_protocol": "contract-v2" if args.contract_v2_suspension else "pre-contract-v2",
                 "physics": "suspended" if args.contract_v2_suspension else "reference",
             },
@@ -522,15 +529,22 @@ def main():
             parser.error("Évalue ce checkpoint via rocket_quentin.ppo.terminal_experiment evaluate.")
         seeds = {"development": DEV_SEEDS, "holdout": HOLDOUT_SEEDS, "contract": CONTRACT_SEEDS}[args.split]
         config = {
-            "checkpoint": str(args.checkpoint), "phase": args.phase, "split": args.split,
-            "rcs_enabled": args.phase == 4 and not args.no_rcs, "deck_frame": args.deck_frame,
+            "checkpoint": str(args.checkpoint),
+            "phase": args.phase,
+            "split": args.split,
+            "rcs_enabled": args.phase == 4 and not args.no_rcs,
+            "deck_frame": args.deck_frame,
         }
         metrics = score(model, args.phase, seeds, rcs=not args.no_rcs, deck_frame=args.deck_frame)
         result = {**config, **metrics}
         write_result(result, args.out)
         track_evaluation(
-            f"{args.checkpoint.stem}-settling-p{args.phase}-{args.split}", result,
-            algorithm="ppo", mode=args.wandb, config=config, out=args.out,
+            f"{args.checkpoint.stem}-settling-p{args.phase}-{args.split}",
+            result,
+            algorithm="ppo",
+            mode=args.wandb,
+            config=config,
+            out=args.out,
         )
 
 

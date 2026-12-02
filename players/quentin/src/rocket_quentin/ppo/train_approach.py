@@ -163,8 +163,12 @@ def main():
             args.out.write_text(dumps(result, indent=2), encoding="utf-8")
         print(dumps(result, indent=2))
         track_evaluation(
-            f"{args.model.stem}-approach-{args.split}", result, algorithm="ppo", mode=args.wandb,
-            config={"model": str(args.model), "phase": 0, "split": args.split}, out=args.out,
+            f"{args.model.stem}-approach-{args.split}",
+            result,
+            algorithm="ppo",
+            mode=args.wandb,
+            config={"model": str(args.model), "phase": 0, "split": args.split},
+            out=args.out,
         )
 
 

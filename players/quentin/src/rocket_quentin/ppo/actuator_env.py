@@ -14,7 +14,10 @@ class ActuatorTerminalEnv(TerminalEnv):
         # Le site de la tuyère porte trois forces et trois couples dans le repère du corps.
         for i, gear in enumerate(np.eye(6)):
             actuator = spec.add_actuator(
-                name=f"engine_{i}", target="nozzle", trntype=mujoco.mjtTrn.mjTRN_SITE, gear=gear,
+                name=f"engine_{i}",
+                target="nozzle",
+                trntype=mujoco.mjtTrn.mjTRN_SITE,
+                gear=gear,
             )
             actuator.set_to_motor()
         return spec.compile()

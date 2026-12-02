@@ -66,9 +66,7 @@ class _Flight:
             "seed": self.seed,
             "auto_cut": auto_cut,
             "outcome": info["outcome"],
-            "fall_after_contact": bool(
-                info.get("out_of_bounds_tilt") and self.env.contact_time is not None
-            ),
+            "fall_after_contact": bool(info.get("out_of_bounds_tilt") and self.env.contact_time is not None),
             "distance_m": info.get("distance_to_center_m"),
             "fuel_kg": info.get("fuel_remaining_kg"),
             "impact_speed_m_s": info.get("impact_speed_m_s"),
@@ -139,8 +137,10 @@ def flights(
                         segment = "approach" if env.contact_time is None else "after_contact"
                         flight.dwell[segment].append(env.geometry())
                     if (
-                        approach is not None and flight.handover_time is None
-                        and 0 < flight.height <= handover and env.contact_time is None
+                        approach is not None
+                        and flight.handover_time is None
+                        and 0 < flight.height <= handover
+                        and env.contact_time is None
                     ):
                         flight.handover_time = float(env.data.time)
                         flight.ticks_left = 0
@@ -216,10 +216,7 @@ def geometry_quantiles(samples):
     return {
         "count": len(samples),
         "statistics": {
-            key: {
-                f"p{p}": float(np.percentile([sample[key] for sample in samples], p))
-                for p in (5, 50, 95)
-            }
+            key: {f"p{p}": float(np.percentile([sample[key] for sample in samples], p)) for p in (5, 50, 95)}
             for key in (samples[0] if samples else {})
         },
     }
@@ -307,7 +304,9 @@ def profile_worker(job):
     torch.set_num_threads(_TORCH_THREADS)
     model = PPO.load(path, device="cpu")
     options = {
-        "control_hz": control_hz, "dwell_height": dwell_height, "contract_v2": contract_v2,
+        "control_hz": control_hz,
+        "dwell_height": dwell_height,
+        "contract_v2": contract_v2,
         "physics": "suspended" if contract_v2 else "reference",
     }
     automatic, snapshots = flights(
@@ -335,8 +334,15 @@ def profile(args):
     args.out.mkdir(parents=True, exist_ok=False)
     heights = tuple(sorted(set((*HEIGHTS, *args.extra_height)), reverse=True))
     jobs = [
-        (args.checkpoint, seeds[i :: args.jobs], args.phase, heights, args.hz, args.dwell_height,
-         args.contract_v2_suspension)
+        (
+            args.checkpoint,
+            seeds[i :: args.jobs],
+            args.phase,
+            heights,
+            args.hz,
+            args.dwell_height,
+            args.contract_v2_suspension,
+        )
         for i in range(args.jobs)
     ]
     automatic, free, snapshots = [], [], []
@@ -429,11 +435,19 @@ def main():
             parser.error("La hauteur de mesure doit être positive.")
         result = profile(args)
         track_evaluation(
-            f"{args.checkpoint.stem}-terminal-profile-p{args.phase}", result,
-            algorithm="ppo", mode=args.wandb,
-            config={"checkpoint": str(args.checkpoint), "phase": args.phase, "seed_start": args.start,
-                    "seed_count": args.count, "hz": args.hz, "dwell_height_m": args.dwell_height,
-                    "simulator_protocol": result["simulator_protocol"]},
+            f"{args.checkpoint.stem}-terminal-profile-p{args.phase}",
+            result,
+            algorithm="ppo",
+            mode=args.wandb,
+            config={
+                "checkpoint": str(args.checkpoint),
+                "phase": args.phase,
+                "seed_start": args.start,
+                "seed_count": args.count,
+                "hz": args.hz,
+                "dwell_height_m": args.dwell_height,
+                "simulator_protocol": result["simulator_protocol"],
+            },
             out=args.out / "profile.json",
         )
         return
@@ -504,13 +518,30 @@ def main():
     print(json.dumps(report, indent=2))
     run_suffix = f"-v2-{args.physics}" if contract_v2 else ""
     track_evaluation(
-        f"{args.checkpoint.stem}-terminal-p{args.phase}-{args.split}{run_suffix}", result,
-        algorithm="ppo", mode=args.wandb, out=args.out,
-        config={key: report[key] for key in (
-            "checkpoint", "approach", "phase", "split", "auto_cut", "hz", "rcs_enabled",
-            "landing_rules", "physics", "handover_height_m", "simulator_protocol",
-            "heave_amplitude_m", "wave_tilt_deg_per_axis",
-        ) if key in report},
+        f"{args.checkpoint.stem}-terminal-p{args.phase}-{args.split}{run_suffix}",
+        result,
+        algorithm="ppo",
+        mode=args.wandb,
+        out=args.out,
+        config={
+            key: report[key]
+            for key in (
+                "checkpoint",
+                "approach",
+                "phase",
+                "split",
+                "auto_cut",
+                "hz",
+                "rcs_enabled",
+                "landing_rules",
+                "physics",
+                "handover_height_m",
+                "simulator_protocol",
+                "heave_amplitude_m",
+                "wave_tilt_deg_per_axis",
+            )
+            if key in report
+        },
     )
 
 

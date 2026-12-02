@@ -296,7 +296,10 @@ def main() -> None:
         if args.out:
             save_report(args.out, report)
         track_evaluation(
-            f"residual-{args.algo}-p{args.phase}-{args.split}", report, algorithm=args.algo, mode=args.wandb,
+            f"residual-{args.algo}-p{args.phase}-{args.split}",
+            report,
+            algorithm=args.algo,
+            mode=args.wandb,
             config={key: report[key] for key in ("phase", "policy_phase", "split", "model", "direct_share")},
             out=args.out,
         )

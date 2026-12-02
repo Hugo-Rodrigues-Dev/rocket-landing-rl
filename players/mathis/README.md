@@ -10,8 +10,8 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
-| 2 | ✅ (seuil 85 %, contrat v2) | **98 %** avec les jambes amorties (94 % avec des jambes rigides ; 84 % ± 9 % sur 4 graines entraînées avant l'étape 8) | 1,88 m | −0,9 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
-| 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **91 %** avec les jambes amorties (81 % avec des jambes rigides) | — | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
+| 2 | ✅ (seuil 85 %, contrat v2) | **99 %** (98 % en moyenne sur 2 graines ; avant l'étape 13 : 98 % pour le meilleur modèle, 90 % ± 4 % sur 4 graines) | 1,45 m | −1,1 m/s | PPO + `grouped`, retours normalisés, 3 M pas ([modèle](models/ppo-grouped-phase2-normalise.zip), étape 13) |
+| 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **99 %** (avant l'étape 13 : 91 %) | — | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -43,6 +43,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | ✅ PD à 90 % ; PPO : voir l'étape 11 |
 | 11 | Bascule du pont ± 2,1° (contrat, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)), jambes amorties | ✅ phase 3 validée par PPO (91 %) |
 | 12 | PD à un seul allumage : l'excédent de poussée minimale compte pour le rattrapage latéral | ✅ PD à 100 % en phases 2 et 3 |
+| 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
 
 ## Journal visuel
 
@@ -332,6 +333,8 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 - Aucun gain mesurable sur le jump start seul. À 1,2 M de pas, la combinée était même en retard (0 à 12 % aux évaluations, contre 0 à 45 %) : le bruit réduit dès le départ freine l'exploration. Elle rattrape ensuite.
 - Trois changements à la fois : on ne peut pas dire si la récompense de contact aide et si le bruit gêne, ou si rien n'a d'effet.
 
+**Étape 13** : avec un critique séparé, un réseau plus large ou des retours normalisés, PPO entraîné en phase 2 seulement fait **95 à 99 %** en phase 3 sans réentraînement. Voir les notes de l'[étape 13](#étape-13--ce-qui-fait-apprendre-ppo-networkspy-trainpy-suitespy).
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/experiments/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.
@@ -539,3 +542,55 @@ Les 4 échecs du PD en phase 2 (et les 4 de la phase 3) avaient tous le même pr
 | Phase 3 | 96 % (3 à l'eau, 1 crash) | **100 %**, 11,8 kg restants |
 
 Le PD à impulsions (phases 0 et 1 : 100 %) n'est plus la référence des phases 2 et 3 : il rallume sans cesse et ses échecs sont des atterrissages durs (82 et 75 %).
+
+### Étape 13 : ce qui fait apprendre PPO ([`networks.py`](src/rocket_mathis/rl/networks.py), [`train.py`](src/rocket_mathis/rl/train.py), [`suites.py`](src/rocket_mathis/experiments/suites.py))
+
+Conditions de l'étape 11 (bascule ± 2,1°, jambes amorties), phase 2 depuis zéro, 3 M de pas, 100 vols du contrat par graine.
+
+**Point de départ** (campagne `jambes`, réglages inchangés) : **90 % ± 4 %** sur 4 graines (94, 93, 86, 87 %), atteint en 495 000 pas en moyenne.
+
+**Réentraîner en phase 3 fait toujours oublier** (même campagne : transfert depuis le modèle de phase 2, critique échauffé 300 000 pas, `--lr 1e-4`, curriculum au niveau 1). Les 4 graines finissent à 91 % avec des statistiques identiques : le meilleur modèle retenu est partout celui de départ. Les courbes W&B (graine 0) montrent pourquoi :
+
+| Pas | 0-300 k (critique seul) | 450 k | 1 M | 2 M | 3 M |
+|---|---|---|---|---|---|
+| Évaluation sans bruit (40 vols) | 97,5 % | 75 % | 57 % | 27 % | 60 % |
+| Vols d'entraînement, avec bruit | 49 % | 39 % | 18 % | 30 % | 41 % |
+| Écart-type du bruit des actions | 0,91 | 0,91 | 0,94 | 1,02 | 1,09 |
+| KL entre deux politiques successives | 0 | 0,034 | 0,043 | 0,034 | 0,040 |
+
+- PPO optimise la politique bruitée, qui ne réussit que la moitié des vols, et non la politique sans bruit, excellente : il corrige la moyenne pour des échecs dus au bruit.
+- Le bonus d'entropie fait grandir le bruit tout au long de l'entraînement.
+- Chaque mise à jour déplace trop la politique (KL de 0,035 à 0,05, contre ~0,01 habituellement pour affiner).
+- Le critique n'a pas convergé après l'échauffement (erreur de valeur de 300 à 450, inchangée à la fin).
+
+Pistes, non testées : bruit réduit dès le départ et sans bonus d'entropie (`--log-std -1.5 --ent-coef 0`), mises à jour bornées (`target_kl` de SB3), échauffement plus long.
+
+**Campagne `concepts`** : un seul changement par configuration, par rapport aux réglages de `jambes`. Arrêtée à 12 runs sur 20, les résultats étant déjà nets.
+
+| Changement | Option | Graines | Réussite | Précision | Carburant restant | Pas pour atteindre le contrat |
+|---|---|---|---|---|---|---|
+| *Aucun (campagne `jambes`)* | | *94, 93, 86, 87 %* | *90 % ± 4 %* | *2,11 m* | *11,6 kg* | *495 000* |
+| **Politique et critique séparés** | `--arch grouped-separe` | 99, 100 % | **99,5 %** | **0,76 m** | 14,9 kg | 760 000 |
+| **Réseau plus large et plus profond** | `--arch grouped-large` | 100, 99 % | **99,5 %** | 1,99 m | 13,4 kg | 690 000 |
+| **Retours normalisés** | `--normalize-reward` | 97, 99 % | **98 %** | 1,24 m | 15,7 kg | **340 000** |
+| Marge de freinage observée | `--set obs_braking=true` | 93, 85, 91 % | 90 % | 2,07 m | 8,8 kg | 547 000 |
+| Hystérésis du moteur | `--set engine_hysteresis=0.2` | 92, 79, 83 % | 85 % | 2,37 m | 8,1 kg | 520 000 |
+
+- **Le goulot était l'apprentissage, pas l'environnement.** Les trois changements qui comptent touchent le réseau ou l'échelle des retours ; les deux qui ajoutent de l'information ou modifient le moteur n'apportent rien.
+- *Critique séparé* : avec l'encodeur partagé (par défaut dans PPO de SB3), les erreurs du critique, très grandes ici, déforment aussi les caractéristiques de la politique. Séparés, la politique apprend sur des caractéristiques propres : 0,76 m de précision, près de trois fois mieux.
+- *Réseau large* (encodeurs de 128, fusion de 512, deux couches de tête) : même score, 1,4 fois plus lent à entraîner (55 min contre 38).
+- *Retours normalisés* (`VecNormalize` sur la récompense seulement, pendant l'entraînement) : un vol réussi rapporte plus de 140, et l'erreur du critique se mesure en centaines. Mis à l'échelle, les retours rendent l'erreur du critique et les avantages plus réguliers. Le contrat est atteint 1,5 fois plus tôt.
+- **C'est le premier 100 % en phase 2 d'un agent RL pur entraîné depuis zéro.**
+
+**Les mêmes modèles en phase 3, sans réentraînement** (100 vols du contrat, ils ne voient pas le pont) :
+
+| Modèle de phase 2 | Graine 0 | Graine 1 |
+|---|---|---|
+| Réglages de `jambes` (meilleur modèle) | — | 91 % |
+| Critique séparé | 95 % | 98 % |
+| Réseau large | 97 % | **99 %** |
+| Retours normalisés | 98 % | **99 %** |
+
+Un meilleur pilote de phase 2 encaisse aussi les vagues : 95 à 99 %, contre 91 % et un seuil de 80 %. Le modèle retenu ([`ppo-grouped-phase2-normalise.zip`](models/ppo-grouped-phase2-normalise.zip), retours normalisés, graine 1) fait 99 % en phase 2 et 99 % en phase 3.
+
+**En cours** : campagne `combinee`, les trois gagnants ensemble (`--arch grouped-large-separe --normalize-reward`), phase 2, 4 graines.

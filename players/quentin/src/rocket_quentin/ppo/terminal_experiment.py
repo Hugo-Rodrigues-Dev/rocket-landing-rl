@@ -14,23 +14,32 @@ import numpy as np
 import torch
 from stable_baselines3 import PPO
 
+from rocket_quentin.common.env import ACTION_SIZES
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS
-from rocket_quentin.ppo.settling_env import ApproachState
+from rocket_quentin.ppo.actuator_env import ActuatorTerminalEnv
+from rocket_quentin.ppo.settling_env import WIND_OBSERVATIONS, ApproachState
 from rocket_quentin.ppo.terminal_env import TerminalEnv, remap_throttle
 
 HEIGHTS = (4.0, 2.0)
-THRESHOLDS = {3: 0.8, 4: 0.75}
+THRESHOLDS = {0: 0.95, 1: 0.9, 2: 0.85, 3: 0.8, 4: 0.75}
 _TORCH_THREADS = 1
 EVALUATION_BATCH_SIZE = 20
+TERMINAL_PHYSICS = ("reference", "actuators")
 
 
 def action_for(model, obs, phase):
-    action, _ = model.predict(obs[..., :model.observation_space.shape[0]], deterministic=True)
+    obs_size = model.observation_space.shape[0]
+    obs = obs[..., :obs_size]
+    missing = obs_size - obs.shape[-1]
+    if phase < 4 and missing == WIND_OBSERVATIONS:
+        # Le checkpoint de phase 4 reçoit deux composantes de vent nulles sur les phases précédentes.
+        obs = np.pad(obs, [(0, 0)] * (obs.ndim - 1) + [(0, missing)])
+    action, _ = model.predict(obs, deterministic=True)
     if getattr(model, "centered_throttle", False):
         action = remap_throttle(action)
     if phase == 4 and action.shape[-1] == 3:
         action = np.pad(action, [(0, 0)] * (action.ndim - 1) + [(0, 3)])
-    return action
+    return action[..., :ACTION_SIZES[phase]]
 
 
 @dataclass
@@ -83,17 +92,26 @@ def flights(
     mathis_landing=None,
     dwell_height=None,
     batch_size=1,
+    physics="reference",
 ):
     rate = getattr(model, "terminal_hz", 10) if control_hz is None else control_hz
     mathis_landing = getattr(model, "mathis_landing", False) if mathis_landing is None else mathis_landing
     if batch_size < 1:
         raise ValueError("La taille du lot de vols doit être positive.")
+    if physics not in TERMINAL_PHYSICS:
+        raise ValueError("La variante de physique demandée est inconnue.")
+    if collect and phase < 3:
+        raise ValueError("La collecte des états d’approche couvre les phases 3 et 4.")
+    options = dict(auto_cut=auto_cut, control_hz=rate, mathis_landing=mathis_landing)
     seeds = tuple(seeds)
     rows, snapshots = [], []
     with ExitStack() as cleanup:
         envs = []
         for _ in range(min(batch_size, len(seeds))):
-            env = TerminalEnv(phase, auto_cut=auto_cut, control_hz=rate, mathis_landing=mathis_landing)
+            if physics == "reference":
+                env = TerminalEnv(phase, **options)
+            else:
+                env = ActuatorTerminalEnv(phase, **options)
             cleanup.callback(env.close)
             envs.append(env)
         for chunk in batched(seeds, batch_size):
@@ -350,7 +368,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     profiling = commands.add_parser("profile")
     profiling.add_argument("checkpoint", type=Path)
-    profiling.add_argument("--phase", type=int, choices=THRESHOLDS, default=3)
+    profiling.add_argument("--phase", type=int, choices=(3, 4), default=3)
     profiling.add_argument("--start", type=int, default=6000)
     profiling.add_argument("--count", type=int, default=256)
     profiling.add_argument("--jobs", type=int, default=8)
@@ -367,6 +385,7 @@ def main():
     testing.add_argument("--hz", type=int, choices=(10, 20))
     testing.add_argument("--no-rcs", action="store_true")
     testing.add_argument("--landing-rules", choices=("contract", "mathis"))
+    testing.add_argument("--physics", choices=TERMINAL_PHYSICS, default="reference")
     testing.add_argument("--split", choices=("holdout", "contract"), default="holdout")
     testing.add_argument(
         "--batch-size",
@@ -416,6 +435,7 @@ def main():
         use_rcs=not args.no_rcs,
         mathis_landing=mathis_landing,
         batch_size=args.batch_size or (1 if args.split == "contract" else EVALUATION_BATCH_SIZE),
+        physics=args.physics,
     )
     report = {
         "checkpoint": str(args.checkpoint),
@@ -426,6 +446,7 @@ def main():
         "hz": rate,
         "rcs_enabled": args.phase == 4 and not args.no_rcs,
         "landing_rules": "mathis" if mathis_landing else "contract",
+        "physics": args.physics,
         "handover_height_m": handover if approach is not None else None,
         **summarise(rows),
     }

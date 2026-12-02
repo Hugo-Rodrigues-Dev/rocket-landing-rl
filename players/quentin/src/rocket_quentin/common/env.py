@@ -49,7 +49,7 @@ class RocketLandingEnv(gym.Env):
         self.set_start_difficulty(start_difficulty)
         self.altitude_only = altitude_only
         scene = (SCENE_PATH, MOVING_SCENE_PATH, MOVING_SCENE_PATH, WAVES_SCENE_PATH, WAVES_SCENE_PATH)[phase]
-        self.model = mujoco.MjModel.from_xml_path(str(scene))
+        self.model = self._load_model(scene)
         self.data = mujoco.MjData(self.model)
         self._barge = BargeMotion(self.model, self.data, waves=phase >= 3) if phase >= 1 else None
         self._waves = self._barge.waves if self._barge is not None else None
@@ -85,6 +85,9 @@ class RocketLandingEnv(gym.Env):
         self._impact_tilt = None
         self._contacts = np.zeros(4, dtype=bool)
         self._needs_reset = True
+
+    def _load_model(self, scene: Path) -> mujoco.MjModel:
+        return mujoco.MjModel.from_xml_path(str(scene))
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -234,13 +237,16 @@ class RocketLandingEnv(gym.Env):
         finally:
             self.model.opt.timestep = interval
 
-    def _advance(self, thrust: float, tilt_x: float, tilt_y: float):
+    def _apply_forces(self, thrust: float, tilt_x: float, tilt_y: float):
         apply_thrust(self.model, self.data, thrust, tilt_x, tilt_y)
         wrench = self.data.xfrc_applied[self._rocket.id]
         self.thrust_force[:] = wrench[:3]
         if self._wind is not None:
             wrench[:3] += drag_force(self._joint.qvel[:3] - self._wind.velocity)
             wrench[3:] += self._rocket.xmat.reshape(3, 3) @ self._rcs
+
+    def _advance(self, thrust: float, tilt_x: float, tilt_y: float):
+        self._apply_forces(thrust, tilt_x, tilt_y)
         if self._barge is None:
             mujoco.mj_step(self.model, self.data)
         else:

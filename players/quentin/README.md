@@ -6,8 +6,9 @@ La [méthodologie](METHODOLOGIE.md) explique les essais SAC et PPO, en commande 
 
 Les modèles PPO grouped livrés sont le [relais à 0,8 m pour la phase 3](models/ppo-terminal-p3-free.zip)
 (90 poses sur 100) et le [relais à 2 m avec RCS pour la phase 4](models/ppo-terminal-p4.zip)
-(90 poses sur 100). La [méthode et les commandes de reproduction](#reproduire-les-relais-ppo)
-détaillent l'entraînement et le test sur les graines du contrat.
+(90 poses sur 100). Le modèle à 2 m [valide les cinq phases du contrat](#relais-à-2-m-avec-rcs-sur-les-cinq-phases).
+La [méthode et les commandes de reproduction](#reproduire-les-relais-ppo)
+détaillent l'entraînement et l'évaluation.
 
 ## Comparatif des agents résiduels
 
@@ -820,7 +821,7 @@ Il est sélectionné à 32 768 décisions et pose 52/60 fois sur le même lot.
 La sélection utilise les graines 5 100 à 5 139. Le lot indépendant
 utilise les graines 5 200 à 5 259.
 
-Le tableau utilise les 100 départs complets du contrat, en mode
+Le tableau comparatif utilise les 100 départs complets du contrat, en mode
 déterministe. La houle et le vent restent actifs dans tous les essais
 de phase 4, y compris lorsque les commandes RCS valent zéro.
 
@@ -831,7 +832,7 @@ de phase 4, y compris lorsque les commandes RCS valent zéro.
 | 3 | Relais, coupure automatique | 84/100 | 0,79 m | 1,09 m/s / 2,53° | 40,80 kg | 14 hors zone, 1 dur, 1 temps écoulé |
 | 3 | Relais à 0,8 m, coupure apprise, graine 1 | **90/100** | 0,91 m | 1,07 m/s / 3,56° | 40,03 kg | 8 hors zone, 1 dur, 1 temps écoulé |
 | 3 | Relais à 0,8 m, coupure apprise, graine 0 | 88/100 | 0,81 m | 1,11 m/s / 3,11° | 40,51 kg | 11 hors zone, 1 dur |
-| 3 | Relais à 2 m, coupure apprise | 84/100 | 0,95 m | 1,26 m/s / 3,37° | 40,84 kg | 13 hors zone, 3 durs |
+| 3 | Relais à 2 m, coupure apprise, checkpoint avant apprentissage du RCS | 84/100 | 0,95 m | 1,26 m/s / 3,37° | 40,84 kg | 13 hors zone, 3 durs |
 | 4 | Quentin d'origine, coupure automatique, RCS à zéro | 67/100 | 1,05 m | 1,07 m/s / 1,26° | 44,01 kg | 31 hors zone, 1 dur, 1 à l'eau |
 | 4 | Quentin d'origine, libre, RCS à zéro | 65/100 | 1,04 m | 1,07 m/s / 1,26° | 42,93 kg | 6 hors zone, 16 durs, 1 à l'eau, 12 temps écoulés |
 | 4 | Relais, coupure automatique, RCS à zéro | 86/100 | 0,96 m | 1,04 m/s / 2,36° | 43,35 kg | 13 hors zone, 1 à l'eau |
@@ -893,6 +894,37 @@ scénario de Quentin et applique la tolérance de 1 cm aux pieds. Un vol
 ayant touché le pont avant 30 s peut alors se poursuivre jusqu'à 32 s.
 Les mesures du contrat conservent la limite de 30 s et les contacts
 physiques des quatre jambes.
+
+##### Relais à 2 m avec RCS sur les cinq phases
+
+Chaque ligne rejoue le même [checkpoint publié de phase 4](models/ppo-terminal-p4.zip)
+et son pilote d'approche intégré sur les 100 graines 10 000 à 10 099.
+Les poids, le relais à 2 m et la commande libre du moteur sont les
+mêmes sur les cinq phases. On utilise le simulateur de référence,
+les critères du contrat écrit et une décision toutes les 0,1 s.
+
+| Phase | Poses | Seuil | Validation | Écart médian au centre | Vitesse verticale / inclinaison moyennes au premier appui | Carburant moyen restant | Échecs |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | --- |
+| 0 · Barge fixe | 100/100 | 95 % | Validée | 0,36 m | 0,74 m/s / 2,25° | — | Aucun |
+| 1 · Barge mobile | 100/100 | 90 % | Validée | 0,74 m | 1,02 m/s / 1,92° | — | Aucun |
+| 2 · Carburant | 100/100 | 85 % | Validée | 0,73 m | 1,34 m/s / 1,76° | 44,47 kg | Aucun |
+| 3 · Vagues | 84/100 | 80 % | Validée | 0,96 m | 1,26 m/s / 3,37° | 40,84 kg | 13 hors zone, 3 durs |
+| 4 · Vent et RCS | 90/100 | 75 % | Validée | 1,03 m | 1,25 m/s / 3,37° | 43,64 kg | 10 hors zone |
+
+Avant la phase 4, les deux entrées de vent valent zéro et seules la
+poussée et la tuyère sont transmises au simulateur. En phases 0 et 1,
+l'indicateur d'observation du carburant vaut 1 (échelle normalisée)
+et la physique n'a pas de réservoir. L'écart au centre et le carburant
+sont mesurés sur les poses réussies. Les mesures d'impact utilisent
+les vols qui touchent le pont. Le moteur est éteint à la fin de chaque
+pose réussie sur les cinq phases.
+
+```powershell
+New-Item -ItemType Directory -Force players/quentin/runs | Out-Null
+foreach ($phase in 0..4) {
+    uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate players/quentin/models/ppo-terminal-p4.zip --phase $phase --split contract --landing-rules contract --physics reference --out "players/quentin/runs/terminal-relais-2m-phase-$phase.json"
+}
+```
 
 ##### Reproduire les relais PPO
 

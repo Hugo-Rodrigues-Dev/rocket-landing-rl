@@ -276,6 +276,7 @@ def train(args):
             **settings,
             "checkpoint": str(args.checkpoint),
             "seed": args.seed,
+            "device": args.device,
             "n_envs": args.envs,
             "steps": args.steps,
             "phase": args.phase,
@@ -336,7 +337,7 @@ def train(args):
             "MlpPolicy",
             vector_env,
             seed=args.seed,
-            device="cpu",
+            device=args.device,
             **settings,
             policy_kwargs={
                 "features_extractor_class": SettlingEncoder,
@@ -401,6 +402,7 @@ def main():
     learning.add_argument("--out", type=Path, required=True)
     learning.add_argument("--seed", type=int, default=0)
     learning.add_argument("--envs", type=int, default=6)
+    learning.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     learning.add_argument("--steps", type=int, default=196_608)
     learning.add_argument("--learning-rate", type=float, default=8e-5)
     learning.add_argument("--approach-share", type=float, default=0.8)
@@ -434,6 +436,8 @@ def main():
     args = parser.parse_args()
     torch.set_num_threads(1)
     if args.command == "train":
+        if args.device == "cuda" and not torch.cuda.is_available():
+            parser.error("CUDA est indisponible pour l'entraînement PPO.")
         if (
             args.envs < 1
             or args.steps < 1

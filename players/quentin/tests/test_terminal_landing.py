@@ -1,11 +1,14 @@
 """Vérifie la coupure effective et le rejeu des instantanés avant le contact."""
 
+from types import SimpleNamespace
+
 import mujoco
 import numpy as np
 import pytest
 
+from rocket_quentin.ppo.actuator_env import ActuatorTerminalEnv
 from rocket_quentin.ppo.terminal_env import TerminalEnv
-from rocket_quentin.ppo.terminal_experiment import flights, load_bank, save_bank
+from rocket_quentin.ppo.terminal_experiment import action_for, flights, load_bank, save_bank
 
 
 @pytest.mark.parametrize("auto_cut", [True, False])
@@ -146,3 +149,51 @@ def test_batched_flights_keep_seed_order_and_switch_pilots(monkeypatch):
     assert all(row["handover_time_s"] is not None for row in batch)
     assert [seed for seed, _, _ in single_snapshots] == [seed for seed, _, _ in batch_snapshots] == seeds
     assert 2 in approach.batch_sizes and 2 in specialist.batch_sizes
+
+
+def test_native_actuators_match_the_world_wrench_for_thrust_and_rcs():
+    reference = TerminalEnv(4, auto_cut=False)
+    native = ActuatorTerminalEnv(4, auto_cut=False)
+    try:
+        for env in (reference, native):
+            env.reset(seed=5200)
+            env.step([0.8, 0.4, -0.7, 0.3, -0.25, 0.12])
+        np.testing.assert_allclose(native.data.qpos, reference.data.qpos, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(native.data.qvel, reference.data.qvel, rtol=0, atol=1e-12)
+        assert native._fuel.remaining_kg == reference._fuel.remaining_kg
+    finally:
+        reference.close()
+        native.close()
+
+
+def test_native_actuators_stop_thrust_when_the_tank_runs_out():
+    env = ActuatorTerminalEnv(4, auto_cut=False)
+    try:
+        env.reset(seed=5200)
+        action = [1, 0, 0, 0, 0, 0]
+        env._fuel._set_remaining(0.001)
+        info = env.step(action)[-1]
+        assert info["fuel_remaining_kg"] == 0
+        assert not env.engine_on
+        assert not env.data.ctrl[:3].any()
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("phase", range(4))
+def test_phase_four_policy_uses_no_wind_input_or_rcs_command_on_earlier_phases(phase):
+    with TerminalEnv(4) as phase_four, TerminalEnv(phase) as env:
+        size = phase_four.observation_space.shape[0]
+
+        def predict(obs, deterministic):
+            assert deterministic
+            assert obs.shape == (1, size)
+            np.testing.assert_array_equal(obs[0, -2:], 0)
+            return np.array([[-1, 0, 0, 1, 1, 1]]), None
+
+        model = SimpleNamespace(observation_space=phase_four.observation_space, predict=predict)
+        obs, _ = env.reset(seed=5200)
+        actions = action_for(model, obs[None, :], phase)
+        np.testing.assert_array_equal(actions, [[-1, 0, 0]])
+        _, _, _, _, info = env.step(actions[0])
+        assert ("fuel_remaining_kg" in info) == (phase >= 2)

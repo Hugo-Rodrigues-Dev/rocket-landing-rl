@@ -46,8 +46,8 @@ class SettlingEnv(RocketLandingEnv):
         wave_scale=1.0,
         control_interval=None,
     ):
-        if phase not in (3, 4):
-            raise ValueError("La stabilisation PPO grouped couvre les phases 3 et 4.")
+        if starts and phase < 3:
+            raise ValueError("Le rejeu des états d’approche couvre les phases 3 et 4.")
         self.guidance = EnvConfig()
         super().__init__(phase=phase, decision_interval=control_interval or self.guidance.control_dt)
         self.context = context
@@ -55,7 +55,8 @@ class SettlingEnv(RocketLandingEnv):
         self.approach_share = approach_share
         self.shaping = shaping
         self.deck_frame = deck_frame
-        self._waves.amplitude *= wave_scale
+        if self._waves is not None:
+            self._waves.amplitude *= wave_scale
         extras = DECK_OBSERVATIONS + (WIND_OBSERVATIONS if phase == 4 else 0) if context else 0
         self.observation_space = spaces.Box(-np.inf, np.inf, (BASE_OBSERVATIONS + extras,), dtype=np.float32)
         leg = self._legs[0]
@@ -146,6 +147,7 @@ class SettlingEnv(RocketLandingEnv):
             rotation = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
         local_pos, local_vel = rotation @ pos, rotation @ vel
         vel_error = local_vel - self.guidance.reference_velocity(local_pos)
+        barge_velocity = self._barge.velocity if self._barge is not None else deck_linear[:2]
         feet = self._feet_near_deck()
         altitude = local_pos[2]
         original = (
@@ -156,7 +158,7 @@ class SettlingEnv(RocketLandingEnv):
                     rotation @ rocket[:, 0],
                     rotation @ rocket[:, 2],
                     omega - deck_weight * (rocket.T @ deck_angular),
-                    rotation[:2, :2] @ self._barge.velocity,
+                    rotation[:2, :2] @ barge_velocity,
                     feet,
                     vel_error,
                     [
@@ -189,7 +191,7 @@ class SettlingEnv(RocketLandingEnv):
             *(rotation @ normal)[:2] / 0.05,
             deck_linear[2] / 0.5,
             *(rotation @ deck_angular)[:2] / 0.05,
-            self._fuel.remaining_kg / 80,
+            self._fuel.remaining_kg / 80 if self._fuel is not None else 1.0,
             np.count_nonzero(contacts) / 4,
             float(self._impact_speed is not None),
             float(self.thrust_force.any()),

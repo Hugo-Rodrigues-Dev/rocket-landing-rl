@@ -89,7 +89,7 @@ class TerminalEnv(SettlingEnv):
                 (linear + np.cross(angular, self._deck_position - self._deck_geom.xpos))[2]
             ),
             "deck_spin_rad_s": float(np.linalg.norm(angular)),
-            "fuel_kg": self._fuel.remaining_kg,
+            "fuel_kg": self._fuel.remaining_kg if self._fuel is not None else None,
             "time_left_s": max(0.0, self._max_decisions * self.decision_interval - self.data.time),
             "thrust_fraction": float(np.linalg.norm(self.thrust_force) / MAX_THRUST_N),
         }

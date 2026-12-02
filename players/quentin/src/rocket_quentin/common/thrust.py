@@ -9,6 +9,14 @@ MAX_THRUST_N = 19_620.0
 MAX_GIMBAL_DEG = 10.0
 
 
+def thrust_in_body_frame(thrust_n: float, tilt_x_deg: float, tilt_y_deg: float) -> np.ndarray:
+    thrust = min(max(thrust_n, 0.0), MAX_THRUST_N)
+    angle_x = radians(min(max(tilt_x_deg, -MAX_GIMBAL_DEG), MAX_GIMBAL_DEG))
+    angle_y = radians(min(max(tilt_y_deg, -MAX_GIMBAL_DEG), MAX_GIMBAL_DEG))
+    direction = np.array([sin(angle_y) * cos(angle_x), -sin(angle_x), cos(angle_y) * cos(angle_x)])
+    return thrust * direction
+
+
 def apply_thrust(
     model: mujoco.MjModel,
     data: mujoco.MjData,
@@ -21,14 +29,9 @@ def apply_thrust(
     Les angles sont mesurés autour des axes x et y de la fusée. Réappeler
     la fonction avant chaque pas pour suivre l'orientation de la fusée.
     """
-    thrust = min(max(thrust_n, 0.0), MAX_THRUST_N)
-    angle_x = radians(min(max(tilt_x_deg, -MAX_GIMBAL_DEG), MAX_GIMBAL_DEG))
-    angle_y = radians(min(max(tilt_y_deg, -MAX_GIMBAL_DEG), MAX_GIMBAL_DEG))
-
     # La poussée pointe vers +z dans le repère fusée quand les angles sont nuls.
     # On tourne ce vecteur autour de x, puis autour de y.
-    direction = np.array([sin(angle_y) * cos(angle_x), -sin(angle_x), cos(angle_y) * cos(angle_x)])
-    force_local = thrust * direction
+    force_local = thrust_in_body_frame(thrust_n, tilt_x_deg, tilt_y_deg)
 
     rocket_id = model.body("rocket").id
     lever_local = model.site("nozzle").pos - model.body_ipos[rocket_id]

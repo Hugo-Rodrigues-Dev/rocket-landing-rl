@@ -26,6 +26,9 @@ class Config:
 PPO_STEPS = 1_500_000
 PHASE2_MODEL = Path(__file__).resolve().parents[3] / "models" / "ppo-grouped-phase2.zip"
 OFF_POLICY_STEPS = 1_000_000
+SEEDS4 = (0, 1, 2, 3)
+# Un seul allumage, bonus d'efficacité si posée, bonus de toucher doux (étapes 14 et 15)
+TOUCH = ("single_burn=true", "reward.w_quick=10", "reward.w_settle=10", "reward.w_touch=30")
 
 SUITES: dict[str, list[Config]] = {
     # Le résultat principal, sur plusieurs graines : notre réseau contre celui de SB3.
@@ -240,6 +243,29 @@ SUITES: dict[str, list[Config]] = {
             (0, 1, 2, 3),
             phase=2,
         ),
+    ],
+    # Étape 15 : un seul allumage, bonus d'efficacité et toucher doux (w_touch=30 : la qualité du
+    # premier contact, nulle à 2 m/s). « un-allumage » touchait à 1,6 m/s.
+    # - calme : phase 2, évaluée ensuite en phases 3 et 4 ;
+    # - calme-profil : idem, guidage d'un suicide burn (freinage visé de 5 m/s², la décélération
+    #   d'un allumage à 80 %, au lieu de 2,5 m/s² ; plus de plafond à 15 m/s) : Φ ne pousse plus à
+    #   freiner tôt, il laisse tomber puis freine fort ;
+    # - vent : la même chose entraînée en phase 4 (vagues et vent).
+    "vent": [
+        Config(
+            name,
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward", "--set", *TOUCH, *extra),
+            SEEDS4,
+            phase=phase,
+        )
+        for name, extra, phase in (
+            ("calme", (), 2),
+            ("calme-profil", ("guidance.braking_accel=5", "guidance.descent_max=45"), 2),
+            ("vent", (), 4),
+        )
     ],
     "phase3-combine": [
         Config(

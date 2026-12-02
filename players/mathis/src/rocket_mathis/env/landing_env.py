@@ -25,6 +25,7 @@ from rocket_mathis.sim.engine import GIMBAL_MAX, T_MAX, Engine, G
 from rocket_mathis.sim.rocket import Rocket
 from rocket_mathis.sim.scene import SCENE_XML
 from rocket_mathis.sim.sensors import Sensors
+from rocket_mathis.sim.wind import Wind
 
 
 class RocketLandingEnv(MujocoEnv):
@@ -58,6 +59,7 @@ class RocketLandingEnv(MujocoEnv):
         self.rocket = Rocket(self.model)
         self.barge = Barge(self.model)
         self.sensors = Sensors(self.model, self.rocket, self.barge)
+        self.wind = Wind(self.rocket.body)
         self.decision_dt = self.frame_skip * self.model.opt.timestep
         self.max_steps = round(self.config.end.max_time / self.config.control_dt)
         self.fuel = 0.0
@@ -93,6 +95,8 @@ class RocketLandingEnv(MujocoEnv):
         sample_start(c, self.np_random, qpos, qvel)
         self.barge.reset(c, self.np_random, qpos, qvel)
         self.set_state(qpos, qvel)
+        self.wind.reset(c, self.np_random)
+        self.wind.apply(c, self.data)
 
         self.touched, self.impact, self.steps = False, {}, 0
         self.fuel = c.fuel.mass if c.has_fuel else 0.0
@@ -121,6 +125,8 @@ class RocketLandingEnv(MujocoEnv):
         fuel_before = self.fuel
         self.barge.update_target(c, self.np_random, c.control_dt)
         self.barge.command(c, self.model, self.data, self.decision_dt)
+        self.wind.update(c, self.np_random, self.decision_dt)
+        self.wind.apply(c, self.data)
         events, touched_now = self._simulate(thrust, gimbal, rcs)
 
         self.steps += 1

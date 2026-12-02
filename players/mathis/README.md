@@ -12,6 +12,7 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
 | 2 | ✅ (seuil 85 %, contrat v2) | **100 %** (500/500 sur d'autres graines ; avant l'étape 13 : 98 % pour le meilleur modèle, 90 % ± 4 % sur 4 graines) | 0,68 m | −1,2 m/s | PPO + `grouped-separe` (critique séparé), 3 M pas ([modèle](models/ppo-separe-phase2.zip), modèle de démo, étape 13) |
 | 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **98 %** (98,6 % sur 500 autres vols ; avant l'étape 13 : 91 %) | 0,77 m | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
+| 4 | ✅ (seuil 75 %, vent) | **98 %** | — | −1,2 m/s | le même modèle, sans avoir jamais vu de vent (étape 15) |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -45,6 +46,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 12 | PD à un seul allumage : l'excédent de poussée minimale compte pour le rattrapage latéral | ✅ PD à 100 % en phases 2 et 3 |
 | 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
 | 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | ✅ PPO à 91 % ± 2 % en phase 2, un allumage, plus rapide et plus économe que le PD |
+| 15 | Phase 4 : vent et rafales ; toucher doux, guidage d'un suicide burn | ✅ phase 4 validée sans réentraînement (98 %) ; 🔄 campagne `vent` |
 
 ## Journal visuel
 
@@ -675,3 +677,26 @@ Vérifications : 124 tests (dont la contrainte, les mesures et les bonus) ; avec
 - **Il bat le PD en durée et en carburant** : 1,5 s de moins et 5 kg de plus en réserve. Il allume plus tard et plus fort.
 - **Il le paie au contact** : 1,5 à 1,7 m/s, contre 1,0 m/s pour le PD. D'où des atterrissages durs, une stabilisation trois fois plus longue (1,1 à 1,2 s contre 0,4 s), et 9 à 14 points de réussite perdus par rapport au modèle qui rallume. Sans rallumage, une erreur sur l'instant d'allumage ne se rattrape plus.
 - **Les bonus rendent l'apprentissage régulier** (91 % ± 2 % contre 86 % ± 10 %, aucune graine sous 89 %) et raccourcissent un peu la stabilisation. Ils ne changent ni la durée du vol ni le carburant : la contrainte suffit à pousser vers le suicide burn.
+
+### Étape 15 : le vent, un toucher doux et un guidage de suicide burn ([`wind.py`](src/rocket_mathis/sim/wind.py), [`config.py`](src/rocket_mathis/env/config.py))
+
+**Vent** (phase 4, contrat) : vent moyen de 0 à 8 m/s dans une direction tirée à chaque épisode, rafales d'Ornstein-Uhlenbeck bornées à 3 m/s (elles changent en quelques secondes), traînée ½ ρ C_d A v² avec ρ = 1,225, C_d = 1, A = 10 m². Deux points que le contrat laisse ouverts, à harmoniser avec l'équipe :
+
+- **Quelle vitesse ?** La traînée s'applique au vent **horizontal** vu par la fusée, sur son flanc (10 m², la surface de profil). Avec la vitesse totale, la chute à 15 m/s donnerait 1 400 N de traînée verticale, et changerait la dynamique de toutes les phases.
+- **Où ?** Au centre de masse, sans couple. Au centre de poussée, plus haut, le vent ferait aussi basculer la fusée.
+
+La force vaut ~100 N en médiane et 730 N au pire (0,7 m/s² sur une fusée d'une tonne). Elle reste appliquée après le contact. L'agent n'observe pas le vent : il le subit et le corrige à partir de sa vitesse. La phase 4 garde donc l'observation de la phase 3, et un modèle de phase 2 ou 3 s'y rejoue tel quel. Comme les vagues, le vent grandit avec le curriculum. Les phases 0 à 3 sont inchangées (320 vols identiques au bit près) ; 5 tests dans [`test_wind.py`](tests/sim/test_wind.py).
+
+| 100 vols du contrat | Phase 3 | Phase 4 (vent) |
+|---|---|---|
+| PD à un seul allumage | 100 % | 97 % |
+| PD à un seul allumage, `single_burn` | 97 % | 96 % |
+| Modèle de démo (`ppo-separe-phase2.zip`), jamais entraîné ni sur les vagues ni sur le vent | 98 % | **98 %** |
+
+**Phase 4 validée** (seuil 75 %) par un modèle entraîné en phase 2 seulement. Le vent du contrat est modéré pour cette fusée.
+
+**Toucher doux** (`w_touch=30`) : le bonus au premier contact, selon sa qualité (sans glissement, aligné sur le pont, doux ; nulle à 2 m/s de vitesse verticale), passe de 0 à 30. Les agents de l'étape 14 touchaient à 1,6 m/s.
+
+**Guidage d'un suicide burn.** Φ guide vers un champ de vitesse de référence qui freine à 2,5 m/s² et plafonne à 15 m/s : il pousse à freiner tôt et doucement, ce que fait un moteur qui rallume, pas un moteur à un seul allumage, qui doit tomber puis freiner fort. Variante : freinage visé de 5 m/s² (la décélération d'un allumage à 80 % de poussée, comme le PD) et plafond levé à 45 m/s. Φ laisse alors tomber la fusée tant qu'elle va moins vite que ce qu'un freinage franc peut arrêter.
+
+**Campagne `vent`** (un seul allumage, bonus d'efficacité, toucher doux ; critique séparé, retours normalisés ; 4 graines) : `calme` (phase 2), `calme-profil` (phase 2, guidage de suicide burn), `vent` (entraînée en phase 4).

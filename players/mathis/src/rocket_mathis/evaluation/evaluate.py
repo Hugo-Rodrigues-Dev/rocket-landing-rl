@@ -54,12 +54,14 @@ def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS, 
     for env in envs:
         env.close()
     outcomes, returns, distances, impact_speeds, impact_tilts = Counter(), [], [], [], []
-    fuel, ignitions = [], []
+    fuel, ignitions, flight_times, settle_times = [], [], [], []
     for total, info in episodes:
         outcomes[info["outcome"]] += 1
         returns.append(total)
         if info["is_success"]:
             distances.append(info["distance_to_center"])
+            flight_times.append(info["touchdown_time"])
+            settle_times.append(info["settle_time"])
             if "fuel_remaining" in info:
                 fuel.append(info["fuel_remaining"])
                 ignitions.append(info["ignitions"])
@@ -76,6 +78,9 @@ def evaluate(policy: Policy, config: EnvConfig | None = None, seeds=EVAL_SEEDS, 
         "return_mean": float(np.mean(returns)),
         "fuel_remaining_mean_kg": float(np.mean(fuel)) if fuel else None,  # contrat : phase 2 et au-delà
         "ignitions_mean": float(np.mean(ignitions)) if ignitions else None,  # idem, sur les réussites
+        # sur les réussites : du départ au premier contact, puis du contact à la fusée immobile
+        "flight_time_mean_s": float(np.mean(flight_times)) if flight_times else None,
+        "settle_time_mean_s": float(np.mean(settle_times)) if settle_times else None,
         "outcomes": dict(outcomes),
     }
 

@@ -291,3 +291,29 @@ def test_engine_hysteresis():
     minimum = env.config.fuel.min_throttle * 19_620
     assert env.thrust(-0.1) == pytest.approx(minimum)  # reste allumé, à la poussée minimale
     assert env.thrust(-0.3) == 0.0
+
+
+def test_single_burn_engine_never_cuts():
+    """single_burn : sous 0, éteint avant l'allumage, poussée minimale après (jusqu'au contact)."""
+    env = RocketLandingEnv(EnvConfig(phase=2).with_overrides(["single_burn=true"]))
+    env.reset(seed=0)
+    assert env.thrust(-1.0) == 0.0  # pas encore allumé
+    env.step(np.array([0.5, 0, 0, 0, 0, 0]))
+    minimum = env.config.fuel.min_throttle * 19_620
+    assert env.thrust(-1.0) == pytest.approx(minimum)  # ne coupe plus
+    assert env.thrust(1.0) == pytest.approx(19_620)
+    for _ in range(5):
+        _, _, _, _, info = env.step(np.array([-1.0, 0, 0, 0, 0, 0]))
+    assert info["ignitions"] == 1
+    env.fuel = 0.0
+    assert env.thrust(1.0) == 0.0  # réservoir vide
+
+
+def test_landing_times_are_measured():
+    """Durée du vol jusqu'au premier contact, puis du contact à la fusée immobile."""
+    env = RocketLandingEnv()
+    place(env, base_height=0.1)
+    _, _, _, info = run(env, OFF)
+    assert info["outcome"] == "landed"
+    assert 0.0 < info["touchdown_time"] < 1.0
+    assert 0.0 <= info["settle_time"] < 3.0

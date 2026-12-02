@@ -25,6 +25,7 @@ from rocket_mathis.sim.engine import GIMBAL_MAX, T_MAX, Engine, G
 from rocket_mathis.sim.rocket import Rocket
 from rocket_mathis.sim.scene import SCENE_XML
 from rocket_mathis.sim.sensors import Sensors
+from rocket_mathis.sim.wind import Wind
 
 
 class RocketLandingEnv(MujocoEnv):
@@ -58,6 +59,7 @@ class RocketLandingEnv(MujocoEnv):
         self.rocket = Rocket(self.model)
         self.barge = Barge(self.model)
         self.sensors = Sensors(self.model, self.rocket, self.barge)
+        self.wind = Wind(self.rocket.body)
         self.decision_dt = self.frame_skip * self.model.opt.timestep
         self.max_steps = round(self.config.end.max_time / self.config.control_dt)
         self.fuel = 0.0
@@ -93,6 +95,8 @@ class RocketLandingEnv(MujocoEnv):
         sample_start(c, self.np_random, qpos, qvel)
         self.barge.reset(c, self.np_random, qpos, qvel)
         self.set_state(qpos, qvel)
+        self.wind.reset(c, self.np_random)
+        self.wind.apply(c, self.data)
 
         self.touched, self.impact, self.steps = False, {}, 0
         self.fuel = c.fuel.mass if c.has_fuel else 0.0
@@ -121,9 +125,13 @@ class RocketLandingEnv(MujocoEnv):
         fuel_before = self.fuel
         self.barge.update_target(c, self.np_random, c.control_dt)
         self.barge.command(c, self.model, self.data, self.decision_dt)
+        self.wind.update(c, self.np_random, self.decision_dt)
+        self.wind.apply(c, self.data)
         events, touched_now = self._simulate(thrust, gimbal, rcs)
 
         self.steps += 1
+        if touched_now:  # durée du vol, du départ au premier contact
+            self.impact["touchdown_time"] = self.steps * c.control_dt
         self.rocket.set_fuel(self.model, self.fuel)
         state = self.measure()
         result = outcome(c, state, events, self.touched, self.impact, self.steps, self.max_steps)
@@ -135,6 +143,10 @@ class RocketLandingEnv(MujocoEnv):
         final = float(reward.final_reward(c, result, state, self.impact))
         if touched_now and c.reward.w_touch:
             final += c.reward.w_touch * reward.touch_quality(self.impact)
+        settle_time = None
+        if result == "landed":  # du premier contact à la fusée immobile
+            settle_time = self.steps * c.control_dt - self.impact["touchdown_time"]
+            final += reward.efficiency_bonus(c, self.impact["touchdown_time"], settle_time)
         fuel_cost = c.reward.w_fuel * (fuel_before - self.fuel)
         info = {
             "outcome": result or "flying",
@@ -145,6 +157,8 @@ class RocketLandingEnv(MujocoEnv):
             **({"fuel_remaining": self.fuel, "ignitions": self.ignitions} if c.has_fuel else {}),
             **self.impact,
         }
+        if settle_time is not None:
+            info["settle_time"] = settle_time
         if self.render_mode == "human":
             self.render()
         # Le temps limite fait partie de la tâche (contrat) : c'est un échec, visible dans
@@ -200,10 +214,16 @@ class RocketLandingEnv(MujocoEnv):
 
     def thrust(self, command: float) -> float:
         """Action [-1, 1] → poussée (N). Phase 2 : éteint sous 0, sinon 60 à 100 % ; réservoir vide = 0.
-        Avec engine_hysteresis h : s'allume au-dessus de +h, ne s'éteint qu'en dessous de −h."""
+        Avec engine_hysteresis h : s'allume au-dessus de +h, ne s'éteint qu'en dessous de −h.
+        Avec single_burn : une fois allumé, il tourne jusqu'au contact, au moins à la poussée minimale."""
         c = self.config
         if not c.has_fuel:
             return T_MAX * (command + 1) / 2
+        if c.single_burn and self.ignitions:
+            command = max(command, 0.0)  # ni coupure, ni second allumage (réservoir vide : éteint)
+            return (
+                0.0 if self.fuel <= 0 else T_MAX * (c.fuel.min_throttle + (1 - c.fuel.min_throttle) * command)
+            )
         threshold = -c.engine_hysteresis if self._engine_on else c.engine_hysteresis
         if command < threshold or self.fuel <= 0:
             return 0.0

@@ -10,8 +10,9 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 | 0 | ✅ | 100 % | 0,64 m | −0,39 m/s | PPO + MLP de SB3, 1,5 M pas ([modèle](models/ppo-phase0.zip)) |
 | 1 | ✅ (seuil 90 %) | 99 % | 0,95 m | −0,64 m/s | PPO + `grouped`, jamais entraîné sur la barge mobile |
 | 1 | ✅ | 99 % | 1,28 m | −0,46 m/s | PPO + MLP de SB3, idem |
-| 2 | ✅ (seuil 85 %, contrat v2) | **98 %** avec les jambes amorties (94 % avec des jambes rigides ; 84 % ± 9 % sur 4 graines entraînées avant l'étape 8) | 1,88 m | −0,9 m/s | PPO + `grouped`, coût du carburant 1/kg, 3 M pas ([modèle](models/ppo-grouped-phase2.zip)) |
-| 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **91 %** avec les jambes amorties (81 % avec des jambes rigides) | — | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
+| 2 | ✅ (seuil 85 %, contrat v2) | **100 %** (500/500 sur d'autres graines ; avant l'étape 13 : 98 % pour le meilleur modèle, 90 % ± 4 % sur 4 graines) | 0,68 m | −1,2 m/s | PPO + `grouped-separe` (critique séparé), 3 M pas ([modèle](models/ppo-separe-phase2.zip), modèle de démo, étape 13) |
+| 3 | ✅ (seuil 80 %, bascule ± 2,1°) | **98 %** (98,6 % sur 500 autres vols ; avant l'étape 13 : 91 %) | 0,77 m | — | le même modèle, entraîné en phase 2 seulement, sans voir le pont |
+| 4 | ✅ (seuil 75 %, vent) | **98 %** | — | −1,2 m/s | le même modèle, sans avoir jamais vu de vent (étape 15) |
 
 Référence à battre, le contrôleur PD écrit à la main (graines d'évaluation 10 000 à 10 099) :
 
@@ -43,6 +44,9 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | ✅ PD à 90 % ; PPO : voir l'étape 11 |
 | 11 | Bascule du pont ± 2,1° (contrat, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)), jambes amorties | ✅ phase 3 validée par PPO (91 %) |
 | 12 | PD à un seul allumage : l'excédent de poussée minimale compte pour le rattrapage latéral | ✅ PD à 100 % en phases 2 et 3 |
+| 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
+| 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | ✅ PPO à 91 % ± 2 % en phase 2, un allumage, plus rapide et plus économe que le PD |
+| 15 | Phase 4 : vent et rafales ; toucher doux, guidage d'un suicide burn | ✅ phase 4 validée sans réentraînement (98 %) ; 🔄 campagne `vent` |
 
 ## Journal visuel
 
@@ -332,6 +336,8 @@ Les balayages tournent sur le PC : 12 réglages × 200 vols en 24 s.
 - Aucun gain mesurable sur le jump start seul. À 1,2 M de pas, la combinée était même en retard (0 à 12 % aux évaluations, contre 0 à 45 %) : le bruit réduit dès le départ freine l'exploration. Elle rattrape ensuite.
 - Trois changements à la fois : on ne peut pas dire si la récompense de contact aide et si le bruit gêne, ou si rien n'a d'effet.
 
+**Étape 13** : avec un critique séparé, un réseau plus large ou des retours normalisés, PPO entraîné en phase 2 seulement fait **95 à 99 %** en phase 3 sans réentraînement. Voir les notes de l'[étape 13](#étape-13--ce-qui-fait-apprendre-ppo-networkspy-trainpy-suitespy).
+
 ## Campagnes d'expériences ([`campaign.py`](src/rocket_mathis/experiments/campaign.py))
 
 Une commande enchaîne tous les runs d'une suite, plusieurs en parallèle, et résume les résultats (moyenne ± écart-type sur les graines). Relancer la même commande reprend là où elle s'est arrêtée.
@@ -539,3 +545,158 @@ Les 4 échecs du PD en phase 2 (et les 4 de la phase 3) avaient tous le même pr
 | Phase 3 | 96 % (3 à l'eau, 1 crash) | **100 %**, 11,8 kg restants |
 
 Le PD à impulsions (phases 0 et 1 : 100 %) n'est plus la référence des phases 2 et 3 : il rallume sans cesse et ses échecs sont des atterrissages durs (82 et 75 %).
+
+### Étape 13 : ce qui fait apprendre PPO ([`networks.py`](src/rocket_mathis/rl/networks.py), [`train.py`](src/rocket_mathis/rl/train.py), [`suites.py`](src/rocket_mathis/experiments/suites.py))
+
+Conditions de l'étape 11 (bascule ± 2,1°, jambes amorties), phase 2 depuis zéro, 3 M de pas, 100 vols du contrat par graine.
+
+**Point de départ** (campagne `jambes`, réglages inchangés) : **90 % ± 4 %** sur 4 graines (94, 93, 86, 87 %), atteint en 495 000 pas en moyenne.
+
+**Réentraîner en phase 3 fait toujours oublier** (même campagne : transfert depuis le modèle de phase 2, critique échauffé 300 000 pas, `--lr 1e-4`, curriculum au niveau 1). Les 4 graines finissent à 91 % avec des statistiques identiques : le meilleur modèle retenu est partout celui de départ. Les courbes W&B (graine 0) montrent pourquoi :
+
+| Pas | 0-300 k (critique seul) | 450 k | 1 M | 2 M | 3 M |
+|---|---|---|---|---|---|
+| Évaluation sans bruit (40 vols) | 97,5 % | 75 % | 57 % | 27 % | 60 % |
+| Vols d'entraînement, avec bruit | 49 % | 39 % | 18 % | 30 % | 41 % |
+| Écart-type du bruit des actions | 0,91 | 0,91 | 0,94 | 1,02 | 1,09 |
+| KL entre deux politiques successives | 0 | 0,034 | 0,043 | 0,034 | 0,040 |
+
+- PPO optimise la politique bruitée, qui ne réussit que la moitié des vols, et non la politique sans bruit, excellente : il corrige la moyenne pour des échecs dus au bruit.
+- Le bonus d'entropie fait grandir le bruit tout au long de l'entraînement.
+- Chaque mise à jour déplace trop la politique (KL de 0,035 à 0,05, contre ~0,01 habituellement pour affiner).
+- Le critique n'a pas convergé après l'échauffement (erreur de valeur de 300 à 450, inchangée à la fin).
+
+Pistes, non testées : bruit réduit dès le départ et sans bonus d'entropie (`--log-std -1.5 --ent-coef 0`), mises à jour bornées (`target_kl` de SB3), échauffement plus long.
+
+**Campagne `concepts`** : un seul changement par configuration, par rapport aux réglages de `jambes`. Arrêtée à 12 runs sur 20, les résultats étant déjà nets.
+
+| Changement | Option | Graines | Réussite | Précision | Carburant restant | Pas pour atteindre le contrat |
+|---|---|---|---|---|---|---|
+| *Aucun (campagne `jambes`)* | | *94, 93, 86, 87 %* | *90 % ± 4 %* | *2,11 m* | *11,6 kg* | *495 000* |
+| **Politique et critique séparés** | `--arch grouped-separe` | 99, 100 % | **99,5 %** | **0,76 m** | 14,9 kg | 760 000 |
+| **Réseau plus large et plus profond** | `--arch grouped-large` | 100, 99 % | **99,5 %** | 1,99 m | 13,4 kg | 690 000 |
+| **Retours normalisés** | `--normalize-reward` | 97, 99 % | **98 %** | 1,24 m | 15,7 kg | **340 000** |
+| Marge de freinage observée | `--set obs_braking=true` | 93, 85, 91 % | 90 % | 2,07 m | 8,8 kg | 547 000 |
+| Hystérésis du moteur | `--set engine_hysteresis=0.2` | 92, 79, 83 % | 85 % | 2,37 m | 8,1 kg | 520 000 |
+
+- **Le goulot était l'apprentissage, pas l'environnement.** Les trois changements qui comptent touchent le réseau ou l'échelle des retours ; les deux qui ajoutent de l'information ou modifient le moteur n'apportent rien.
+- *Critique séparé* : avec l'encodeur partagé (par défaut dans PPO de SB3), les erreurs du critique, très grandes ici, déforment aussi les caractéristiques de la politique. Séparés, la politique apprend sur des caractéristiques propres : 0,76 m de précision, près de trois fois mieux.
+- *Réseau large* (encodeurs de 128, fusion de 512, deux couches de tête) : même score, 1,4 fois plus lent à entraîner (55 min contre 38).
+- *Retours normalisés* (`VecNormalize` sur la récompense seulement, pendant l'entraînement) : un vol réussi rapporte plus de 140, et l'erreur du critique se mesure en centaines. Mis à l'échelle, les retours rendent l'erreur du critique et les avantages plus réguliers. Le contrat est atteint 1,5 fois plus tôt.
+- **C'est le premier 100 % en phase 2 d'un agent RL pur entraîné depuis zéro.**
+
+**Les mêmes modèles en phase 3, sans réentraînement** (100 vols du contrat, ils ne voient pas le pont) :
+
+| Modèle de phase 2 | Graine 0 | Graine 1 |
+|---|---|---|
+| Réglages de `jambes` (meilleur modèle) | — | 91 % |
+| Critique séparé | 95 % | 98 % |
+| Réseau large | 97 % | **99 %** |
+| Retours normalisés | 98 % | **99 %** |
+
+Un meilleur pilote de phase 2 encaisse aussi les vagues : 95 à 99 %, contre 91 % et un seuil de 80 %.
+
+**Modèle de démo.** Les 10 meilleurs modèles (`concepts` et `combinee`) rejoués sur 500 vols par phase, graines 30 000 à 30 499 (jamais vues, ni à l'entraînement ni au contrat) :
+
+| Modèle | Phase 2 | Phase 3 | Précision | Durée du vol | Stabilisation (phase 3) | Allumages |
+|---|---|---|---|---|---|---|
+| **Critique séparé, graine 1** | **100 %** (500/500) | **98,6 %** | **0,70 m** | 9,6 s | **1,0 s** | 14 |
+| Réseau large, graine 1 | 98,4 % | 97,8 % | 1,90 m | 9,4 s | 1,8 s | 6 |
+| Réseau large, graine 0 | 99,4 % | 97,6 % | 2,31 m | 9,9 s | 2,5 s | 11 |
+| Retours normalisés, graine 1 | 98,4 % | 97,0 % | 1,34 m | 8,7 s | 1,5 s | 9 |
+| Combinée (4 graines) | 96,8 à 98,6 % | 94,0 à 97,6 % | 1,1 à 2,0 m | 9,5 à 11,3 s | 1,2 à 2,1 s | 22 à 35 |
+
+Le modèle retenu ([`ppo-separe-phase2.zip`](models/ppo-separe-phase2.zip)) fait aussi 100 % en phase 2 et 98 % en phase 3 sur les 100 vols du contrat. Pour le voir voler :
+
+```bash
+uv run mjpython -m rocket_mathis.viz.watch players/mathis/models/ppo-separe-phase2.zip --phase 3
+```
+
+**Les trois ensemble** (campagne `combinee`, `--arch grouped-large-separe --normalize-reward`, 4 graines, 60 min par run) :
+
+| Graines 0, 1, 2, 3 | Moyenne |
+|---|---|
+| Phase 2 : 98, 96, 99, 98 % | **98 % ± 1 %** (précision 1,56 m, 625 000 pas pour atteindre le contrat) |
+| Phase 3, sans réentraînement : 98, 95, 93, 99 % | **96 % ± 3 %** |
+
+- Les gains ne s'additionnent pas : chaque option seule atteint déjà le plafond du contrat. La combinée est surtout très régulière (aucune graine sous 96 % en phase 2).
+- Elle rallume beaucoup plus : 26 allumages par vol, contre ~10 pour chaque option seule.
+
+**Ablation** (campagne `ablation-combinee` : on retire une des trois options à la fois, 4 graines, 100 vols du contrat) :
+
+| Configuration | Phase 2 | Phase 3, sans réentraînement | Précision | Pas pour atteindre le contrat | Durée par run |
+|---|---|---|---|---|---|
+| Les trois (`combinee`) | 98 % ± 1 % | 96 % ± 3 % | 1,56 m | 625 000 | 60 min |
+| **Sans réseau large** (séparé + normalisé) | **98 % ± 1 %** | 95 % ± 2 % | 1,35 m | **435 000** | **38 min** |
+| Sans critique séparé (large + normalisé) | 97 % ± 2 % | 96 % ± 2 % | 1,31 m | 425 000 | 53 min |
+| Sans retours normalisés (large + séparé) | 99 % ± 2 % | 96 % ± 5 % | 1,36 m | 625 000 | 59 min |
+
+- Les quatre configurations se valent : aucune option n'est indispensable dès que deux sont là, et chacune seule fait déjà 98 à 99,5 % (campagne `concepts`).
+- **Le réseau large ne sert à rien** et coûte 40 à 55 % de temps d'entraînement en plus. On garde le réseau de base, avec critique séparé et retours normalisés : c'est la configuration de la campagne `un-allumage`.
+- Les retours normalisés font atteindre le contrat plus tôt (425 000 à 435 000 pas, contre 625 000 sans eux).
+
+### Étape 14 : un seul allumage et un atterrissage efficace ([`landing_env.py`](src/rocket_mathis/env/landing_env.py), [`reward.py`](src/rocket_mathis/env/reward.py), [`config.py`](src/rocket_mathis/env/config.py))
+
+Les agents de l'étape 13 se posent presque toujours, mais en pulsant : 9 allumages par vol en moyenne. Rien ne l'interdisait : le contrat permet de rallumer, et la récompense ne compte que le carburant brûlé. Pulser permet même de doser une poussée moyenne sous la poussée minimale (60 %, plus que le poids). Objectif : se poser comme un Falcon 9, en un seul allumage, vite, sans gaspiller et en se stabilisant tout de suite.
+
+**Mesures** (nouvelles, dans `evaluate` et les résumés de campagne, sur les vols réussis) : durée du vol jusqu'au premier contact, puis du contact à la fusée immobile. Point de départ, 100 vols du contrat (10ᵉ percentile, médiane, 90ᵉ percentile) :
+
+| Phase 2 | Posées | Durée du vol | Stabilisation | Carburant restant | Allumages |
+|---|---|---|---|---|---|
+| PD à un seul allumage | 100 % | 8,8 · 9,9 · 10,7 s | 0,1 · 0,4 · 1,6 s | 9 · 12 · 16 kg | 1 |
+| PPO, retours normalisés (étape 13) | 99 % | **7,6 · 8,7 · 10,4 s** | 0,2 · 0,7 · 1,9 s | **10 · 16 · 20 kg** | 6 · 9 · 13 |
+| PPO, réglages d'avant l'étape 13 | 98 % | 11,5 · 12,4 · 13,2 s | 0,3 · 2,0 · 3,5 s | 1 · 4 · 7 kg | 11 · 14 · 18 |
+
+- Le meilleur agent vole déjà plus vite que le PD et garde plus de carburant, malgré ses rallumages : le PD allume prudemment (à 80 % de poussée demandée), l'agent plus tard et plus fort.
+- En phase 3, mêmes valeurs, sauf la stabilisation de l'agent : 1,7 s en médiane (0,3 à 3 s), le pont qui bascule le fait davantage osciller après le contact.
+
+**Un seul allumage** (`single_burn=true`) : une contrainte du moteur, pas une pénalité. Une fois allumé, il tourne jusqu'au contact, au moins à la poussée minimale (une commande sous 0 la donne), comme le landing burn d'un booster. Une pénalité par allumage serait un compromis à régler, que l'agent pourrait juger rentable de payer.
+
+- L'agent sait si le moteur tourne : le carburant observé passe sous 1 au premier allumage. Aucune observation n'est ajoutée (une nouvelle valeur après celles du pont aurait cassé le passage des modèles de phase 2 à la phase 3).
+- C'est un choix plus strict que le contrat, gardé par `contract()` : les évaluations et le choix du meilleur modèle se font avec la contrainte.
+- Avec la contrainte, le PD à un seul allumage fait 100 % en phase 2 et 97 % en phase 3 (il coupait parfois quand la fusée remontait). Le modèle de l'étape 13, qui pulse, tombe à **20 %** : il faut réentraîner.
+
+**Bonus d'efficacité** (`w_quick`, `w_settle`), versés **seulement si la fusée est posée** : rater n'est jamais plus rentable que se poser lentement. Ils restent petits (+10 chacun, contre +100 à +150 pour un atterrissage) : la réussite d'abord, l'efficacité pour départager.
+
+- Vol court : bonus plein si le premier contact arrive avant 6 s, nul après 14 s (échelle choisie sur les mesures ci-dessus).
+- Stabilisation rapide : bonus plein si la fusée est immobile dès le contact, nul après 3 s. Moteur et RCS sont coupés au contact : seule la qualité du toucher (vitesse, glissement, alignement sur le pont) la raccourcit.
+- Carburant : déjà compté pendant le vol (1 par kg brûlé), et la mesure montre que ça marche (16 kg restants). Pas de terme de plus.
+
+Vérifications : 124 tests (dont la contrainte, les mesures et les bonus) ; avec les réglages par défaut, les 320 vols de l'outil de non-régression sont identiques au bit près.
+
+**Campagne `un-allumage`** (phase 2 depuis zéro, critique séparé et retours normalisés, 3 M de pas, 4 graines ; la phase 3 est jouée sans réentraînement, toujours avec un seul allumage) :
+
+| Configuration | Phase 2 (graines 0 à 3) | Phase 3 | Durée du vol | Stabilisation | Carburant restant | Vitesse au contact | Allumages |
+|---|---|---|---|---|---|---|---|
+| Contrainte seule | 92, 72, 93, 89 % → **86 % ± 10 %** | 85, 71, 93, 92 % | 8,4 s | 1,22 s | 17,7 kg | −1,54 m/s | **1** |
+| Contrainte + bonus | 93, 89, 89, 93 % → **91 % ± 2 %** | 89, 83, 86, 88 % | 8,5 s | 1,07 s | 17,2 kg | −1,65 m/s | **1** |
+| *PD à un seul allumage* | *100 %* | *97 %* | *9,9 s* | *0,4 s* | *12,2 kg* | *−1,0 m/s* | *1* |
+| *Modèle de démo (rallume)* | *100 %* | *98 %* | *9,6 s* | *0,37 s* | *13,8 kg* | *−1,2 m/s* | *14* |
+
+- **L'agent apprend le landing burn** : un seul allumage par vol, phases 2 et 3 validées (≥ 85 % et ≥ 80 %) en moyenne, pour 7 modèles sur 8 en phase 3.
+- **Il bat le PD en durée et en carburant** : 1,5 s de moins et 5 kg de plus en réserve. Il allume plus tard et plus fort.
+- **Il le paie au contact** : 1,5 à 1,7 m/s, contre 1,0 m/s pour le PD. D'où des atterrissages durs, une stabilisation trois fois plus longue (1,1 à 1,2 s contre 0,4 s), et 9 à 14 points de réussite perdus par rapport au modèle qui rallume. Sans rallumage, une erreur sur l'instant d'allumage ne se rattrape plus.
+- **Les bonus rendent l'apprentissage régulier** (91 % ± 2 % contre 86 % ± 10 %, aucune graine sous 89 %) et raccourcissent un peu la stabilisation. Ils ne changent ni la durée du vol ni le carburant : la contrainte suffit à pousser vers le suicide burn.
+
+### Étape 15 : le vent, un toucher doux et un guidage de suicide burn ([`wind.py`](src/rocket_mathis/sim/wind.py), [`config.py`](src/rocket_mathis/env/config.py))
+
+**Vent** (phase 4, contrat) : vent moyen de 0 à 8 m/s dans une direction tirée à chaque épisode, rafales d'Ornstein-Uhlenbeck bornées à 3 m/s (elles changent en quelques secondes), traînée ½ ρ C_d A v² avec ρ = 1,225, C_d = 1, A = 10 m². Deux points que le contrat laisse ouverts, à harmoniser avec l'équipe :
+
+- **Quelle vitesse ?** La traînée s'applique au vent **horizontal** vu par la fusée, sur son flanc (10 m², la surface de profil). Avec la vitesse totale, la chute à 15 m/s donnerait 1 400 N de traînée verticale, et changerait la dynamique de toutes les phases.
+- **Où ?** Au centre de masse, sans couple. Au centre de poussée, plus haut, le vent ferait aussi basculer la fusée.
+
+La force vaut ~100 N en médiane et 730 N au pire (0,7 m/s² sur une fusée d'une tonne). Elle reste appliquée après le contact. L'agent n'observe pas le vent : il le subit et le corrige à partir de sa vitesse. La phase 4 garde donc l'observation de la phase 3, et un modèle de phase 2 ou 3 s'y rejoue tel quel. Comme les vagues, le vent grandit avec le curriculum. Les phases 0 à 3 sont inchangées (320 vols identiques au bit près) ; 5 tests dans [`test_wind.py`](tests/sim/test_wind.py).
+
+| 100 vols du contrat | Phase 3 | Phase 4 (vent) |
+|---|---|---|
+| PD à un seul allumage | 100 % | 97 % |
+| PD à un seul allumage, `single_burn` | 97 % | 96 % |
+| Modèle de démo (`ppo-separe-phase2.zip`), jamais entraîné ni sur les vagues ni sur le vent | 98 % | **98 %** |
+
+**Phase 4 validée** (seuil 75 %) par un modèle entraîné en phase 2 seulement. Le vent du contrat est modéré pour cette fusée.
+
+**Toucher doux** (`w_touch=30`) : le bonus au premier contact, selon sa qualité (sans glissement, aligné sur le pont, doux ; nulle à 2 m/s de vitesse verticale), passe de 0 à 30. Les agents de l'étape 14 touchaient à 1,6 m/s.
+
+**Guidage d'un suicide burn.** Φ guide vers un champ de vitesse de référence qui freine à 2,5 m/s² et plafonne à 15 m/s : il pousse à freiner tôt et doucement, ce que fait un moteur qui rallume, pas un moteur à un seul allumage, qui doit tomber puis freiner fort. Variante : freinage visé de 5 m/s² (la décélération d'un allumage à 80 % de poussée, comme le PD) et plafond levé à 45 m/s. Φ laisse alors tomber la fusée tant qu'elle va moins vite que ce qu'un freinage franc peut arrêter.
+
+**Campagne `vent`** (un seul allumage, bonus d'efficacité, toucher doux ; critique séparé, retours normalisés ; 4 graines) : `calme` (phase 2), `calme-profil` (phase 2, guidage de suicide burn), `vent` (entraînée en phase 4).

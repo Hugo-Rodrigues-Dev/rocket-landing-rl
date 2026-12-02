@@ -3,7 +3,8 @@
 Φ guide à chaque pas vers le champ de vitesse de référence (Ng et al. 1999 : ce guidage ne change
 pas la politique optimale). R_fin vaut +100 (+50 au centre) si posée, de −50 à −100 si atterrissage
 dur selon la vitesse, −100 pour les autres échecs (temps écoulé compris). En option (phase 3),
-des termes de contact près du pont et un bonus au premier contact.
+des termes de contact près du pont et un bonus au premier contact ; en option aussi, des bonus
+d'efficacité si posée (vol court, stabilisation rapide).
 """
 
 import math
@@ -54,6 +55,16 @@ def touch_quality(impact: dict) -> float:
         * max(0.0, 1.0 - impact["impact_deck_tilt_deg"] / 5.0)
         * max(0.0, 1.0 - abs(impact["impact_speed"]) / 2.0)
     )
+
+
+def efficiency_bonus(config: EnvConfig, flight_time: float, settle_time: float) -> float:
+    """Bonus d'un atterrissage réussi : vol court (départ → premier contact) et stabilisation rapide
+    (premier contact → fusée immobile), chacun de 0 à son poids."""
+    r = config.reward
+    fast, slow = r.quick_time
+    quick = min(max((slow - flight_time) / (slow - fast), 0.0), 1.0)
+    settle = max(0.0, 1.0 - settle_time / r.settle_time)
+    return r.w_quick * quick + r.w_settle * settle
 
 
 def final_reward(config: EnvConfig, outcome: str | None, s: State, impact: dict) -> float:

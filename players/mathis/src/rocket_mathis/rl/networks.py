@@ -101,6 +101,13 @@ ARCHITECTURES = {
         "features_extractor_kwargs": {"group_dim": 128, "features_dim": 512},
         "net_arch": [256, 256],
     },
+    # Les deux à la fois (campagne « combinee ») : réseau large, politique et critique séparés.
+    "grouped-large-separe": {
+        "features_extractor_class": GroupedEncoder,
+        "features_extractor_kwargs": {"group_dim": 128, "features_dim": 512},
+        "net_arch": [256, 256],
+        "share_features_extractor": False,
+    },
 }
 
 

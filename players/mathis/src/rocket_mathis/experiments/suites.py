@@ -26,6 +26,9 @@ class Config:
 PPO_STEPS = 1_500_000
 PHASE2_MODEL = Path(__file__).resolve().parents[3] / "models" / "ppo-grouped-phase2.zip"
 OFF_POLICY_STEPS = 1_000_000
+SEEDS4 = (0, 1, 2, 3)
+# Un seul allumage, bonus d'efficacité si posée, bonus de toucher doux (étapes 14 et 15)
+TOUCH = ("single_burn=true", "reward.w_quick=10", "reward.w_settle=10", "reward.w_touch=30")
 
 SUITES: dict[str, list[Config]] = {
     # Le résultat principal, sur plusieurs graines : notre réseau contre celui de SB3.
@@ -178,6 +181,91 @@ SUITES: dict[str, list[Config]] = {
         Config(
             "retours-normalises", "ppo", "grouped", 3_000_000, ("--normalize-reward",), (0, 1, 2, 3), phase=2
         ),
+    ],
+    # Les trois gagnants de « concepts » ensemble (critique séparé, réseau large, retours normalisés),
+    # phase 2 depuis zéro sur 4 graines. « concepts » a été arrêtée à 12 runs sur 20 : chaque gagnant
+    # avait déjà 97 à 100 % sur 2 graines, contre 90 % ± 4 % sans option.
+    "combinee": [
+        Config(
+            "large-separe-normalise",
+            "ppo",
+            "grouped-large-separe",
+            3_000_000,
+            ("--normalize-reward",),
+            (0, 1, 2, 3),
+            phase=2,
+        )
+    ],
+    # Ablation de « combinee » : on retire un seul des trois gagnants à la fois. Le contrat de phase 2
+    # plafonne (98-100 %) : comparer aussi les pas pour l'atteindre, la précision et la phase 3.
+    # « separe-normalise » dit si le réseau large (1,4 fois plus lent) sert encore.
+    "ablation-combinee": [
+        Config(
+            "separe-normalise",
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward",),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+        Config(
+            "large-normalise",
+            "ppo",
+            "grouped-large",
+            3_000_000,
+            ("--normalize-reward",),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+        Config("large-separe", "ppo", "grouped-large-separe", 3_000_000, seeds=(0, 1, 2, 3), phase=2),
+    ],
+    # Un seul allumage, comme un Falcon 9 (single_burn : allumé, le moteur ne coupe plus avant le
+    # contact), réseau et retours de l'étape 13. Phase 2 depuis zéro, puis évaluée en phase 3 :
+    # - la contrainte seule ;
+    # - avec les bonus d'efficacité versés si posée : vol court, stabilisation rapide (+10 chacun).
+    "un-allumage": [
+        Config(
+            "contrainte",
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward", "--set", "single_burn=true"),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+        Config(
+            "contrainte-bonus",
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward", "--set", "single_burn=true", "reward.w_quick=10", "reward.w_settle=10"),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+    ],
+    # Étape 15 : un seul allumage, bonus d'efficacité et toucher doux (w_touch=30 : la qualité du
+    # premier contact, nulle à 2 m/s). « un-allumage » touchait à 1,6 m/s.
+    # - calme : phase 2, évaluée ensuite en phases 3 et 4 ;
+    # - calme-profil : idem, guidage d'un suicide burn (freinage visé de 5 m/s², la décélération
+    #   d'un allumage à 80 %, au lieu de 2,5 m/s² ; plus de plafond à 15 m/s) : Φ ne pousse plus à
+    #   freiner tôt, il laisse tomber puis freine fort ;
+    # - vent : la même chose entraînée en phase 4 (vagues et vent).
+    "vent": [
+        Config(
+            name,
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward", "--set", *TOUCH, *extra),
+            SEEDS4,
+            phase=phase,
+        )
+        for name, extra, phase in (
+            ("calme", (), 2),
+            ("calme-profil", ("guidance.braking_accel=5", "guidance.descent_max=45"), 2),
+            ("vent", (), 4),
+        )
     ],
     "phase3-combine": [
         Config(

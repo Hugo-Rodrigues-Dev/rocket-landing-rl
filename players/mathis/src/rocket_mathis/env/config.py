@@ -84,6 +84,19 @@ class WavesConfig:
 
 
 @dataclass(frozen=True)
+class WindConfig:
+    """Phase 4 : vent moyen tiré à chaque épisode, rafales, traînée sur le flanc de la fusée."""
+
+    mean_speed: tuple[float, float] = (0.0, 8.0)  # m/s, direction au hasard
+    gust: float = 3.0  # m/s, borne des rafales
+    gust_rate: float = 0.5  # 1/s, rappel des rafales (elles changent en quelques secondes)
+    drag_coefficient: float = 1.0
+    area: float = 10.0  # m²
+    # Choix de l'agent : le vent grandit avec la difficulté du curriculum, comme les vagues.
+    curriculum: bool = True
+
+
+@dataclass(frozen=True)
 class EndConfig:
     """Fins d'épisode. Le moteur s'éteint au premier contact d'un pied, comme le Falcon 9."""
 
@@ -151,6 +164,17 @@ class RewardConfig:
     w_deck_omega: float = 0.0  # par rad/s de rotation par rapport au pont
     w_drift: float = 0.0  # par m/s de vitesse horizontale par rapport au pont
     w_touch: float = 0.0  # bonus au premier contact, × qualité ∈ [0, 1]
+    # Efficacité, versée seulement si la fusée est posée (rater n'est jamais plus rentable) :
+    # - vol court : bonus plein si le premier contact arrive avant quick_time[0] s, nul après
+    #   quick_time[1] (PD à un seul allumage : 9 à 11 s ; PPO de phase 2 : 7,6 à 10,4 s) ;
+    # - stabilisation rapide : bonus plein si la fusée est immobile dès le contact, nul après
+    #   settle_time s (PD : 0,1 à 2 s ; PPO : 0,2 à 3 s). Moteur et RCS sont coupés au contact :
+    #   seule la qualité du toucher (vitesse, glissement, alignement) la raccourcit.
+    # Le carburant est déjà compté pendant le vol (w_fuel). 0 = sans (par défaut).
+    w_quick: float = 0.0
+    quick_time: tuple[float, float] = (6.0, 14.0)  # s
+    w_settle: float = 0.0
+    settle_time: float = 3.0  # s
     # Fin d'épisode
     landed_reward: float = 100.0
     precision_bonus: float = 50.0  # en plus, au centre exact (0 au bord du pont)
@@ -164,9 +188,9 @@ class RewardConfig:
 
 @dataclass(frozen=True)
 class EnvConfig:
-    phase: int = (
-        0  # 0 : barge immobile, 1 : barge mobile, 2 : + carburant, poussée minimale, RCS, 3 : + vagues
-    )
+    # 0 : barge immobile, 1 : barge mobile, 2 : + carburant, poussée minimale, RCS, 3 : + vagues,
+    # 4 : + vent
+    phase: int = 0
 
     # Choix de l'agent. 10 Hz plutôt que 20 : deux fois moins de décisions entre un choix et ses
     # conséquences, sans perte de contrôle (le PD réussit toujours 100 %). Contrat : ≤ 20 Hz.
@@ -184,6 +208,11 @@ class EnvConfig:
     # (entre les deux, il garde son état, à la poussée minimale s'il tourne). 0 = seuil à 0 : le
     # bruit d'exploration fait clignoter le moteur autour du seuil.
     engine_hysteresis: float = 0.0
+    # Un seul allumage, comme le landing burn d'un Falcon 9 (phase 2) : une fois allumé, le moteur
+    # tourne jusqu'au contact (une commande sous 0 donne la poussée minimale). Le contrat permet de
+    # rallumer, c'est un choix plus strict, gardé par contract(). L'agent sait si le moteur tourne :
+    # le carburant observé passe sous 1 au premier allumage et ne fait que baisser ensuite.
+    single_burn: bool = False
 
     # La tâche
     rcs_torque: tuple[float, float, float] = (1000.0, 1000.0, 100.0)  # N·m, couples purs, sans carburant
@@ -191,6 +220,7 @@ class EnvConfig:
     barge: BargeConfig = field(default_factory=BargeConfig)
     fuel: FuelConfig = field(default_factory=FuelConfig)
     waves: WavesConfig = field(default_factory=WavesConfig)
+    wind: WindConfig = field(default_factory=WindConfig)
     end: EndConfig = field(default_factory=EndConfig)
 
     # Les choix de l'agent
@@ -217,6 +247,11 @@ class EnvConfig:
     def has_waves(self) -> bool:
         """Pont qui monte, descend et bascule : à partir de la phase 3."""
         return self.phase >= 3
+
+    @property
+    def has_wind(self) -> bool:
+        """Vent et rafales : à partir de la phase 4."""
+        return self.phase >= 4
 
     # ------------------------------------------------------------------ guidage
 
@@ -260,7 +295,10 @@ class EnvConfig:
         waves = self.waves
         if waves.curriculum:
             waves = replace(waves, heave=mix(0.0, waves.heave), tilt_deg=mix(0.0, waves.tilt_deg))
-        return replace(self, start=start, waves=waves)
+        wind = self.wind
+        if wind.curriculum:
+            wind = replace(wind, mean_speed=mix((0.0, 0.0), wind.mean_speed), gust=mix(0.0, wind.gust))
+        return replace(self, start=start, waves=waves, wind=wind)
 
     def contract(self) -> "EnvConfig":
         """La tâche du contrat (départ, barge, carburant, vagues, fins d'épisode), avec les choix de
@@ -273,9 +311,11 @@ class EnvConfig:
             rcs_phase=self.rcs_phase,
             obs_braking=self.obs_braking,
             engine_hysteresis=self.engine_hysteresis,
+            single_burn=self.single_burn,
             guidance=self.guidance,
             reward=self.reward,
             waves=replace(WavesConfig(), curriculum=self.waves.curriculum),
+            wind=replace(WindConfig(), curriculum=self.wind.curriculum),
         )
 
     def with_overrides(self, assignments: list[str]) -> "EnvConfig":

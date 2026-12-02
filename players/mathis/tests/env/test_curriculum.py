@@ -18,7 +18,7 @@ def test_difficulty_bounds():
 def test_difficulty_only_changes_the_start():
     full, half = EnvConfig(phase=1), EnvConfig(phase=1).at_difficulty(0.5)
     changed = {k for k in full.__dataclass_fields__ if getattr(full, k) != getattr(half, k)}
-    assert changed <= {"start", "waves"}  # le départ, et l'amplitude des vagues (phase 3)
+    assert changed <= {"start", "waves", "wind"}  # le départ, l'amplitude des vagues et du vent
     assert half.waves.tilt_period == full.waves.tilt_period and half.end == full.end
     assert half.start.altitude == pytest.approx(((2 + 80) / 2, (6 + 120) / 2))
 

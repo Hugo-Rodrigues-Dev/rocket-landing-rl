@@ -75,8 +75,10 @@ export class Exhaust {
   private readonly dir = new Vector3();
   private smokeDebt = 0;
   private readonly puffDebt: number[];
-  /** Intensité de l'impact du jet sur le pont (0 à 1) : pour secouer la caméra. */
+  /** Intensité de l'impact du jet sur le pont (0 à 1) : pour secouer la caméra et pour le son. */
   impingement = 0;
+  /** Activité des RCS (0 à 1) : pour le son. */
+  rcsActivity = 0;
 
   constructor(
     private readonly physics: Object3D,
@@ -197,10 +199,12 @@ export class Exhaust {
   private emitPuffs(dt: number, state: FlightState, velocity: Vector3): void {
     const q = state.quaternion;
     const nozzles = this.booster.rig.rcs;
+    let total = 0;
     for (let k = 0; k < nozzles.length; k++) {
       const nozzle = nozzles[k];
       const w = nozzle.w;
       const activation = Math.min(1, Math.max(0, w[0] * state.rcs[0] + w[1] * state.rcs[1] + w[2] * state.rcs[2]));
+      total += activation;
       if (activation < 0.08) {
         this.puffDebt[k] = 0;
         continue;
@@ -217,6 +221,7 @@ export class Exhaust {
         this.puffs.emit(p, v, { size0: 0.08, size1: 1.3 * activation + 0.3, life: 0.55, alpha: 0.55, color: RCS_GAS });
       }
     }
+    this.rcsActivity = Math.min(1, total / 2); // en général deux tuyères travaillent ensemble
   }
 }
 

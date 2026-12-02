@@ -23,15 +23,84 @@ Blender (script Python, sans interface)  ──►  web/public/models/{booster,b
 cd demo/web && npm install && npm run dev
 ```
 
-Les modèles et une sélection de vols sont déjà dans `web/public/` (phase 2 et phase 3, graines 10 000 à 10 005 du
-contrat, modèle `ppo-grouped-phase2`, dont un atterrissage dur en phase 3).
+Les modèles et les vols sont déjà dans `web/public/` :
+- `flights/library/` : la bibliothèque de l'explorateur, 128 vols (16 Mo) : scénario × pilote × graine (ci-dessous) ;
+- `flights/story/` : les huit vols de l'histoire racontée par la démo et la présentation.
+
+### Trois modes
+
+| Mode | Pour quoi | Comment |
+|---|---|---|
+| **Démo** (par défaut) | une vidéo, une projection | l'histoire sur la musique (la seule à en avoir), peu de texte, quelques arrêts sur image |
+| **Présentation** (`?mode=presentation&etape=N`) | la soutenance | 24 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec SAC/TD3/TQC, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Rien n'avance seul : → espace Entrée Page suivante (télécommande) pour avancer ou quitter un arrêt, ← Page précédente pour reculer, R pour rejouer l'étape ; fondu depuis le noir à chaque changement de plan |
+| **Explorateur** (`?mode=explorer&scenario=phase3&pilote=final&graine=10001`) | inspecter n'importe quel vol | scénario, pilote et départ au choix ; barre de lecture, vitesses, caméras, trajectoire (T) |
+
+Touche D : passe d'un mode au suivant. Tout le contenu est écrit une seule fois, dans `web/src/story/story.ts`.
+
+**Arrêts sur image** (démo et présentation) : le vol se fige, la caméra s'approche en douceur (fusée, jambes, barge),
+des étiquettes accrochées aux objets 3D expliquent (dimensions, actionneurs, critères de réussite, vagues), puis la
+caméra recule et le vol reprend. La télémétrie s'efface pendant l'arrêt. En présentation, l'arrêt attend l'orateur.
+
+**Le modèle final** est décrit à un seul endroit, `web/src/story/model.ts` (fichier, chiffres du contrat et de
+l'évaluation large, allumages) : pour en changer, modifier ce fichier et réexporter les vols 04, 06, 07, 08 et 09.
+
+**Échecs** : la simulation s'arrête au moment où l'épisode est perdu ; l'image montre ensuite une suite plausible
+pendant 8 s (`web/src/effects/failure.ts`), qui n'est pas simulée : explosion au contact au-delà de 4 m/s, bascule de
+la fusée autour de son pied puis explosion si elle touche penchée de plus de 8°, rien si elle touche droite et de peu
+(seul le verdict le dit), chute libre, gerbe d'eau et naufrage pour une fusée tombée à la mer ou perdue. Plan large et son (souffle, grondement, gerbe).
+
+**L'histoire** (vols de `flights/story/`) :
+
+| Chapitre | Vol | Ce qu'il montre |
+|---|---|---|
+| Point de départ | `01-hasard` : commandes au hasard, phase 2, graine 10 003 | arrêt « l'agent » ; la fusée tombe à la mer |
+| Phase 0 | `02-barge-fixe` : `ppo-grouped-phase0`, phase 0, graine 10 002 | premier atterrissage (sur le premier drop) ; arrêt « réussite » |
+| Phase 2 | `03-carburant-echec` : `ppo-grouped-phase0` en phase 2 (`--set rcs_phase=4`), graine 10 008 | le modèle de phase 0 touche à 7,9 m/s : explosion |
+| | `04-carburant-reussite` : `ppo-separe-phase2`, même départ | posée à 0,2 m du centre ; graphique d'évolution |
+| Phase 3 | `05-vagues-echec` : `ppo-grouped-phase2` en phase 3, graine 10 001 | arrêt « la barge bouge » ; réservoir vide, 2,3 m/s : bascule puis explosion |
+| | `06-vagues-reussite` : `ppo-separe-phase2`, même départ | posée ; graphique d'évolution |
+| S'adapter | `07-adaptation-decalage` (graine 10 032 : 29 m du centre, penchée de 10°), `08-adaptation-derive` (10 037 : 30 m) : `ppo-separe-phase2`, phase 3 | sur le second drop, puis 16 mesures plus tard |
+| Limite (présentation) | `09-limite` : `ppo-separe-phase2`, phase 3, graine 10 028 | un des rares échecs : 2,09 m/s au contact |
+
+Les chiffres des panneaux viennent du code (`players/mathis/src/rocket_mathis` : `config.py`, `observation.py`,
+`reward.py`, `scene.xml`) et du journal (`players/mathis/README.md`). Deux écarts avec `CONTRACT.md`, à connaître :
+le code utilise 50 kg de carburant (contrat v2 ; le contrat écrit encore 80 kg) et active les RCS dès la phase 2 (le
+contrat les prévoit en phase 4). Le panneau SAC/TD3/TQC reprend les journaux de Hugo et Quentin (branche `main` :
+`players/hugo/docs/EXPERIENCES.md`, `players/quentin/MODELE_REFERENCE.md`) ; le 95 % de SAC chez Hugo vient d'un
+modèle non publié (82 % dans un journal plus ancien).
+
+**Bibliothèque de l'explorateur** (`flights/library/<pilote>/<scénario>-<graine>.json`, `index.json`) :
+
+| Pilote | Modèle | Scénarios | Graines |
+|---|---|---|---|
+| `final` | `ppo-separe-phase2` | phases 2 et 3 ; bonus 200–300 m (100 kg), phases 2 et 3 | 10 000–10 009 ; bonus 10 000–10 005 |
+| `etape2` | `ppo-grouped-phase2` | phases 2 et 3 | 10 000–10 005 |
+| `etape1` | `ppo-grouped-phase0` | phases 0 à 3 (`--set rcs_phase=4` en phases 2 et 3) | 10 000–10 005 |
+| `hasard` | commandes au hasard | phases 0 à 3 | 10 000–10 003 |
+
+Les modèles entraînés en phase 2 ne se rejouent pas en phases 0 et 1 (27 observations attendues, 26 fournies).
+
+En démo (`web/src/show/show.ts`), les vols ancrés (`anchor`) touchent le pont sur un drop du morceau ou N mesures
+après ; les autres se répartissent entre eux, chaque contact sur un temps. Caméra calée sur les mesures du contact :
+téléobjectif depuis la mer quand la fusée est haute, poursuite, caméra du pont autour du contact, orbite lente
+ensuite, plan large après un échec. Sans musique, le même déroulé se joue sur un rythme fixe.
 
 ## Régénérer
 
 ```
-# vols (depuis la racine du dépôt)
-uv run python demo/export/export_flights.py players/mathis/models/ppo-grouped-phase2.zip --phase 3 \
-    --seeds 10000 10001 10002 --out demo/web/public/flights
+# bibliothèque de l'explorateur : une commande par pilote et par scénario (depuis la racine du dépôt), par exemple
+uv run python demo/export/export_flights.py players/mathis/models/ppo-separe-phase2.zip --phase 3 \
+    --seeds 10000 10001 10002 10003 10004 10005 10006 10007 10008 10009 --out demo/web/public/flights/library/final --name phase3
+# puis fusionner les index.json de chaque pilote en flights/library/index.json (champs `pilot` et `scenario` en plus)
+
+# vols de l'histoire : voir le tableau des modes (modèle, phase, graine), puis renommer selon story.ts ; par exemple
+uv run python demo/export/export_flights.py random --phase 2 --seeds 10003 --out /tmp/story --name hasard
+uv run python demo/export/export_flights.py players/mathis/models/ppo-grouped-phase0.zip --phase 2 \
+    --set rcs_phase=4 --seeds 10008 --out /tmp/story --name echec
+# bonus : départs de 200 à 300 m, 100 kg de carburant
+uv run python demo/export/export_flights.py players/mathis/models/ppo-separe-phase2.zip --phase 2 \
+    --set start.altitude=200,300 end.max_altitude=400 end.max_time=45 fuel.mass=100 \
+    --seeds 10002 --out /tmp/story --name haut
 
 # modèles 3D (testé avec Blender 5.2 ; ~1 min, ~4 min avec les aperçus Cycles)
 blender -b --factory-startup --python demo/blender/build_models.py -- [--only booster|barge] [--preview]
@@ -40,6 +109,49 @@ blender -b --factory-startup --python demo/blender/build_models.py -- [--only bo
 `build_models.py` génère les textures en numpy (`blender/textures/`, ignoré par git), les exporte en WebP dans les
 `.glb` avec des maillages compressés (meshopt) : 1,2 Mo pour la fusée, 1,6 Mo pour la barge. `--preview` rend des
 images de contrôle dans `blender/previews/`.
+
+### Exporter la vidéo
+
+```
+# le visualiseur servi (npm run dev), Google Chrome et ffmpeg installés ; depuis la racine du dépôt
+uv run demo/export/record_video.py --url http://localhost:5173/ --out demo/export/out/demo.mp4
+uv run demo/export/record_video.py --from 40 --to 60 --out essai.mp4   # un extrait (heures du spectacle)
+```
+
+La page ouverte avec `?record` (`web/src/record.ts`) ne tourne plus en temps réel : chaque image avance le temps
+d'exactement 1/60 s, quelle que soit la durée de son rendu, et le script en fait une capture (HUD compris, rendu à
+deux fois la définition puis réduit : pas de crénelage). Le son (moteur, musique, limiteur) est calculé en même
+temps dans un `OfflineAudioContext` suspendu à chaque image, donc calé à l'échantillon près sur l'image. Environ
+20 min pour le spectacle entier en 1080p60 sur un M1 Pro. La vidéo contient la musique : ne pas la publier.
+
+## Son et musique
+
+Le son de la scène est **entièrement synthétisé** (`web/src/audio/sound.ts`, Web Audio, aucun fichier) :
+- **moteur** : d'abord le crépitement des ondes de choc du jet (rafales d'impulsions en « N » et gros « pops », la
+  signature d'un moteur-fusée à l'oreille), puis un rugissement saturé (distorsion douce : le grain déchiré) et un
+  grondement grave, qui tremblent tous deux (battement sous 40 Hz) ; tout suit la poussée affichée par la flamme,
+  redouble quand le jet frappe le pont, et la mer s'efface dessous ;
+- **allumage** (« whoomp »), **RCS** (sifflements d'azote), **contact** (coup sourd et résonances métalliques selon
+  la vitesse d'impact), **ambiance** (houle et vent) ;
+- **spatialisation** : source à la tuyère (HRTF), auditeur à la caméra, retard de la vitesse du son (343 m/s, d'où
+  un léger Doppler), absorption des aigus avec la distance ; limiteur en sortie.
+
+La **musique** est facultative et n'est pas publiée (droits) : déposer un morceau en `web/public/audio/music.mp3`,
+puis l'analyser :
+
+```
+uv run python demo/export/analyze_music.py demo/web/public/audio/music.mp3   # écrit music.json (tempo, drops)
+```
+
+Le visualiseur (`web/src/audio/music.ts`) cale le **drop sur le contact** de la fusée avec le pont : la descente se
+fait sur la montée, le morceau explose au contact. Le morceau est décodé en mémoire et joué sur l'horloge audio, à
+l'échantillon près, et c'est lui qui fait avancer l'image pendant qu'il joue : image et musique ne dérivent pas.
+En mode démo, la position dans le morceau est l'heure du spectacle ; en mode explorateur, il suit la lecture (pause,
+sauts), se tait aux vitesses autres que ×1 et alterne les drops d'un vol à l'autre. L'image suit le morceau : bandes cinéma qui se referment pendant les deux mesures
+avant le drop, éclair et secousse au drop, puis pulsation discrète de l'image et du HUD sur les temps.
+
+Le navigateur n'autorise le son qu'après un geste : premier clic ou première touche. Boutons « Son » et « Musique »
+(touches S et M).
 
 ## Contrat entre les modèles 3D et le visualiseur
 
@@ -93,7 +205,7 @@ Colonnes : `t`, pose de la fusée `x y z qw qx qy qz`, pose de la barge `bx by b
 Le moteur est coupé au premier contact (comme le Falcon 9).
 
 ```
-uv run python demo/export/export_flights.py players/mathis/models/ppo-grouped-phase2.zip --phase 2 \
+uv run python demo/export/export_flights.py players/mathis/models/ppo-separe-phase2.zip --phase 2 \
     --seeds 10000 10001 10002 --out demo/web/public/flights
 ```
 
@@ -108,9 +220,14 @@ npm run dev      # http://localhost:5173
 npm run build    # vérifie les types puis produit dist/, statique, servable depuis n'importe quel chemin
 ```
 
-- **Lecture** : espace (lecture / pause), R (recommencer), ← → (±2 s), − + (vitesse 0,25× à 4×), N / P (vol suivant / précédent),
-  1 2 3 (caméras poursuite, pont, libre), H (masquer l'interface). « Enchaîner » passe au vol suivant à la fin.
-- **Lien vers un moment** : `?graine=10001&phase=3&t=11.5&camera=pont&pause` (`phase` facultative) (caméras : `poursuite`, `pont`, `libre`).
+- **Lecture** : espace (lecture / pause), R (recommencer), ← → (±2 s), H (masquer l'interface), S (son), M (musique,
+  démo seulement), D (mode suivant). En présentation, → ← avancent et reculent d'une étape. En explorateur seulement :
+  − + (vitesse 0,25× à 4×), N / P (départ suivant / précédent), T (trajectoire), 1 2 3 (caméras poursuite, pont,
+  libre) ; « Enchaîner » passe au départ suivant à la fin.
+- **Lien vers un moment** : démo `?t=48&pause` (heure du spectacle) ; présentation `?mode=presentation&etape=7` ;
+  explorateur `?mode=explorer&scenario=phase3&pilote=final&graine=10001&t=11.5&camera=pont&pause` (scénarios :
+  `phase0` à `phase3`, `bonus2`, `bonus3` ; pilotes : `final`, `etape2`, `etape1`, `hasard` ; caméras : `poursuite`,
+  `pont`, `libre`).
 - **Modèles** : `public/models/booster.glb` et `barge.glb` (meshopt et KTX2 acceptés), indispensables : sans eux la
   page affiche une erreur de chargement.
 - **Jambes** : la physique les garde toujours déployées ; l'affichage les déploie en 1,5 s quand le bas des pieds passe
@@ -143,8 +260,11 @@ npm run build    # vérifie les types puis produit dist/, statique, servable dep
 
 | Dossier `src/` | Rôle |
 |---|---|
+| `story/` | l'histoire : textes, vols, graphiques, verdicts en clair |
+| `show/` | démo (placement des vols sur la musique, découpage de caméra) et présentation (étapes) |
 | `flight/` | lecture des vols (interpolation à 100 Hz), horloge de lecture |
 | `rig/` | `rig.json`, animation des jambes (charnière, vérin télescopique, pied) et du moteur orientable |
 | `scene/` | rendu (HDR, MSAA, halo), ciel, mer et soleil, chargement des modèles, projecteurs de la barge, caméras |
 | `effects/` | flamme, fumée, RCS (particules instanciées) |
+| `audio/` | son synthétisé (moteur, RCS, contact, ambiance, spatialisation) et musique calée sur le vol |
 | `ui/` | HUD façon retransmission d'atterrissage (jauges en arc, horloge T+, frise de mission cliquable avec les événements du vol, issue), commandes et raccourcis |

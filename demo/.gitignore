@@ -2,3 +2,7 @@
 blender/textures/
 blender/previews/
 __pycache__/
+
+# Musique : fichier personnel, non publié (droits) ; music.json se régénère avec export/analyze_music.py
+web/public/audio/
+export/out/

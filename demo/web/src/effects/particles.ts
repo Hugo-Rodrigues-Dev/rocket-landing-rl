@@ -7,6 +7,7 @@
  * de ligne de coupe nette.
  */
 import {
+  AdditiveBlending,
   CanvasTexture,
   Color,
   DynamicDrawUsage,
@@ -31,6 +32,8 @@ export interface ParticleOptions {
   buoyancy: number;
   /** Vent (m/s) vers lequel les particules sont entraînées. */
   wind?: Vector3;
+  /** Lumière qui s'ajoute (feu) plutôt que matière qui couvre (fumée) ; dessinées après la fumée. */
+  additive?: boolean;
 }
 
 const WIND = new Vector3(2.2, 1.1, 0); // brise du soir, la même pour toute la fumée
@@ -165,12 +168,12 @@ export class Particles {
         }`,
       transparent: true,
       depthWrite: false,
-      blending: NormalBlending,
+      blending: options.additive ? AdditiveBlending : NormalBlending,
     });
     this.material = material;
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1; // après les objets opaques, comme la flamme et les faisceaux
+    this.mesh.renderOrder = options.additive ? 2 : 1; // après les objets opaques ; le feu après la fumée
     this.mesh.visible = false;
     this.mesh.onBeforeRender = (_renderer, _scene, camera) => {
       // vue → physique : inverse de (vue × modèle), pour situer chaque fragment par rapport au pont

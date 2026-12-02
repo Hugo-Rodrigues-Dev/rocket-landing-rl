@@ -5,7 +5,7 @@
 import {
   ACESFilmicToneMapping,
   HalfFloatType,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   SRGBColorSpace,
   Vector2,
   WebGLRenderer,
@@ -25,7 +25,12 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
  * vignettage et grain fin animé.
  */
 const CinemaShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.32 } },
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uVignette: { value: 0.32 },
+    uFade: { value: 0 },
+  },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -33,6 +38,7 @@ const CinemaShader = {
     uniform sampler2D tDiffuse;
     uniform float uTime;
     uniform float uVignette;
+    uniform float uFade;      // fondu au noir (0 … 1)
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -52,6 +58,7 @@ const CinemaShader = {
       // grain fin, plus visible dans les tons moyens
       float grain = hash(vUv * vec2(1920.0, 1080.0) + fract(uTime * 7.31) * 113.0) - 0.5;
       c += grain * 0.03 * (1.0 - abs(luma - 0.5) * 1.4);
+      c *= 1.0 - uFade;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -69,7 +76,7 @@ export class Renderer {
     this.gl.toneMapping = ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 0.74; // heure dorée : lumière plus basse, on ouvre un peu
     this.gl.shadowMap.enabled = true;
-    this.gl.shadowMap.type = PCFSoftShadowMap;
+    this.gl.shadowMap.type = PCFShadowMap;
     container.appendChild(this.gl.domElement);
 
     // Cible HDR multi-échantillonnée avant le post-traitement : MSAA ×4, ×2 sur les écrans haute densité (pixels
@@ -96,8 +103,14 @@ export class Renderer {
     });
   }
 
-  render(): void {
-    this.cinema.uniforms.uTime.value = performance.now() / 1000;
+  /** Fondu au noir (0 : image, 1 : noir) : ouverture et fin du spectacle. */
+  setFade(fade: number): void {
+    this.cinema.uniforms.uFade.value = fade;
+  }
+
+  /** `time` (s) anime le grain ; l'enregistrement donne l'heure de l'image. */
+  render(time = performance.now() / 1000): void {
+    this.cinema.uniforms.uTime.value = time;
     this.composer.render();
   }
 }

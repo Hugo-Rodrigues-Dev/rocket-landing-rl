@@ -1,6 +1,7 @@
 /**
  * La lecture : en bas au centre, l'horloge T+ et la frise de mission (événements du vol, progression, et barre de
- * lecture qu'on fait glisser) ; en haut à droite, l'indicateur de rejeu et les commandes. Raccourcis clavier.
+ * lecture qu'on fait glisser) ; en haut à droite, l'indicateur de rejeu et les commandes. Raccourcis clavier ; en
+ * présentation, → espace Entrée Page suivante avancent d'une étape, ← Page précédente reculent (télécommandes).
  */
 import type { Playback } from "../flight/playback";
 import type { CameraMode } from "../scene/cameras";
@@ -16,7 +17,22 @@ const CAMERAS: { mode: CameraMode; label: string }[] = [
 export interface ControlsHandlers {
   onCamera: (mode: CameraMode) => void;
   onFlightStep: (step: number) => void;
+  onSound: (on: boolean) => void;
+  onMusic: (on: boolean) => void;
+  onMode: (mode: ViewMode) => void;
+  /** Présentation : étape suivante (+1) ou précédente (−1). */
+  onStep: (delta: number) => void;
+  /** Explorateur : afficher la trajectoire du vol. */
+  onTrajectory: (on: boolean) => void;
 }
+
+/** « show » : la démo calée sur la musique ; « present » : l'orateur avance ; « explore » : chaque vol. */
+export type ViewMode = "show" | "present" | "explore";
+const MODES: { mode: ViewMode; label: string }[] = [
+  { mode: "show", label: "Démo" },
+  { mode: "present", label: "Présentation" },
+  { mode: "explore", label: "Explorer" },
+];
 
 /** Un événement de la frise : instant (s), libellé ; `kind` colore le dernier (issue du vol). */
 export interface MissionEvent {
@@ -24,6 +40,19 @@ export interface MissionEvent {
   label: string;
   kind?: "good" | "bad";
 }
+
+/** Présentation : touches qui avancent (+1) ou reculent (−1) d'une étape. */
+const PRESENT_KEYS: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  PageDown: 1,
+  " ": 1,
+  Enter: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  PageUp: -1,
+  r: 0, // rejouer l'étape
+};
 
 const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
@@ -62,6 +91,14 @@ export class Controls {
   private readonly markers: HTMLElement;
   private readonly speedButtons: HTMLButtonElement[];
   private readonly cameraButtons: HTMLButtonElement[];
+  private readonly soundButton: HTMLButtonElement;
+  private readonly musicButton: HTMLButtonElement;
+  private readonly modeButtons: HTMLButtonElement[];
+  private readonly trajectoryButton: HTMLButtonElement;
+  private trajectory = false;
+  private sound = true;
+  private music = true;
+  mode: ViewMode = "show";
   private events: { event: MissionEvent; node: HTMLElement }[] = [];
   private span: [number, number] = [0, 1];
   private scrubbing = false;
@@ -82,25 +119,42 @@ export class Controls {
     this.speedLabel = el("div", "replay-text", live, "Rejeu");
 
     const deck = el("div", "toolbar", top);
+    const modes = el("div", "tool-group", deck);
+    this.modeButtons = MODES.map(({ mode, label }) => {
+      const b = button(modes, label, "Démo sur la musique, présentation pas à pas, ou explorateur des vols (D)");
+      b.onclick = () => this.setMode(mode);
+      return b;
+    });
+    const steps = el("div", "tool-group present-only", deck);
+    button(steps, "‹", "Étape précédente (←)", "btn icon").onclick = () => handlers.onStep(-1);
+    button(steps, "›", "Étape suivante (→, espace)", "btn icon").onclick = () => handlers.onStep(1);
     const transport = el("div", "tool-group", deck);
     const restart = button(transport, ICON_RESTART, "Recommencer (R)", "btn icon");
     restart.onclick = () => this.playback.seek(-Infinity);
     this.play = button(transport, ICON_PAUSE, "Lecture / pause (espace)", "btn icon");
     this.play.onclick = () => this.playback.toggle();
-    const speeds = el("div", "tool-group", deck);
+    const speeds = el("div", "tool-group explore-only", deck);
     this.speedButtons = SPEEDS.map((s) => {
       const b = button(speeds, `${fmt.format(s)}×`, `Vitesse ${s}× (− +)`, "btn");
       b.onclick = () => this.setSpeed(s);
       return b;
     });
-    const cams = el("div", "tool-group", deck);
+    const cams = el("div", "tool-group explore-only", deck);
     this.cameraButtons = CAMERAS.map(({ mode, label }, i) => {
       const b = button(cams, label, `Caméra ${label.toLowerCase()} (${i + 1})`, "btn");
       b.onclick = () => this.selectCamera(mode);
       return b;
     });
+    const view = el("div", "tool-group explore-only", deck);
+    this.trajectoryButton = button(view, "Trajectoire", "Trajectoire complète du vol (T)", "btn");
+    this.trajectoryButton.onclick = () => this.toggleTrajectory();
+    const audio = el("div", "tool-group", deck);
+    this.soundButton = button(audio, "Son", "Son de la scène (S)", "btn active");
+    this.soundButton.onclick = () => this.toggleSound();
+    this.musicButton = button(audio, "Musique", "Musique de la démo (M)", "btn active show-only");
+    this.musicButton.onclick = () => this.toggleMusic();
     const chain = document.createElement("label");
-    chain.className = "chain";
+    chain.className = "chain explore-only";
     chain.innerHTML = `<input type="checkbox" checked><span>Enchaîner</span>`;
     chain.title = "Passer au vol suivant à la fin";
     const box = chain.querySelector("input")!;
@@ -135,7 +189,13 @@ export class Controls {
       }
       const index = SPEEDS.indexOf(this.playback.speed);
       // lettres sans distinction de casse ; les touches nommées (ArrowLeft…) restent telles quelles
-      switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (this.mode === "present" && key in PRESENT_KEYS) {
+        e.preventDefault();
+        handlers.onStep(PRESENT_KEYS[key]);
+        return;
+      }
+      switch (key) {
         case " ":
           e.preventDefault();
           this.playback.toggle();
@@ -166,6 +226,20 @@ export class Controls {
         case "h":
           document.body.classList.toggle("hide-ui");
           break;
+        case "s":
+          this.toggleSound();
+          break;
+        case "m":
+          this.toggleMusic();
+          break;
+        case "t":
+          this.toggleTrajectory();
+          break;
+        case "d": {
+          const next = (MODES.findIndex((m) => m.mode === this.mode) + 1) % MODES.length;
+          this.setMode(MODES[next].mode);
+          break;
+        }
         case "1":
         case "2":
         case "3": {
@@ -208,6 +282,45 @@ export class Controls {
     }
     setText(this.clock, missionClock(p.time - this.span[0]));
     for (const { event, node } of this.events) node.classList.toggle("passed", p.time >= event.t);
+  }
+
+  setMode(mode: ViewMode): void {
+    this.mode = mode;
+    this.modeButtons.forEach((b, i) => b.classList.toggle("active", MODES[i].mode === mode));
+    document.body.classList.toggle("story-mode", mode !== "explore");
+    document.body.classList.toggle("show-mode", mode === "show");
+    document.body.classList.toggle("present-mode", mode === "present");
+    this.handlers.onMode(mode);
+  }
+
+  /** Texte de l'indicateur en haut à droite (« Rejeu », « Étape 3 / 15 »). */
+  setStatus(text: string): void {
+    setText(this.speedLabel, text);
+  }
+
+
+
+  /** Pas de musique (fichier absent) : le bouton disparaît. */
+  setMusicAvailable(available: boolean): void {
+    this.musicButton.hidden = !available;
+  }
+
+  private toggleTrajectory(): void {
+    this.trajectory = !this.trajectory;
+    this.trajectoryButton.classList.toggle("active", this.trajectory);
+    this.handlers.onTrajectory(this.trajectory);
+  }
+
+  private toggleSound(): void {
+    this.sound = !this.sound;
+    this.soundButton.classList.toggle("active", this.sound);
+    this.handlers.onSound(this.sound);
+  }
+
+  private toggleMusic(): void {
+    this.music = !this.music;
+    this.musicButton.classList.toggle("active", this.music);
+    this.handlers.onMusic(this.music);
   }
 
   private setSpeed(speed: number): void {

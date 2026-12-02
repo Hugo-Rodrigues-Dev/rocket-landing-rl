@@ -1,11 +1,21 @@
 /**
- * Les trois caméras : poursuite cinématique, caméra posée sur le pont, caméra libre (souris).
+ * Les caméras : poursuite cinématique, caméra posée sur le pont, caméra libre (souris) ; et pour le mode démo,
+ * un téléobjectif depuis la mer (la fusée tout en haut, minuscule, qui grandit) et une orbite lente autour de la
+ * fusée posée (ou de la barge, sans fusée), un plan large pour les échecs. Les arrêts pédagogiques ajoutent par-dessus
+ * un cadrage serré (`focus`), atteint et quitté en douceur.
  * Coordonnées de Three.js (y vers le haut) ; `toWorld` convertit depuis la physique.
  */
 import { MathUtils, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-export type CameraMode = "chase" | "deck" | "free";
+export type CameraMode = "chase" | "deck" | "free" | "tele" | "orbit" | "wide";
+
+/** Un cadrage fixe : position, point visé, focale (Three.js). */
+export interface Shot {
+  position: Vector3;
+  target: Vector3;
+  fov: number;
+}
 
 /** Physique (z vers le haut) → Three.js (y vers le haut) : la rotation de −90° autour de x du groupe physique. */
 export function toWorld(v: Vector3, out = new Vector3()): Vector3 {
@@ -35,6 +45,7 @@ export class CameraRig {
   private fov = 38;
   private shake = 0;
   private clock = 0;
+  private orbitAngle = 3.9;
   private lastRocket = new Vector3();
   private initialized = false;
 
@@ -68,6 +79,9 @@ export class CameraRig {
     const k = first ? 1 : 1 - Math.exp(-dt * 2.4);
     if (this.mode === "chase") this.chase(t, k);
     else if (this.mode === "deck") this.deck(t, k);
+    else if (this.mode === "tele") this.tele(t, k);
+    else if (this.mode === "orbit") this.orbit(t, k, dt);
+    else if (this.mode === "wide") this.wide(t, k);
     else {
       if (first) {
         // caméra libre dès l'ouverture : on part du cadrage de la poursuite
@@ -121,6 +135,62 @@ export class CameraRig {
     this.setFov(MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(11 / distance)), 14, 70), k);
   }
 
+  /**
+   * Téléobjectif : posé au ras de l'eau à 140 m de la barge, focale longue qui garde la fusée cadrée serrée ;
+   * de très loin, la fusée à 250 m paraît suspendue au-dessus de la barge minuscule.
+   */
+  private tele(t: CameraTargets, k: number): void {
+    _offset.set(-105, 3.5, -92);
+    this.camera.position.copy(t.deck).add(_offset);
+    this.lookAt.lerp(_target.copy(t.rocket).lerp(t.deck, 0.1), k);
+    this.camera.lookAt(this.lookAt);
+    const distance = this.camera.position.distanceTo(t.rocket);
+    this.setFov(MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(16 / distance)), 6, 40), k);
+  }
+
+  /** Orbite lente (un tour en ~70 s) autour du bas de la fusée, ou du pont sans fusée. */
+  private orbit(t: CameraTargets, k: number, dt: number): void {
+    this.orbitAngle += dt * 0.09;
+    _target.copy(t.base).lerp(t.deck, 0.3);
+    _target.y += 3.5;
+    this.lookAt.lerp(_target, k);
+    const r = 24;
+    this.camera.position.set(
+      this.lookAt.x + r * Math.cos(this.orbitAngle),
+      this.lookAt.y + 4.5,
+      this.lookAt.z + r * Math.sin(this.orbitAngle),
+    );
+    this.camera.lookAt(this.lookAt.x, this.lookAt.y + 2.5, this.lookAt.z);
+    this.setFov(34, k);
+  }
+
+  /** Plan large depuis la mer : la barge et ce qui se passe autour (explosion, chute à la mer). */
+  private wide(t: CameraTargets, k: number): void {
+    _offset.set(-62, 9, -54);
+    this.camera.position.copy(t.deck).add(_offset);
+    this.lookAt.lerp(_target.copy(t.rocket).lerp(t.deck, 0.6), k);
+    this.camera.lookAt(this.lookAt);
+    const distance = this.camera.position.distanceTo(this.lookAt);
+    this.setFov(MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(26 / distance)), 12, 50), k);
+  }
+
+  /**
+   * Arrêt pédagogique : mélange le cadrage courant avec `shot` (poids 0 … 1, déjà adouci par l'appelant). À appeler
+   * après `update`.
+   */
+  focus(shot: Shot, weight: number): void {
+    if (weight <= 0) return;
+    _from.copy(this.camera.position);
+    this.camera.getWorldDirection(_dir);
+    _aim.copy(_from).addScaledVector(_dir, Math.max(1, shot.target.distanceTo(_from)));
+    this.camera.position.lerpVectors(_from, shot.position, weight);
+    _aim.lerp(shot.target, weight);
+    this.camera.lookAt(_aim);
+    const fov = this.camera.fov + (shot.fov - this.camera.fov) * weight;
+    this.camera.fov = fov; // le cadrage courant garde sa propre focale (this.fov) : il la reprend ensuite
+    this.camera.updateProjectionMatrix();
+  }
+
   /** Libre : la souris tourne autour de la fusée, qui reste au centre en se déplaçant. */
   private free(t: CameraTargets): void {
     _delta.copy(t.rocket).sub(this.lastRocket);
@@ -142,3 +212,6 @@ export class CameraRig {
 const _target = new Vector3();
 const _offset = new Vector3();
 const _delta = new Vector3();
+const _from = new Vector3();
+const _dir = new Vector3();
+const _aim = new Vector3();

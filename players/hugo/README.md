@@ -33,7 +33,7 @@ Les analyses, réglages et commandes détaillées sont regroupés dans [Expérie
 |---|---|
 | Réglages des agents | [PPO](src/rocket_hugo/ppo/), [SAC](src/rocket_hugo/sac/), [TD3](src/rocket_hugo/td3/), [TQC et TRPO](src/rocket_hugo/contrib/) |
 | Curriculum, entraînement et évaluation | [training/](src/rocket_hugo/training/) |
-| Environnement et pilote de référence | [simulation/](src/rocket_hugo/simulation/), [pilot/](src/rocket_hugo/pilot/) |
+| Environnement et pilote de référence | [simulation/](src/rocket_hugo/simulation/), [phases 3 et 4 — vagues et vent](src/rocket_hugo/simulation/phase3_4_env.py), [pilot/](src/rocket_hugo/pilot/) |
 | Visualisation et rejeu | [demos/](src/rocket_hugo/demos/) |
 | Modèles publiés | [models/](models/) |
 

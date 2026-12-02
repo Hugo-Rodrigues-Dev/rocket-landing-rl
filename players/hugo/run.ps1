@@ -3,7 +3,6 @@ $commands = @{
     train_direct = 'training.train_direct'
     train_landing = 'training.train_landing'
     evaluate_landing = 'training.evaluate_landing'
-    watch_ppo = 'ppo.watch_ppo'
     train_mathis = 'training.train_mathis'
     terminal_ppo = 'ppo.terminal_ppo'
     import_wandb = 'training.import_wandb'
@@ -25,7 +24,7 @@ if ($module -eq 'train_mathis') {
     $pythonPaths += (Join-Path $repo 'players\mathis\src'), (Join-Path $repo 'common\src')
 }
 $visualDeps = Join-Path $PSScriptRoot 'runs\visual-deps'
-if ($module -in @('demo_3d', 'train_direct', 'watch_ppo') -and
+if ($module -in @('demo_3d', 'train_direct') -and
     (Test-Path -LiteralPath $visualDeps -PathType Container)) {
     $pythonPaths += $visualDeps
 }

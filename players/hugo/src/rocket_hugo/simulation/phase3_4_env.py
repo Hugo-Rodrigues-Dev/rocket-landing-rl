@@ -1,4 +1,4 @@
-"""Phases 3 et 4, avec vagues puis vent."""
+"""Phase 3 avec vagues, puis phase 4 avec vagues et vent."""
 
 from math import cos, radians, sin, sqrt, tau
 from xml.etree import ElementTree as ET

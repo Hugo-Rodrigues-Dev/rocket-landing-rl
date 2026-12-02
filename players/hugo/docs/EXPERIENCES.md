@@ -910,23 +910,6 @@ du contrat. Le simulateur applique les mêmes critères aux deux politiques.
 & .\players\hugo\run.ps1 demo_3d --mode learned --phase 1 --algo ppo --control direct --direct-level 7 --seed 7300 --model $approche --relay-model "$relais/s0/specialist.zip" --gif "$relais/s0/relais-7300.gif"
 ```
 
-#### Suivre la validation de PPO en phase 1
-
-Dans un terminal séparé, passe à `watch_ppo` le dossier de ton PPO de phase 1
-lancé avec `--high-starts` ou `--cone-guidance`.
-
-```powershell
-& .\players\hugo\run.ps1 watch_ppo --run "players/hugo/runs/DOSSIER_PPO_PHASE1"
-```
-
-La surveillance attend **trois contrôles consécutifs à 18/20 ou plus** sur
-les départs complets à 80–120 m. Elle teste alors une copie de `best-full.zip`
-sur les 100 graines officielles, une seule fois par sauvegarde. À partir de
-90/100, elle conserve les poids testés et le rapport dans `validation-phase1/`.
-Ajoute `--phase2-out "players/hugo/runs/NOUVEAU_DOSSIER_PHASE2"` pour démarrer
-la phase 2 avec ces poids. Le processus de phase 1 garde sa propre console
-et continue jusqu'à Ctrl+C. L'option `--once` permet une vérification ponctuelle.
-
 #### Guidage par cône sans pilote
 
 `train_direct --cone-guidance` récompense une vitesse relative orientée vers le

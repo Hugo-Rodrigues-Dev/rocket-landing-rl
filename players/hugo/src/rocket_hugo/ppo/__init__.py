@@ -1,1 +1,1 @@
-"""Réglages PPO, apprentissage vertical, surveillance et relais terminal."""
+"""Réglages PPO, apprentissage vertical et relais terminal."""

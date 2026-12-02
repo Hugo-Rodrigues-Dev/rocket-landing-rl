@@ -33,6 +33,9 @@ class TerminalEnv(SettlingEnv):
         control_hz=10,
         mathis_landing=False,
         restart_cost=0.0,
+        lateral_reward=0.0,
+        support_reward=0.0,
+        soft_contact_reward=0.0,
         **kwargs,
     ):
         super().__init__(phase, control_interval=1 / control_hz, **kwargs)
@@ -42,6 +45,9 @@ class TerminalEnv(SettlingEnv):
         self.measured_reward = measured_reward
         self.mathis_landing = mathis_landing
         self.restart_cost = restart_cost
+        self.lateral_reward = lateral_reward
+        self.support_reward = support_reward
+        self.soft_contact_reward = soft_contact_reward
         self._flight_decisions = self._max_decisions
 
     def reset(self, **kwargs):
@@ -126,6 +132,15 @@ class TerminalEnv(SettlingEnv):
                 if self.measured_reward:
                     error += (state["lateral_m_s"] / 1.2) ** 2
                 self.contact_alignment_reward = float(12 * np.exp(-error))
+                if self.lateral_reward:
+                    drift = (state["lateral_m_s"] / 0.6) ** 2
+                    self.contact_alignment_reward -= 2 * self.lateral_reward * drift / (1 + drift)
+                if self.soft_contact_reward:
+                    speed = max(0, self._impact_speed - 0.8) / 0.5
+                    speed_error = speed**2
+                    self.contact_alignment_reward -= (
+                        3 * self.soft_contact_reward * speed_error / (1 + speed_error)
+                    )
             if not on:
                 self.first_off_after_contact = self.contact_time
         if (
@@ -179,6 +194,26 @@ class TerminalEnv(SettlingEnv):
                     reward -= interval_scale * near * 1.25 * error / (1 + error)
                 else:
                     reward -= interval_scale * near * min(2.0, error) * 0.45
+                if self.lateral_reward:
+                    drift = (state["lateral_m_s"] / 0.6) ** 2
+                    reward -= interval_scale * near * self.lateral_reward * drift / (1 + drift)
+                if self.soft_contact_reward:
+                    limit = sqrt(0.75**2 + 2.5 * max(0, state["height_m"]))
+                    speed = max(0, state["descent_m_s"] - limit) / 0.5
+                    speed_error = speed**2
+                    reward -= (
+                        interval_scale * near * self.soft_contact_reward * speed_error / (1 + speed_error)
+                    )
+            if self.support_reward and self.contact_time is not None and not terminated:
+                state = self.geometry()
+                error = (
+                    (state["tilt_deg"] / 8) ** 2
+                    + (state["spin_rad_s"] / 0.15) ** 2
+                    + (state["lateral_m_s"] / 0.5) ** 2
+                    + (state["descent_m_s"] / 0.5) ** 2
+                )
+                missing_support = 1 - np.count_nonzero(self._contacts) / len(self._contacts)
+                reward -= interval_scale * self.support_reward * (missing_support + error / (1 + error))
             if info["outcome"] == "landed":
                 reward += 15 * max(0, 1 - info["distance_to_center_m"] / 7.5)
                 reward += 8 * int(not self.engine_on)

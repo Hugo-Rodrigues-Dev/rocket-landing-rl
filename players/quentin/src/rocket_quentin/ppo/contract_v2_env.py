@@ -41,8 +41,10 @@ class ContractV2TerminalEnv(TerminalEnv):
     rcs_phase = 2
     initial_fuel_kg = 50.0
 
-    def __init__(self, phase, *, suspension=False, **kwargs):
+    def __init__(self, phase, *, suspension=False, use_rcs=True, **kwargs):
         self.suspension = suspension
+        if not use_rcs:
+            self.rcs_phase = 5
         super().__init__(phase, **kwargs)
         if self._waves is not None:
             tilt = radians(V2_WAVE_TILT_DEG)

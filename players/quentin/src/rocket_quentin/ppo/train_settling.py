@@ -16,6 +16,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 from rocket_common.tracking import RunInfo, start_trackers
 from rocket_mathis.networks import OBS_GROUPS, group_indices
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS, evaluate_policy
+from rocket_quentin.ppo.contract_v2_env import ContractV2TerminalEnv
 from rocket_quentin.ppo.settling_env import BASE_OBSERVATIONS, GAMMA, SettlingEnv
 from rocket_quentin.ppo.settling_policy import SettlingEncoder, warm_start
 from rocket_quentin.ppo.terminal_env import TerminalEnv
@@ -96,11 +97,13 @@ class SelectCheckpoint(BaseCallback):
         probe_episodes=20,
         handover=4.0,
         eval_batch_size=EVALUATION_BATCH_SIZE,
+        contract_v2=False,
     ):
         self.terminal = terminal
         self.approach = approach
         self.handover = handover
         self.eval_batch_size = eval_batch_size
+        self.contract_v2 = contract_v2
         self.probe_seeds = range(DEV_SEEDS.start, DEV_SEEDS.start + probe_episodes)
         super().__init__()
         self.phase, self.interval, self.out, self.trackers = phase, interval, out, trackers
@@ -179,6 +182,8 @@ class SelectCheckpoint(BaseCallback):
                 approach=self.approach,
                 handover=self.handover,
                 batch_size=self.eval_batch_size,
+                contract_v2=self.contract_v2,
+                physics="suspended" if self.contract_v2 else "reference",
             )
             metrics = summarise(rows)
         distance = metrics["precision_median_m"]
@@ -211,6 +216,10 @@ def monitored_env(
     control_hz=10,
     mathis_landing=False,
     restart_cost=0.0,
+    lateral_reward=0.0,
+    support_reward=0.0,
+    soft_contact_reward=0.0,
+    contract_v2=False,
 ):
     torch.set_num_threads(1)
     kwargs = {
@@ -221,8 +230,12 @@ def monitored_env(
     }
     if terminal is None:
         return Monitor(SettlingEnv(phase, shaping=True, **kwargs))
+    terminal_env = TerminalEnv
+    if contract_v2:
+        # Comme lors de la campagne initiale, les sorties RCS sont ajoutées au transfert en phase 4.
+        terminal_env = functools.partial(ContractV2TerminalEnv, suspension=True, use_rcs=phase == 4)
     return Monitor(
-        TerminalEnv(
+        terminal_env(
             phase,
             auto_cut=terminal,
             terminal_reward=True,
@@ -231,6 +244,9 @@ def monitored_env(
             control_hz=control_hz,
             mathis_landing=mathis_landing,
             restart_cost=restart_cost,
+            lateral_reward=lateral_reward,
+            support_reward=support_reward,
+            soft_contact_reward=soft_contact_reward,
             **kwargs,
         )
     )
@@ -253,7 +269,9 @@ def train(args):
     centered = args.centered_throttle or (not args.scratch and getattr(source, "centered_throttle", False))
     approach = PPO.load(args.approach, device="cpu") if args.approach else None
     if args.bank:
-        starts = load_bank(args.bank, args.phase, args.bank_height, control_hz)
+        starts = load_bank(
+            args.bank, args.phase, args.bank_height, control_hz, contract_v2=args.contract_v2_suspension,
+        )
     else:
         starts = collect_starts(
             source, args.phase, range(3000 + 64 * args.seed, 3048 + 64 * args.seed), deck_frame
@@ -285,7 +303,11 @@ def train(args):
             "bank_heights": args.bank_height,
             "terminal_hz": control_hz,
             "landing_rules": args.landing_rules if args.bank else None,
+            "simulator_protocol": "contract-v2" if args.contract_v2_suspension else "pre-contract-v2",
             "restart_cost": args.restart_cost,
+            "lateral_reward": args.lateral_reward,
+            "support_reward": args.support_reward,
+            "soft_contact_reward": args.soft_contact_reward,
             "handover_height_m": args.handover_height if args.approach else None,
             "motor": args.motor if args.bank else None,
             "measured_reward": args.measured_reward,
@@ -309,7 +331,11 @@ def train(args):
         RunInfo(
             name=args.out.name,
             run_dir=args.out.resolve(),
-            params={"phase": args.phase, "seed": args.seed, "steps": args.steps, **settings},
+            params={
+                "phase": args.phase, "seed": args.seed, "steps": args.steps, **settings,
+                "simulator_protocol": "contract-v2" if args.contract_v2_suspension else "pre-contract-v2",
+                "physics": "suspended" if args.contract_v2_suspension else "reference",
+            },
             group="quentin",
             tags=[f"phase{args.phase}", "ppo", "grouped", "stabilisation"],
         ),
@@ -331,6 +357,10 @@ def train(args):
             control_hz,
             mathis_landing,
             args.restart_cost,
+            args.lateral_reward,
+            args.support_reward,
+            args.soft_contact_reward,
+            contract_v2=args.contract_v2_suspension,
         )
         vectorizer = SubprocVecEnv if args.envs > 1 else DummyVecEnv
         vector_env = vectorizer([factory] * args.envs)
@@ -362,6 +392,8 @@ def train(args):
             model.terminal_handover = args.handover_height
             model.terminal_hz = control_hz
             model.mathis_landing = mathis_landing
+            if args.contract_v2_suspension and args.phase == 4 and args.approach is not None:
+                model.terminal_approach_checkpoint = args.approach.read_bytes()
         model.set_logger(
             Logger(
                 folder=None,
@@ -383,6 +415,7 @@ def train(args):
             args.probe_episodes,
             args.handover_height,
             args.eval_batch_size,
+            contract_v2=args.contract_v2_suspension,
         )
         model.learn(args.steps, callback=select)
         model.save(args.out / "final.zip")
@@ -411,9 +444,13 @@ def main():
     learning.add_argument("--learning-rate", type=float, default=8e-5)
     learning.add_argument("--approach-share", type=float, default=0.8)
     learning.add_argument("--bank", type=Path)
+    learning.add_argument("--contract-v2-suspension", action="store_true")
     learning.add_argument("--terminal-hz", type=int, choices=(10, 20))
     learning.add_argument("--landing-rules", choices=("contract", "mathis"), default="contract")
     learning.add_argument("--restart-cost", type=float, default=0.0)
+    learning.add_argument("--lateral-reward", type=float, default=0.0)
+    learning.add_argument("--support-reward", type=float, default=0.0)
+    learning.add_argument("--soft-contact-reward", type=float, default=0.0)
     learning.add_argument("--bank-height", type=float, action="append", default=[])
     learning.add_argument("--handover-height", type=float, default=4.0)
     learning.add_argument("--scratch", action="store_true")
@@ -443,6 +480,9 @@ def main():
     if args.command == "train":
         if args.device == "cuda" and not torch.cuda.is_available():
             parser.error("CUDA est indisponible pour l'entraînement PPO.")
+        contact_weights = (args.lateral_reward, args.support_reward, args.soft_contact_reward)
+        if args.contract_v2_suspension and (args.bank is None or args.landing_rules != "contract"):
+            parser.error("Le contrat v2 exige une banque dédiée et quatre contacts effectifs.")
         if (
             args.envs < 1
             or args.steps < 1
@@ -458,6 +498,8 @@ def main():
             or not np.isfinite(args.restart_cost)
             or args.restart_cost < 0
             or (args.restart_cost > 0 and (args.bank is None or args.motor != "free"))
+            or any(not np.isfinite(weight) or weight < 0 for weight in contact_weights)
+            or (args.bank is None and any(contact_weights))
             or (args.scratch and (args.approach is None or args.warmup))
             or not np.isfinite(args.handover_height)
             or args.handover_height <= 0

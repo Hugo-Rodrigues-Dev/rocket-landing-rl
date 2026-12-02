@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from functools import partial
 from pathlib import Path
 
 import torch
@@ -20,7 +21,11 @@ from rocket_quentin.ppo.grouped_env import GroupedEnv
 from rocket_quentin.ppo.grouped_evaluation import evaluate
 from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
 
-SCENES = {"quentin": GroupedEnv, "mathis": RocketLandingEnv}
+SCENES = {
+    "quentin": GroupedEnv,
+    "mathis": RocketLandingEnv,
+    "quentin-v2-suspended": partial(GroupedEnv, suspension=True),
+}
 CHECKPOINT_INTERVAL = 25_000
 
 
@@ -38,10 +43,14 @@ def train(args):
     args.out.mkdir(parents=True)
     config = EnvConfig(phase=0)
     scene = SCENES[args.scene]
+    protocol = "contract-v2" if args.scene == "quentin-v2-suspended" else "pre-contract-v2"
     info = RunInfo(
         name=args.out.name,
         run_dir=args.out.resolve(),
-        params={"phase": 0, "steps": args.steps, "seed": args.seed, "n_envs": args.envs, "scene": args.scene},
+        params={
+            "phase": 0, "steps": args.steps, "seed": args.seed, "n_envs": args.envs, "scene": args.scene,
+            "simulator_protocol": protocol,
+        },
         group="quentin",
         tags=["phase0", "ppo", "grouped", args.scene],
     )

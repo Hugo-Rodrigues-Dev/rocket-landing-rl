@@ -240,13 +240,16 @@ def entry_quantiles(rows, heights=HEIGHTS):
     return result
 
 
-def save_bank(path, snapshots, rows, control_hz=10):
+def save_bank(path, snapshots, rows, control_hz=10, *, contract_v2=False):
+    if not snapshots:
+        raise ValueError("Aucun vol n’a atteint une hauteur collectée avant son premier contact.")
     outcomes = {row["seed"]: row["outcome"] == "landed" for row in rows}
     seed, height, states = zip(*snapshots, strict=True)
     np.savez_compressed(
         path,
         seeds=seed,
         control_hz=control_hz,
+        contract_v2=contract_v2,
         heights=height,
         success=[outcomes[s] for s in seed],
         simulation=[s.simulation for s in states],
@@ -261,10 +264,12 @@ def save_bank(path, snapshots, rows, control_hz=10):
     )
 
 
-def load_bank(path, phase, selected_heights=(), control_hz=10):
+def load_bank(path, phase, selected_heights=(), control_hz=10, *, contract_v2=False):
     with np.load(path, allow_pickle=False) as data:
         if int(data.get("control_hz", 10)) != control_hz:
             raise ValueError("La banque a été collectée à une autre fréquence.")
+        if bool(data.get("contract_v2", False)) != contract_v2:
+            raise ValueError("La banque n’a pas été collectée avec la même physique.")
         seeds, heights, success = (data[k] for k in ("seeds", "heights", "success"))
         if np.any((10000 <= seeds) & (seeds < 10100)):
             raise ValueError("Le lot contient des graines du contrat.")
@@ -298,9 +303,13 @@ def load_bank(path, phase, selected_heights=(), control_hz=10):
 
 
 def profile_worker(job):
-    path, seeds, phase, heights, control_hz, dwell_height = job
+    path, seeds, phase, heights, control_hz, dwell_height, contract_v2 = job
     torch.set_num_threads(_TORCH_THREADS)
     model = PPO.load(path, device="cpu")
+    options = {
+        "control_hz": control_hz, "dwell_height": dwell_height, "contract_v2": contract_v2,
+        "physics": "suspended" if contract_v2 else "reference",
+    }
     automatic, snapshots = flights(
         model,
         seeds,
@@ -308,10 +317,9 @@ def profile_worker(job):
         True,
         collect=True,
         heights=heights,
-        control_hz=control_hz,
-        dwell_height=dwell_height,
+        **options,
     )
-    free, _ = flights(model, seeds, phase, False, control_hz=control_hz, dwell_height=dwell_height)
+    free, _ = flights(model, seeds, phase, False, **options)
     return automatic, free, snapshots
 
 
@@ -327,7 +335,8 @@ def profile(args):
     args.out.mkdir(parents=True, exist_ok=False)
     heights = tuple(sorted(set((*HEIGHTS, *args.extra_height)), reverse=True))
     jobs = [
-        (args.checkpoint, seeds[i :: args.jobs], args.phase, heights, args.hz, args.dwell_height)
+        (args.checkpoint, seeds[i :: args.jobs], args.phase, heights, args.hz, args.dwell_height,
+         args.contract_v2_suspension)
         for i in range(args.jobs)
     ]
     automatic, free, snapshots = [], [], []
@@ -341,7 +350,7 @@ def profile(args):
     free.sort(key=lambda row: row["seed"])
     snapshots.sort(key=lambda state: (state[0], -state[1]))
     write_json(args.out / "flights.json", {"auto": automatic, "free": free})
-    save_bank(args.out / "bank.npz", snapshots, automatic, args.hz)
+    save_bank(args.out / "bank.npz", snapshots, automatic, args.hz, contract_v2=args.contract_v2_suspension)
     paired_outcomes = Counter(
         (left["outcome"] == "landed", right["outcome"] == "landed")
         for left, right in zip(automatic, free, strict=True)
@@ -354,6 +363,7 @@ def profile(args):
         "free": summarise(free),
         "entries": entry_quantiles(automatic, heights),
         "bank_size": len(snapshots),
+        "simulator_protocol": "contract-v2" if args.contract_v2_suspension else "pre-contract-v2",
         "paired_landings": {
             "both": paired_outcomes[(True, True)],
             "auto_only": paired_outcomes[(True, False)],
@@ -390,6 +400,7 @@ def main():
     profiling.add_argument("--extra-height", type=float, action="append", default=[])
     profiling.add_argument("--dwell-height", type=float)
     profiling.add_argument("--out", type=Path, required=True)
+    profiling.add_argument("--contract-v2-suspension", action="store_true")
     add_wandb_argument(profiling)
     testing = commands.add_parser("evaluate")
     testing.add_argument("checkpoint", type=Path)
@@ -421,7 +432,8 @@ def main():
             f"{args.checkpoint.stem}-terminal-profile-p{args.phase}", result,
             algorithm="ppo", mode=args.wandb,
             config={"checkpoint": str(args.checkpoint), "phase": args.phase, "seed_start": args.start,
-                    "seed_count": args.count, "hz": args.hz, "dwell_height_m": args.dwell_height},
+                    "seed_count": args.count, "hz": args.hz, "dwell_height_m": args.dwell_height,
+                    "simulator_protocol": result["simulator_protocol"]},
             out=args.out / "profile.json",
         )
         return

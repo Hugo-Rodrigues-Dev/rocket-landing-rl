@@ -21,6 +21,7 @@ from rocket_quentin.ppo.settling_policy import SettlingEncoder, warm_start
 from rocket_quentin.ppo.terminal_env import TerminalEnv
 from rocket_quentin.ppo.terminal_experiment import EVALUATION_BATCH_SIZE, flights, load_bank, summarise
 from rocket_quentin.ppo.train_grouped import write_result
+from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
 
 DEV_SEEDS = range(5100, 5120)
 HOLDOUT_SEEDS = range(5200, 5260)
@@ -313,7 +314,7 @@ def train(args):
             tags=[f"phase{args.phase}", "ppo", "grouped", "stabilisation"],
         ),
         args.out.parent,
-        wandb=args.wandb,
+        wandb=configure_wandb(args.wandb),
     )
     vector_env = None
     try:
@@ -385,7 +386,10 @@ def train(args):
         )
         model.learn(args.steps, callback=select)
         model.save(args.out / "final.zip")
-        write_result(select.probes, args.out / "development.json")
+        report_path = args.out / "development.json"
+        write_result(select.probes, report_path)
+        for tracker in trackers:
+            tracker.artifact(report_path.resolve())
     finally:
         if vector_env is not None:
             vector_env.close()
@@ -425,12 +429,13 @@ def main():
     learning.add_argument("--deck-frame", action="store_true")
     learning.add_argument("--warmup", type=int, default=65536)
     learning.add_argument("--log-std", type=float, default=-2.2)
-    learning.add_argument("--wandb", choices=("offline", "disabled"), default="offline")
+    add_wandb_argument(learning)
     testing = commands.add_parser("evaluate")
     testing.add_argument("checkpoint", type=Path)
     testing.add_argument("--phase", type=int, choices=THRESHOLDS, required=True)
     testing.add_argument("--split", choices=("development", "holdout", "contract"), default="development")
     testing.add_argument("--out", type=Path)
+    add_wandb_argument(testing)
     testing.add_argument("--deck-frame", action="store_true", default=None)
     testing.add_argument("--no-rcs", action="store_true")
     args = parser.parse_args()
@@ -474,14 +479,16 @@ def main():
         if hasattr(model, "terminal_auto_cut"):
             parser.error("Évalue ce checkpoint via rocket_quentin.ppo.terminal_experiment evaluate.")
         seeds = {"development": DEV_SEEDS, "holdout": HOLDOUT_SEEDS, "contract": CONTRACT_SEEDS}[args.split]
-        write_result(
-            {
-                "checkpoint": str(args.checkpoint),
-                "phase": args.phase,
-                "split": args.split,
-                **score(model, args.phase, seeds, rcs=not args.no_rcs, deck_frame=args.deck_frame),
-            },
-            args.out,
+        config = {
+            "checkpoint": str(args.checkpoint), "phase": args.phase, "split": args.split,
+            "rcs_enabled": args.phase == 4 and not args.no_rcs, "deck_frame": args.deck_frame,
+        }
+        metrics = score(model, args.phase, seeds, rcs=not args.no_rcs, deck_frame=args.deck_frame)
+        result = {**config, **metrics}
+        write_result(result, args.out)
+        track_evaluation(
+            f"{args.checkpoint.stem}-settling-p{args.phase}-{args.split}", result,
+            algorithm="ppo", mode=args.wandb, config=config, out=args.out,
         )
 
 

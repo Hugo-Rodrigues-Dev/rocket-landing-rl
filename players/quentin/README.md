@@ -6,9 +6,91 @@ La [méthodologie](METHODOLOGIE.md) explique les essais SAC et PPO, en commande 
 
 Les modèles PPO grouped livrés sont le [relais à 0,8 m pour la phase 3](models/ppo-terminal-p3-free.zip)
 (90 poses sur 100) et le [relais à 2 m avec RCS pour la phase 4](models/ppo-terminal-p4.zip)
-(90 poses sur 100). Le modèle à 2 m [valide les cinq phases du contrat](#relais-à-2-m-avec-rcs-sur-les-cinq-phases).
+(90 poses sur 100). Le modèle à 2 m franchit les seuils des [cinq phases du protocole utilisé lors de ces essais](#relais-à-2-m-avec-rcs-sur-les-cinq-phases).
 La [méthode et les commandes de reproduction](#reproduire-les-relais-ppo)
 détaillent l'entraînement et l'évaluation.
+
+## Suivi des expériences dans W&B
+
+Les commandes d’entraînement et d’évaluation de Quentin envoient les expériences
+dans le [projet d’équipe `rocket-landing-rl`](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl)
+sous le groupe `quentin`. Après `wandb login`, le mode par défaut `--wandb auto`
+utilise la connexion disponible. Sans identifiant, les runs restent en local pour
+une synchronisation ultérieure. Les évaluations publient les mesures et le rapport
+JSON. Le groupe, la phase et l’algorithme permettent de filtrer les expériences.
+`WANDB_ENTITY` permet de choisir une autre équipe.
+
+Utilise `--wandb offline` pour enregistrer localement ou `--wandb disabled` pour
+désactiver le suivi d’une commande. Pour envoyer un run enregistré hors ligne
+depuis la racine du dépôt, indique son dossier `offline-run-…` réel.
+
+```powershell
+uv run --no-sync wandb sync --entity quentin-bouchot-cpe-lyon-formation-continue --project rocket-landing-rl <dossier-offline-run>
+```
+
+Les rapports et journaux historiques sont réunis dans
+[l’archive W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/artifacts/experiment-reports/quentin-experiment-reports/v0).
+Le [run d’import](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/quhist-3cc267cd4df3)
+affiche les résultats du relais à 2 m sur les cinq phases et la comparaison de
+houle à ±3° et ±2,1°. Ces essais ont la configuration du simulateur de Quentin à
+leur date d’exécution. Le test à ±2,1° a uniquement modifié l’amplitude des vagues.
+La validation sous le nouveau contrat demande aussi le réservoir de 50 kg et le
+RCS dès la phase 2, entre autres.
+
+## Contrat v2 avec pieds amortis
+
+Les quatre vérins reprennent le montage de Mathis au commit `3348298`.
+Chaque pied coulisse verticalement dans le repère de la fusée sur 30 cm.
+Le ressort a une raideur de 35 kN/m et une précontrainte de 2 cm.
+L’amortissement vaut 6 kN·s/m. La masse totale à vide reste de 1 000 kg
+et la géométrie des pieds déployés conserve la hauteur d’origine.
+Le comparatif pieds rigides et amortis utilise le même intégrateur et le même pas de 5 ms.
+
+Le contrat v2 fixe le réservoir à 50 kg et active le RCS dès la phase 2.
+La houle combine un pilonnement de ±0,50 m et un roulis et tangage de ±2,1° par axe.
+Les issues sont vérifiées à chaque décision. La pose exige quatre contacts
+effectifs et les vitesses relatives du contrat. Un premier contact avant 30 s
+donne jusqu’à 2 s de stabilisation. Les poids sont gelés et les deux relais
+pilotent à 10 Hz. Le pilote d’approche commande le moteur et la tuyère.
+Au relais à 2 m, le spécialiste commande aussi le RCS quand la phase le permet.
+
+| Politique, pieds amortis | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
+|---|---:|---:|---:|---:|---:|
+| Relais à 2 m de référence | 100/100 | 100/100 | 100/100 | 98/100 | 97/100 |
+| Stabilisation, graine 0 | 100/100 | 100/100 | 100/100 | 96/100 | 96/100 |
+
+| Phase 4 | Poses rigides → amorties | Écart médian au centre | Vitesse verticale au contact | Carburant à la pose |
+|---|---:|---:|---:|---:|
+| Relais à 2 m de référence | 98 → 97 | 1,031 → 0,978 m | 1,221 → 1,223 m/s | 15,82 → 15,57 kg |
+| Stabilisation, graine 0 | 98 → 96 | 1,070 → 0,962 m | 1,303 → 1,335 m/s | 15,91 → 15,66 kg |
+
+En phase 4, les deux témoins rigides ont deux sorties de zone. Avec les pieds
+amortis, le relais de référence a trois sorties de zone et la stabilisation
+trois sorties de zone et un atterrissage dur. Les moyennes de carburant sont
+calculées sur les poses réussies. Les 12 rapports par graine et les graphiques
+sont disponibles dans le [projet W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl)
+en recherchant `contract-v2`. Les runs nommés `diagnostic-heave-0p35`
+documentent le premier réglage du pilonnement et sont exclus du tableau.
+
+Depuis la racine du dépôt, ces commandes rejouent les deux relais sur les graines
+10000 à 10099. Utiliser `--physics reference` pour le témoin rigide.
+
+```powershell
+$runs = 'players/quentin/runs/grouped/terminal-landing'
+$models = @{
+    reference = 'players/quentin/models/ppo-terminal-p4.zip'
+    stabilisation = "$runs/overnight-20261202/ppo-terminal-p4-support-s0.zip"
+}
+$out = "$runs/contract-v2-reproduction"
+New-Item -ItemType Directory -Force $out | Out-Null
+foreach ($model in $models.Keys) {
+    foreach ($phase in 0..4) {
+        uv run --locked python -m rocket_quentin.ppo.terminal_experiment evaluate $models[$model] `
+            --phase $phase --contract-version v2 --physics suspended --split contract --batch-size 20 `
+            --out "$out/$model-p$phase-suspended.json"
+    }
+}
+```
 
 ## Comparatif des agents résiduels
 

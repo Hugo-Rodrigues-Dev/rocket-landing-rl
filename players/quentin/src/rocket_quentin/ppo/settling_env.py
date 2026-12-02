@@ -63,7 +63,11 @@ class SettlingEnv(RocketLandingEnv):
         axes = np.empty(9)
         mujoco.mju_quat2Mat(axes, self.model.geom_quat[leg])
         radius, half = self.model.geom_size[leg, :2]
-        self.base_depth = -self.model.geom_pos[leg, 2] + abs(axes[8]) * half + radius
+        leg_z = self.model.geom_pos[leg, 2]
+        if self.model.geom_bodyid[leg] != self._rocket.id:
+            mujoco.mj_kinematics(self.model, self.data)
+            leg_z = self.data.geom_xpos[leg, 2] - self._rocket.xpos[2]
+        self.base_depth = -leg_z + abs(axes[8]) * half + radius
         self._leg_sizes = self.model.geom_size[self._legs, :2].T.copy()
         self._state_size = mujoco.mj_stateSize(self.model, MUJOCO_STATE)
 

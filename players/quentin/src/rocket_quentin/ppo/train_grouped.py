@@ -18,6 +18,7 @@ from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.train import CurriculumCallback, make_model
 from rocket_quentin.ppo.grouped_env import GroupedEnv
 from rocket_quentin.ppo.grouped_evaluation import evaluate
+from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
 
 SCENES = {"quentin": GroupedEnv, "mathis": RocketLandingEnv}
 CHECKPOINT_INTERVAL = 25_000
@@ -44,7 +45,7 @@ def train(args):
         group="quentin",
         tags=["phase0", "ppo", "grouped", args.scene],
     )
-    trackers = start_trackers(["wandb"], info, args.out.parent, wandb=args.wandb)
+    trackers = start_trackers(["wandb"], info, args.out.parent, wandb=configure_wandb(args.wandb))
     train_env = None
     eval_env = None
 
@@ -77,13 +78,14 @@ def train(args):
             "evaluated_steps": best.num_timesteps, "checkpoint": selected.name, **score(best, scene),
         }
         write_result(result, args.out / "evaluation.json")
+        metrics = {
+            f"{phase}/{key}": value
+            for phase in ("phase0", "phase1")
+            for key, value in result[phase].items()
+            if key != "outcomes"
+        }
         for tracker in trackers:
-            tracker.summary({
-                f"{phase}/{key}": value
-                for phase in ("phase0", "phase1")
-                for key, value in result[phase].items()
-                if key != "outcomes"
-            })
+            tracker.writer().write(metrics, {}, step=model.num_timesteps)
             tracker.artifact(args.out / "evaluation.json")
     finally:
         if train_env is not None:
@@ -110,11 +112,12 @@ def main():
     training.add_argument("--seed", type=int, default=0)
     training.add_argument("--steps", type=int, default=1_500_000)
     training.add_argument("--envs", type=int, default=4)
-    training.add_argument("--wandb", choices=("offline", "disabled"), default="offline")
+    add_wandb_argument(training)
     testing = commands.add_parser("evaluate")
     testing.add_argument("model", type=Path)
     testing.add_argument("--scene", choices=SCENES, default="quentin")
     testing.add_argument("--out", type=Path)
+    add_wandb_argument(testing)
     args = parser.parse_args()
     torch.set_num_threads(1)
     if args.command == "train":
@@ -125,10 +128,15 @@ def main():
         train(args)
     else:
         model = PPO.load(args.model, device="cpu")
-        write_result({
+        result = {
             "scene": args.scene, "seed": model.seed, "evaluated_steps": model.num_timesteps,
             **score(model, SCENES[args.scene]),
-        }, args.out)
+        }
+        write_result(result, args.out)
+        track_evaluation(
+            f"{args.model.stem}-grouped-evaluation", result, algorithm="ppo", mode=args.wandb,
+            config={"model": str(args.model), "scene": args.scene, "phases": [0, 1]}, out=args.out,
+        )
 
 
 if __name__ == "__main__":

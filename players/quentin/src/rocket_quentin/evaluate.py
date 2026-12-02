@@ -21,6 +21,7 @@ from rocket_quentin.common.evaluation import (
 from rocket_quentin.common.evaluation import (
     DEVELOPMENT_SEEDS as DEVELOPMENT_SEEDS,
 )
+from rocket_quentin.tracking import add_wandb_argument, track_evaluation
 
 
 def main() -> None:
@@ -53,6 +54,7 @@ def main() -> None:
     parser.add_argument(
         "--altitude-only", action="store_true", help="fait varier seulement la hauteur de départ"
     )
+    add_wandb_argument(parser)
     args = parser.parse_args()
     if args.development_level is not None and not 0 <= args.development_level <= 1:
         parser.error("--development-level doit être compris entre 0 et 1.")
@@ -80,6 +82,16 @@ def main() -> None:
             }
         return evaluate_policy(policy, CONTRACT_SEEDS, **options)
 
+    def finish(result, algorithm, model=None):
+        print(dumps(result, indent=2))
+        split = "development" if args.development or args.development_level is not None else "contract"
+        track_evaluation(
+            f"{algorithm}-p{args.phase}-{split}", result, algorithm=algorithm, mode=args.wandb,
+            config={"phase": args.phase, "split": split, "model": model, "altitude_only": args.altitude_only,
+                    "difficulty": args.development_level, "pulse_throttle": args.pulse_throttle,
+                    "wave_approach": args.wave_approach},
+        )
+
     if args.run_dir is None and args.model is None:
         from rocket_quentin.pilot.pilot_lateral import lateral_action
         from rocket_quentin.pilot.pulse_throttle import PulseThrottle
@@ -97,7 +109,7 @@ def main() -> None:
             result = report(policy, policy.reset)
         else:
             result = report(policy)
-        print(dumps(result, indent=2))
+        finish(result, "pilot")
         return
 
     torch.set_num_threads(1)
@@ -129,7 +141,7 @@ def main() -> None:
             )
         else:
             result = report(policy)
-        print(dumps(result, indent=2))
+        finish(result, args.algorithm, str(model_path))
     finally:
         normalizer.close()
 

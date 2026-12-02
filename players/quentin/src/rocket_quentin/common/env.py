@@ -8,7 +8,7 @@ import mujoco
 import numpy as np
 
 from rocket_quentin.common.barge import BargeMotion
-from rocket_quentin.common.fuel import FuelSystem
+from rocket_quentin.common.fuel import INITIAL_FUEL_KG, FuelSystem
 from rocket_quentin.common.thrust import MAX_GIMBAL_DEG, MAX_THRUST_N, apply_thrust
 from rocket_quentin.common.wind import RCS_TORQUE_LIMITS, Wind, drag_force
 
@@ -37,6 +37,8 @@ class RocketLandingEnv(gym.Env):
 
     easy_start = EASY_START
     curriculum_power = CURRICULUM_POWER
+    rcs_phase = 4
+    initial_fuel_kg = INITIAL_FUEL_KG
 
     def __init__(
         self, start_difficulty: float = 1.0, *, altitude_only: bool = False,
@@ -53,12 +55,13 @@ class RocketLandingEnv(gym.Env):
         self.data = mujoco.MjData(self.model)
         self._barge = BargeMotion(self.model, self.data, waves=phase >= 3) if phase >= 1 else None
         self._waves = self._barge.waves if self._barge is not None else None
-        self._fuel = FuelSystem(self.model) if phase >= 2 else None
+        self._fuel = FuelSystem(self.model, self.initial_fuel_kg) if phase >= 2 else None
+        self.rcs_enabled = phase >= self.rcs_phase
         self.phase = phase
         self._wind = None
         self._rcs = np.zeros(3)
         self.thrust_force = np.zeros(3)
-        self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(ACTION_SIZES[phase],), dtype=np.float32)
+        self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(6 if self.rcs_enabled else 3,), dtype=np.float32)
         self.observation_space = gym.spaces.Box(
             -np.inf, np.inf, shape=(OBSERVATION_SIZES[phase],), dtype=np.float32
         )
@@ -104,7 +107,8 @@ class RocketLandingEnv(gym.Env):
         self._contacts.fill(False)
         self._needs_reset = False
 
-        if options and options.get("vertical_demo"):
+        vertical_demo = options and options.get("vertical_demo")
+        if vertical_demo:
             self._joint.qpos[:3] = 0
             self._joint.qpos[:2] = options.get("initial_position_xy", (0.0, 0.0))
             pitch = radians(options.get("initial_pitch_deg", 0.0))
@@ -119,9 +123,10 @@ class RocketLandingEnv(gym.Env):
         if self.phase == 4:
             # Le vent possède son propre flux aléatoire, sans déplacer les tirages de la barge.
             self._wind = Wind(self.np_random.spawn(1)[0])
-            self._rcs.fill(0)
+        self._rcs.fill(0)
         mujoco.mj_kinematics(self.model, self.data)
-        self._joint.qpos[2] += altitude - self._altitude()
+        if altitude is not None:
+            self._joint.qpos[2] += altitude - self._altitude()
         mujoco.mj_forward(self.model, self.data)
         info = {"outcome": None}
         if self._fuel is not None:
@@ -178,11 +183,11 @@ class RocketLandingEnv(gym.Env):
         action = np.asarray(action, dtype=np.float64)
         if action.shape != self.action_space.shape or not np.isfinite(action).all():
             raise ValueError(
-                f"Une action de phase {self.phase} doit contenir {ACTION_SIZES[self.phase]} nombres finis."
+                f"Une action de phase {self.phase} doit contenir {self.action_space.shape[0]} nombres finis."
             )
         action = np.clip(action, -1, 1)
         throttle, tilt_x, tilt_y = action[:3]
-        if self._wind is not None:
+        if self.rcs_enabled:
             self._rcs[:] = action[3:] * RCS_TORQUE_LIMITS
         thrust = (throttle + 1) * MAX_THRUST_N / 2
         self._decisions += 1
@@ -196,6 +201,7 @@ class RocketLandingEnv(gym.Env):
         if self._wind is not None:
             self._wind.advance(self.decision_interval)
 
+        outcome = self._decision_outcome(outcome)
         terminated = outcome is not None
         truncated = not terminated and self._decisions >= self._max_decisions
         self._needs_reset = terminated or truncated
@@ -243,6 +249,7 @@ class RocketLandingEnv(gym.Env):
         self.thrust_force[:] = wrench[:3]
         if self._wind is not None:
             wrench[:3] += drag_force(self._joint.qvel[:3] - self._wind.velocity)
+        if self.rcs_enabled:
             wrench[3:] += self._rocket.xmat.reshape(3, 3) @ self._rcs
 
     def _advance(self, thrust: float, tilt_x: float, tilt_y: float):
@@ -254,6 +261,9 @@ class RocketLandingEnv(gym.Env):
         # Relit les contacts à la position atteinte, avant le prochain pas de physique.
         mujoco.mj_forward(self.model, self.data)
         return self._check_outcome()
+
+    def _decision_outcome(self, outcome):
+        return outcome
 
     def _sample_disk(self, radius):
         direction = self.np_random.uniform(0, tau)

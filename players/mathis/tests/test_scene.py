@@ -51,7 +51,7 @@ def test_rocket_settles_on_its_four_feet(sim):
     model, data = sim
     run_until(model, data, 3.0)
     assert contact_pairs(model, data) == {frozenset((foot, "pont")) for foot in FEET}
-    assert data.qpos[2] == pytest.approx(REST_Z, abs=0.02)  # ne s'enfonce pas
+    assert REST_Z - 0.06 < data.qpos[2] < REST_Z - 0.005  # les amortisseurs se compriment de quelques cm
     assert np.linalg.norm(data.qvel) < 1e-3  # immobile
     assert tilt_deg(model, data) < 0.1
 
@@ -63,7 +63,7 @@ def test_tilted_landing_recovers(sim):
     data.qvel[[0, 2]] = [1.0, -1.5]
     run_until(model, data, 5.0)
     assert contact_pairs(model, data) == {frozenset((foot, "pont")) for foot in FEET}
-    assert tilt_deg(model, data) < 0.1
+    assert tilt_deg(model, data) < 0.5  # amortisseurs inégalement comprimés (frottement des pieds)
 
 
 def test_descent_keyframe_is_contract_like():
@@ -76,3 +76,25 @@ def test_descent_keyframe_is_contract_like():
     assert np.linalg.norm(data.qpos[:2]) <= 30
     assert -15 <= data.qvel[2] <= -5
     assert tilt_deg(model, data) <= 10
+
+
+def test_damped_legs_absorb_a_hard_touchdown():
+    """Lâchée droite à 2 m/s sur le pont : les jambes se compriment sans toucher la butée, et la
+    fusée ne rebondit pas (amortisseurs), puis se stabilise posée."""
+    model = load_model()
+    data = mujoco.MjData(model)
+    data.qpos[2] = REST_Z + 0.05
+    data.qvel[2] = -2.0
+    mujoco.mj_forward(model, data)
+    legs = [model.jnt_qposadr[model.joint(f"amortisseur_{i}").id] for i in range(1, 5)]
+    lowest, heights = 0.0, []
+    while data.time < 3.0:
+        mujoco.mj_step(model, data)
+        lowest = min(lowest, data.qpos[legs].min())
+        heights.append(data.qpos[2])
+    assert -0.3 < lowest < -0.06  # vraie course (9 cm à 2 m/s), sans aller en butée
+    touch = int(np.argmin(heights))
+    assert (
+        max(heights[touch:]) < heights[-1] + 0.005
+    )  # remonte à l'équilibre sans le dépasser : pas de rebond
+    assert abs(data.qvel[2]) < 0.01 and np.abs(data.qvel[3:6]).max() < 0.01  # stabilisée

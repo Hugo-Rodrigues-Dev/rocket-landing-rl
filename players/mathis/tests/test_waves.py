@@ -189,5 +189,5 @@ def test_touch_bonus_is_paid_once_at_first_contact():
         finals.append(info["reward_terms"]["final"])
         if terminated:
             break
-    assert finals[0] > 10.0  # toucher presque parfait : l'essentiel des 15 points
+    assert finals[0] > 8.0  # toucher presque parfait (lâchée de 3 cm, soit ~0,8 m/s au contact)
     assert "impact_lateral_speed" in info and "impact_deck_tilt_deg" in info

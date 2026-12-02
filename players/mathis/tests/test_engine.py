@@ -25,6 +25,20 @@ def fly(model, data, engine, seconds, thrust, gimbal):
         mujoco.mj_step(model, data)
 
 
+def rotational_inertia(model, data):
+    """Inertie de la fusée entière (jambes comprises) autour de ses axes passant par son centre de
+    masse. L'articulation libre tourne autour de l'origine du corps : on retire le terme de
+    transport M·d² (fusée droite, centre de masse sur l'axe, sous l'origine)."""
+    full = np.zeros((model.nv, model.nv))
+    mujoco.mj_fullM(model, data, full)
+    body = model.body("fusee").id
+    d = data.subtree_com[body] - data.xpos[body]
+    total = model.body_subtreemass[body]
+    return np.diag(full)[3:6] - total * np.array(
+        [d[1] ** 2 + d[2] ** 2, d[0] ** 2 + d[2] ** 2, d[0] ** 2 + d[1] ** 2]
+    )
+
+
 def mass(model):
     return model.body_subtreemass[model.body("fusee").id]
 
@@ -56,8 +70,9 @@ def test_gimbal_torque_sign_and_magnitude(sim, axis):
     fly(model, data, engine, 0.2, thrust, gimbal)
 
     body = model.body("fusee").id
-    lever = model.site_pos[model.site("moteur").id][2] - model.body_ipos[body][2]  # < 0 : sous le CdM
-    expected = thrust * np.sin(GIMBAL_MAX) * lever / model.body_inertia[body][axis]
+    # fusée entière (corps et jambes) : centre de masse et inertie vus par l'articulation libre
+    lever = model.site_pos[model.site("moteur").id][2] - (data.subtree_com[body][2] - data.xpos[body][2])
+    expected = thrust * np.sin(GIMBAL_MAX) * lever / rotational_inertia(model, data)[axis]
     omega = data.qvel[3:]  # vitesse angulaire, repère de la fusée
     assert omega[axis] < 0
     assert omega[axis] / data.time == pytest.approx(expected, rel=1e-3)
@@ -76,7 +91,7 @@ def test_rcs_give_a_pure_torque_in_the_rocket_frame(sim):
     """Moteur éteint, RCS en tangage : la fusée tourne autour de son axe x, sans être poussée."""
     model, data, engine = sim
     body = model.body("fusee").id
-    inertia = model.body_inertia[body][0]
+    inertia = rotational_inertia(model, data)[0]
     com0 = data.subtree_com[body].copy()
     engine.command(0.0, [0, 0], rcs_torque=[1000.0, 0.0, 0.0])
     engine.push(data)

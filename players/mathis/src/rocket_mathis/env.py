@@ -138,7 +138,8 @@ class RocketLandingEnv(MujocoEnv):
         self._deck = m.geom("pont").id
         self._sea = m.geom("mer").id
         self._feet = np.array([m.geom(name).id for name in FEET])
-        rocket_geoms = np.flatnonzero((m.geom_bodyid == self._body) & (m.geom_contype > 0))
+        # géométries de contact de la fusée et de ses jambes (les vérins sont des corps enfants)
+        rocket_geoms = np.flatnonzero((m.body_rootid[m.geom_bodyid] == self._body) & (m.geom_contype > 0))
         self._hull = np.setdiff1d(rocket_geoms, self._feet)  # tout sauf les pieds
         self._foot_of = {int(g): i for i, g in enumerate(self._feet)}  # géométrie → numéro du pied
         self._hull_set = {int(g) for g in self._hull}
@@ -161,8 +162,10 @@ class RocketLandingEnv(MujocoEnv):
         self._roll_joint, self._pitch_joint = m.joint("barge_roulis").id, m.joint("barge_tangage").id
         # Rayon de la fusée autour de son origine, géométries de contact comprises : en dessous de
         # cette distance du pont, un contact devient possible pendant la décision.
-        reach = np.linalg.norm(m.geom_pos[rocket_geoms], axis=1) + m.geom_rbound[rocket_geoms]
-        self._reach = float(reach.max())
+        rest = mujoco.MjData(m)  # jambes déployées, fusée droite à l'origine : positions dans son repère
+        mujoco.mj_forward(m, rest)
+        offsets = rest.geom_xpos[rocket_geoms] - rest.xpos[self._body]
+        self._reach = float((np.linalg.norm(offsets, axis=1) + m.geom_rbound[rocket_geoms]).max())
         self._max_steps = round(self.config.max_time / self.config.control_dt)
         self._buf = np.zeros((3, 3))  # tampons de _relative_velocity
         self._dry_mass = float(m.body_mass[self._body])

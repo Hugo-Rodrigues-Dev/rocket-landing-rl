@@ -94,7 +94,7 @@ def test_fast_touchdown_is_hard_landing(env):
 def test_free_fall_from_start_fails(env):
     env.reset(seed=1)
     _, terminated, _, info = run(env, OFF)
-    assert terminated and info["outcome"] in {"crash", "hard_landing"}
+    assert terminated and info["outcome"] in {"crash", "hard_landing", "water"}  # chute libre : jamais posée
 
 
 def test_missing_the_deck_is_water(env):

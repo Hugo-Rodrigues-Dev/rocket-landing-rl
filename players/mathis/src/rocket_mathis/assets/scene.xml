@@ -77,15 +77,46 @@
       <geom name="tuyere" class="deco" type="cylinder" size="0.3 0.15" pos="0 0 -5.55" material="metal"/>
       <geom name="flamme" class="deco" type="capsule" size="0.25 0.5" pos="0 0 -6.45" material="flamme" rgba="1 0.55 0.12 0"/>
 
-      <!-- 4 jambes : un bras et un pied. Seuls les pieds ont le droit de toucher le pont. -->
-      <geom name="jambe_1" type="capsule" fromto=" 0.35 0 -3.8  2.1 0 -5.9" size="0.08" mass="20" material="noir"/>
-      <geom name="jambe_2" type="capsule" fromto="0  0.35 -3.8  0  2.1 -5.9" size="0.08" mass="20" material="noir"/>
-      <geom name="jambe_3" type="capsule" fromto="-0.35 0 -3.8 -2.1 0 -5.9" size="0.08" mass="20" material="noir"/>
-      <geom name="jambe_4" type="capsule" fromto="0 -0.35 -3.8  0 -2.1 -5.9" size="0.08" mass="20" material="noir"/>
-      <geom name="pied_1" type="sphere" size="0.2" pos=" 2.1 0 -5.9" mass="5" material="metal"/>
-      <geom name="pied_2" type="sphere" size="0.2" pos="0  2.1 -5.9" mass="5" material="metal"/>
-      <geom name="pied_3" type="sphere" size="0.2" pos="-2.1 0 -5.9" mass="5" material="metal"/>
-      <geom name="pied_4" type="sphere" size="0.2" pos="0 -2.1 -5.9" mass="5" material="metal"/>
+      <!--
+        4 jambes amorties (étape 11). Chaque jambe : un bras fixe jusqu'au-dessus du pied, puis un
+        amortisseur vertical (ressort et amortisseur, comme le train d'atterrissage d'un avion) qui
+        porte le pied. Il absorbe l'énergie du contact au lieu de la renvoyer : sans lui, la fusée
+        posée sur un pont qui bascule se balançait jusqu'à 7 s et basculait parfois.
+        Vertical et non le long du bras : le long du bras, le pied devait glisser sur le pont pour
+        que la jambe se comprime, et le frottement la bloquait (2,5 cm de course, choc aussi brutal
+        qu'avec des jambes rigides).
+          course       30 cm de compression au plus (butée en position déployée) ;
+          ressort      35 kN/m, précontraint de 2 cm : la jambe reste déployée en vol ; posée,
+                       chaque jambe porte ~2,5 kN et se comprime de ~5 cm ;
+          amortisseur  6 kN·s/m, l'amortissement critique : pas de rebond.
+        Lâchée à 2 m/s : 9 cm de course, 39 m/s² au plus (85 m/s² avec des jambes rigides).
+        Masse inchangée : 25 kg par jambe (bras 17, amortisseur 3, pied 5). Seuls les pieds ont le
+        droit de toucher le pont ; l'amortisseur est un décor.
+      -->
+      <geom name="jambe_1" type="capsule" fromto="0.35 0 -3.8  2.1 0 -5.3" size="0.08" mass="17" material="noir"/>
+      <body name="verin_1" pos="2.1 0 -5.9">
+        <joint name="amortisseur_1" type="slide" axis="0 0 -1" range="-0.3 0" stiffness="35000" springref="0.02" damping="6000" armature="1"/>
+        <geom class="deco" type="capsule" fromto="0 0 0  0 0 0.6" size="0.06" mass="3" material="metal"/>
+        <geom name="pied_1" type="sphere" size="0.2" mass="5" material="metal"/>
+      </body>
+      <geom name="jambe_2" type="capsule" fromto="0 0.35 -3.8  0 2.1 -5.3" size="0.08" mass="17" material="noir"/>
+      <body name="verin_2" pos="0 2.1 -5.9">
+        <joint name="amortisseur_2" type="slide" axis="0 0 -1" range="-0.3 0" stiffness="35000" springref="0.02" damping="6000" armature="1"/>
+        <geom class="deco" type="capsule" fromto="0 0 0  0 0 0.6" size="0.06" mass="3" material="metal"/>
+        <geom name="pied_2" type="sphere" size="0.2" mass="5" material="metal"/>
+      </body>
+      <geom name="jambe_3" type="capsule" fromto="-0.35 0 -3.8  -2.1 0 -5.3" size="0.08" mass="17" material="noir"/>
+      <body name="verin_3" pos="-2.1 0 -5.9">
+        <joint name="amortisseur_3" type="slide" axis="0 0 -1" range="-0.3 0" stiffness="35000" springref="0.02" damping="6000" armature="1"/>
+        <geom class="deco" type="capsule" fromto="0 0 0  0 0 0.6" size="0.06" mass="3" material="metal"/>
+        <geom name="pied_3" type="sphere" size="0.2" mass="5" material="metal"/>
+      </body>
+      <geom name="jambe_4" type="capsule" fromto="0 -0.35 -3.8  0 -2.1 -5.3" size="0.08" mass="17" material="noir"/>
+      <body name="verin_4" pos="0 -2.1 -5.9">
+        <joint name="amortisseur_4" type="slide" axis="0 0 -1" range="-0.3 0" stiffness="35000" springref="0.02" damping="6000" armature="1"/>
+        <geom class="deco" type="capsule" fromto="0 0 0  0 0 0.6" size="0.06" mass="3" material="metal"/>
+        <geom name="pied_4" type="sphere" size="0.2" mass="5" material="metal"/>
+      </body>
 
       <!-- Points de référence pour la suite : où pousse le moteur (étape 2), où mesurer l'état. -->
       <site name="moteur" pos="0 0 -5.4" size="0.05"/>
@@ -157,7 +188,7 @@
       descente     : départ type du contrat, 100 m plus haut, décalé et en train de tomber à 10 m/s
   -->
   <keyframe>
-    <key name="petite_chute" qpos="0 0 9 1 0 0 0 0 0 0 0 0"/>
-    <key name="descente" qpos="12 -8 107 0.9990 0.0349 0.0262 0 0 0 0 0 0" qvel="1 -0.5 -10 0 0 0 0 0 0 0 0"/>
+    <key name="petite_chute" qpos="0 0 9 1 0 0 0 0 0 0 0 0 0 0 0 0"/>
+    <key name="descente" qpos="12 -8 107 0.9990 0.0349 0.0262 0 0 0 0 0 0 0 0 0 0" qvel="1 -0.5 -10 0 0 0 0 0 0 0 0 0 0 0 0"/>
   </keyframe>
 </mujoco>

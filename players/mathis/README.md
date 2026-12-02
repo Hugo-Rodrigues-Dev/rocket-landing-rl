@@ -24,6 +24,8 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 2 (50 kg), un seul allumage, vitesse latérale annulée près du pont | 96 % | 2,29 m | −1,01 m/s | 1,9° | 14,4 kg |
 | 3 (vagues ± 3°, 50 kg), idem, aligné sur le pont | 90 % | 2,34 m | −1,01 m/s | 2,1° | 14,3 kg |
 | 3 (vagues ± 2,1°, jambes amorties), idem | 96 % | — | — | — | — |
+| **2, un seul allumage, allumage latéral corrigé (étape 12)** | **100 %** | 2,65 m | — | — | 12,2 kg |
+| **3, idem** | **100 %** | 2,19 m | — | — | 11,8 kg |
 
 ## Avancement de l'environnement
 
@@ -40,6 +42,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 9 | Évaluations jouées en lot, lecture des contacts accélérée | ✅ entraînement PPO ×2,3 (×3 depuis l'étape 7) |
 | 10 | Phase 3 : vagues (pont qui monte, descend et bascule), observation du pont | ✅ PD à 90 % ; PPO : voir l'étape 11 |
 | 11 | Bascule du pont ± 2,1° (contrat, [PR #8](https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/pull/8)), jambes amorties | ✅ phase 3 validée par PPO (91 %) |
+| 12 | PD à un seul allumage : l'excédent de poussée minimale compte pour le rattrapage latéral | ✅ PD à 100 % en phases 2 et 3 |
 
 ## Journal visuel
 
@@ -520,3 +523,19 @@ C'est la bascule qui gêne, pas la houle. À ± 3°, les échecs étaient des fu
 
 - Les nouvelles conditions font gagner 16 points à l'entraînement en phase 3 ; une graine valide la phase (82 %).
 - Le meilleur agent reste le modèle de phase 2 non réentraîné (91 %) : l'entraînement depuis zéro en phase 3 ne le rattrape pas en 3 M de pas. Les échecs restants sont surtout des atterrissages durs.
+
+### Étape 12 : le PD à un seul allumage à 100 % ([`single_burn.py`](src/rocket_mathis/control/single_burn.py))
+
+Les 4 échecs du PD en phase 2 (et les 4 de la phase 3) avaient tous le même profil : départ bas (82 à 94 m) et très décalé (20 à 30 m), fusée à l'eau à 8-10 m du centre, juste à côté du pont, **avec 7 à 18 kg de carburant**. Ce n'était donc pas une limite physique.
+
+- **Cause.** L'allumage « latéral » (brûler assez tôt pour rejoindre l'aplomb du pont) n'était permis que si le **seul freinage vertical** demandait déjà 62 % de poussée, pour ne pas freiner trop fort avec la poussée minimale. Avec un départ bas et lent, cette condition arrive tard : la fusée allumait vers 73 m, partait d'abord dans le mauvais sens (inclinaison de départ pas encore redressée par les RCS) et n'avait plus le temps de revenir.
+- **Correction.** Moteur incliné, l'excédent de poussée minimale part sur le côté au lieu de freiner : on compte maintenant la poussée d'une accélération latérale de `lateral_accel` en plus du freinage vertical (`lateral_thrust_budget`). La fusée allume plus tôt quand l'écart l'exige.
+- Essais écartés : ne plus annuler la vitesse latérale loin du pont (`settle_height` seulement au-dessus du pont) fait toucher la fusée en glissant (6 basculements de plus) ; allonger la marge d'orientation (`attitude_delay`) ne change rien.
+- Réglage choisi sur les graines 20 000 à 20 199 (98,5 → 99,5 % en phase 2, 98 → 99 % en phase 3 ; les 3 échecs restants sont 2 réservoirs vides sur les départs les plus durs et 1 fusée qui glisse encore au temps limite).
+
+| 100 graines du contrat | Avant | Après |
+|---|---|---|
+| Phase 2 | 96 % (4 à l'eau), 14,4 kg restants | **100 %**, 12,2 kg restants |
+| Phase 3 | 96 % (3 à l'eau, 1 crash) | **100 %**, 11,8 kg restants |
+
+Le PD à impulsions (phases 0 et 1 : 100 %) n'est plus la référence des phases 2 et 3 : il rallume sans cesse et ses échecs sont des atterrissages durs (82 et 75 %).

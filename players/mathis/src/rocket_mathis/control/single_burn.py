@@ -34,6 +34,12 @@ class BurnSettings:
     # m, sous cette hauteur la vitesse horizontale visée tend vers 0 (0 = jamais). Choisi sur les
     # graines 20 000 à 20 199 : optimum net à 30-35 m (étape 10).
     settle_height: float = 35.0
+    # Allumage latéral : la poussée minimale ne freine pas trop si l'excédent part sur le côté. On
+    # compte donc la poussée d'une accélération latérale de `lateral_accel` en plus du freinage
+    # vertical. Compter le seul freinage vertical faisait allumer trop tard les départs bas et très
+    # décalés : la fusée finissait à l'eau, à côté du pont, avec 15 kg de carburant (False : ancien
+    # critère). Phase 2 : 96 → 99 % sur les graines du contrat (étape 12).
+    lateral_thrust_budget: bool = True
 
 
 class SingleBurnController(Controller):
@@ -78,6 +84,8 @@ class SingleBurnController(Controller):
         vertical = throttle >= s.ignition_throttle
         # allumer plus tôt ne sert à rien : la poussée minimale freinerait trop et la fusée
         # s'arrêterait au-dessus du pont
+        if s.lateral_thrust_budget:  # l'excédent de poussée minimale part sur le côté
+            throttle = mass * np.hypot(G + az, s.lateral_accel) / T_MAX
         lateral = (
             burn_time <= self.lateral_time(o["position"][:2], o["velocity"][:2])
             and throttle >= c.fuel.min_throttle + 0.02

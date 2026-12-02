@@ -193,6 +193,30 @@ SUITES: dict[str, list[Config]] = {
             phase=2,
         )
     ],
+    # Ablation de « combinee » : on retire un seul des trois gagnants à la fois. Le contrat de phase 2
+    # plafonne (98-100 %) : comparer aussi les pas pour l'atteindre, la précision et la phase 3.
+    # « separe-normalise » dit si le réseau large (1,4 fois plus lent) sert encore.
+    "ablation-combinee": [
+        Config(
+            "separe-normalise",
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward",),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+        Config(
+            "large-normalise",
+            "ppo",
+            "grouped-large",
+            3_000_000,
+            ("--normalize-reward",),
+            (0, 1, 2, 3),
+            phase=2,
+        ),
+        Config("large-separe", "ppo", "grouped-large-separe", 3_000_000, seeds=(0, 1, 2, 3), phase=2),
+    ],
     "phase3-combine": [
         Config(
             "contact-bruit",

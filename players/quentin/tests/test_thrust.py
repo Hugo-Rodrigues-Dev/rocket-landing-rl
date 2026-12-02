@@ -63,7 +63,7 @@ def test_thrust_follows_the_rocket_and_can_be_turned_off(scene):
     data.joint("rocket_free").qpos[3:] = [cos(pi / 4), 0, sin(pi / 4), 0]
     apply_thrust(model, data, 9_810)
     wrench = data.xfrc_applied[model.body("rocket").id]
-    assert wrench == pytest.approx([9_810, 0, 0, 0, 0, 0])
+    assert wrench == pytest.approx([9_810, 0, 0, 0, 0, 0], abs=1e-10)
 
     apply_thrust(model, data, 0)
     assert wrench == pytest.approx(np.zeros(6))

@@ -39,7 +39,7 @@ from rocket_mathis.env.config import add_config_args, config_from_args
 from rocket_mathis.evaluation.evaluate import BATCH, evaluate
 from rocket_mathis.rl.callbacks import ContractEvalCallback, CurriculumCallback
 from rocket_mathis.rl.jumpstart import FLOOR, JumpStart
-from rocket_mathis.rl.models import ALGORITHMS, deterministic, freeze_policy, make_model
+from rocket_mathis.rl.models import ALGORITHMS, deterministic, freeze_policy, load_model, make_model
 from rocket_mathis.rl.networks import ARCHITECTURES, transfer_weights
 
 RUNS_DIR = Path.cwd() / "runs"
@@ -110,7 +110,7 @@ class Training:
         minutes = (time.time() - start) / 60
         print(f"Entraînement terminé en {minutes:.1f} min")
         self.write_run_info(minutes, curriculum=callbacks.callbacks[0])
-        results = self.evaluate(type(model))
+        results = self.evaluate()
         trackers.report(results, minutes=(time.time() - start) / 60, files=[self.run_dir / "evaluation.json"])
         train_env.close()
         return results
@@ -149,7 +149,7 @@ class Training:
         )
         model = make_model(c.algo, env, c.env.reward.gamma, c.seed, c.arch, c.ent_coef, self.device)
         if c.init:  # transfert : les entrées nouvelles pour ce modèle partent de poids nuls
-            widened = transfer_weights(type(model).load(c.init, device=self.device).policy, model.policy)
+            widened = transfer_weights(load_model(c.init, self.device).policy, model.policy)
             print(
                 f"poids repris de {c.init} (couches élargies : {', '.join(widened) or 'aucune'})", flush=True
             )
@@ -205,12 +205,10 @@ class Training:
         info = {"name": self.name, "minutes": minutes, "steps_to_contract": curriculum.contract_step}
         (self.run_dir / "run.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
 
-    def evaluate(self, algo_cls: type[BaseAlgorithm]) -> dict:
+    def evaluate(self) -> dict:
         """Évaluation du contrat sur le meilleur modèle (sinon le dernier), sur la vraie tâche."""
         best_path = self.run_dir / "best_model.zip"
-        best = algo_cls.load(
-            best_path if best_path.exists() else self.run_dir / "final.zip", device=self.device
-        )
+        best = load_model(best_path if best_path.exists() else self.run_dir / "final.zip", self.device)
         results = evaluate(deterministic(best), self.config.env.contract(), batch=True)
         report = json.dumps(results, indent=2, ensure_ascii=False)
         (self.run_dir / "evaluation.json").write_text(report, encoding="utf-8")

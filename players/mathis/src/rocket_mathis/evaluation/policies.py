@@ -8,7 +8,6 @@ Registre : POLICIES associe un nom à une fabrique ; tout autre nom est un chemi
 """
 
 from collections.abc import Callable
-from pathlib import Path
 
 import numpy as np
 
@@ -46,12 +45,10 @@ def load_policy(path: str, config: EnvConfig | None = None) -> Policy:
     de la précédente (26 → 27 avec le carburant → 32 avec le pont), il en lit les premières valeurs.
     Marche aussi en lot (observations (n, obs)).
     """
-    from stable_baselines3 import PPO, SAC, TD3
+    from rocket_mathis.rl.models import load_model
 
     config = config or EnvConfig()
-    name = Path(path).as_posix().lower()
-    algo = SAC if "sac" in name else TD3 if "td3" in name else PPO
-    model = algo.load(path, device="cpu")
+    model = load_model(path)
     got, expected = model.observation_space.shape[0], obs_size(config)
     if got > expected or got not in _OBS_HINTS:
         hint = _OBS_HINTS.get(got, "?")

@@ -158,3 +158,19 @@ def test_command_line_fills_the_train_config():
     assert c.jump_start and c.handover_floor == 10 and c.init == "m.zip" and c.critic_warmup == 100
     assert not c.curriculum and c.steps == 500 and c.envs == 8  # PPO : 8 environnements par défaut
     assert parse_args(["--algo", "sac"]).envs == 1
+
+
+def test_models_saved_before_the_package_split_still_load():
+    """Les modèles enregistrés avant le découpage désignent rocket_mathis.networks.GroupedEncoder,
+    qui n'existe plus : load_model reconstruit le réseau avec son chemin actuel."""
+    import zipfile
+
+    from rocket_mathis.rl.models import load_model
+    from rocket_mathis.rl.networks import GroupedEncoder
+
+    path = Path(__file__).parents[2] / "models" / "ppo-grouped-phase2.zip"
+    with zipfile.ZipFile(path) as archive:
+        assert b"rocket_mathis.networks.GroupedEncoder" in archive.read("data")  # ancien chemin
+    model = load_model(path)
+    assert isinstance(model.policy.features_extractor, GroupedEncoder)
+    assert model.observation_space.shape == (27,)

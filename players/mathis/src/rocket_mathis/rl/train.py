@@ -104,9 +104,12 @@ class Training:
             Logger(folder=None, output_formats=[HumanOutputFormat(sys.stdout), *trackers.writers])
         )
         start = time.time()
-        self.learn(model, self.callbacks())
+        callbacks = self.callbacks()
+        self.learn(model, callbacks)
         model.save(self.run_dir / "final")
-        print(f"Entraînement terminé en {(time.time() - start) / 60:.1f} min")
+        minutes = (time.time() - start) / 60
+        print(f"Entraînement terminé en {minutes:.1f} min")
+        self.write_run_info(minutes, curriculum=callbacks.callbacks[0])
         results = self.evaluate(type(model))
         trackers.report(results, minutes=(time.time() - start) / 60, files=[self.run_dir / "evaluation.json"])
         train_env.close()
@@ -196,6 +199,11 @@ class Training:
             progress_bar=False,
             reset_num_timesteps=not c.critic_warmup,
         )
+
+    def write_run_info(self, minutes: float, curriculum: CurriculumCallback) -> None:
+        """run.json : ce que le résumé d'une campagne lit à côté de evaluation.json."""
+        info = {"name": self.name, "minutes": minutes, "steps_to_contract": curriculum.contract_step}
+        (self.run_dir / "run.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
 
     def evaluate(self, algo_cls: type[BaseAlgorithm]) -> dict:
         """Évaluation du contrat sur le meilleur modèle (sinon le dernier), sur la vraie tâche."""

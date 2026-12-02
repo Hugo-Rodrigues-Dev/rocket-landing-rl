@@ -44,6 +44,7 @@ class CurriculumCallback(BaseCallback):
         # voler depuis les départs du contrat : repartir de 0 le lui faisait oublier (transfert
         # phase 2 → 3 : de 71 % à 5-25 %).
         self.difficulty = start if self.enabled else 1.0
+        self.contract_step: int | None = None  # pas où le curriculum atteint les départs du contrat
         self.judge_envs, self.judge_episodes, self.judge_every = judge_envs, judge_episodes, judge_every
         self._next_judge = judge_every
         self._judge_seed = 2_000_000  # loin des graines d'entraînement et de celles du contrat
@@ -94,6 +95,8 @@ class CurriculumCallback(BaseCallback):
             self._set()
             self.top.clear()
             print(f"[curriculum] difficulté → {self.difficulty} (pas {self.num_timesteps:,})", flush=True)
+            if self.difficulty >= 1.0:
+                self.contract_step = self.num_timesteps
         return True
 
 

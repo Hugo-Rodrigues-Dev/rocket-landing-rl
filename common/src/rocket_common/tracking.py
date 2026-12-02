@@ -69,13 +69,25 @@ class _Writer(KVWriter):
 # ---------------------------------------------------------------------------- WandB
 
 
+def wandb_host() -> str:
+    """Serveur W&B configuré. Ce n'est plus forcément api.wandb.ai : `wandb login` enregistre
+    aujourd'hui la clé pour api.forge.coreweave.com. WANDB_BASE_URL l'emporte, comme pour wandb."""
+    from urllib.parse import urlparse
+
+    from wandb.sdk.wandb_settings import Settings
+
+    return urlparse(os.environ.get("WANDB_BASE_URL") or Settings().base_url).hostname
+
+
 def wandb_mode(requested: str) -> str:
+    """auto : en ligne si une clé W&B est disponible (WANDB_API_KEY ou `wandb login` pour le
+    serveur configuré), sinon hors ligne."""
     if requested != "auto":
         return requested
     if os.environ.get("WANDB_API_KEY"):
         return "online"
     try:
-        logged_in = netrc.netrc().authenticators("api.wandb.ai") is not None
+        logged_in = netrc.netrc().authenticators(wandb_host()) is not None
     except (FileNotFoundError, netrc.NetrcParseError):
         logged_in = False
     return "online" if logged_in else "offline"

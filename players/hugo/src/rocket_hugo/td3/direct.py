@@ -11,8 +11,13 @@ def make_direct_td3(env, params, policy_kwargs):
         mean=np.zeros(env.action_space.shape), sigma=np.full(env.action_space.shape, 0.1)
     )
     return TD3(
-        "MlpPolicy", env, learning_starts=512, train_freq=4, action_noise=noise,
-        policy_kwargs=policy_kwargs, **params,
+        "MlpPolicy",
+        env,
+        learning_starts=512,
+        train_freq=4,
+        action_noise=noise,
+        policy_kwargs=policy_kwargs,
+        **params,
     )
 
 

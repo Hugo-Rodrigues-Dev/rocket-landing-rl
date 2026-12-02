@@ -104,6 +104,10 @@ def load_policy(path: str, config: EnvConfig | None = None):
     algo = SAC if "sac" in name else TD3 if "td3" in name else PPO
     model = algo.load(path, device="cpu")
     got, expected = model.observation_space.shape[0], obs_size(config or EnvConfig())
+    if got < expected and got in (26, 27):
+        # modèle d'une phase précédente : l'observation d'une phase prolonge celle de la précédente
+        # (26 → 27 avec le carburant → 32 avec le pont), il lit les `got` premières valeurs
+        return lambda obs: model.predict(obs[..., :got], deterministic=True)[0]
     if got != expected:
         hint = {
             21: "modèle d'avant l'étape 6 (git checkout 189cc9e)",

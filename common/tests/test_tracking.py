@@ -47,3 +47,26 @@ def test_mlflow_uses_the_shared_server_when_configured(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("MLFLOW_TRACKING_URI=https://exemple.org/equipe.mlflow\n")
     assert mlflow_uri(tmp_path) == "https://exemple.org/equipe.mlflow"
     monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+
+
+def test_wandb_mode_finds_the_key_for_the_configured_server(tmp_path, monkeypatch):
+    """`wandb login` enregistre la clé pour le serveur configuré (aujourd'hui api.forge.coreweave.com),
+    plus forcément api.wandb.ai : auto doit passer en ligne dans les deux cas."""
+    import netrc as netrc_module
+
+    from rocket_common import tracking
+
+    path = tmp_path / "netrc"
+    path.write_text("machine api.forge.coreweave.com\n  login user\n  password secret\n")
+    path.chmod(0o600)
+    original = netrc_module.netrc
+    monkeypatch.setattr(tracking.netrc, "netrc", lambda: original(str(path)))
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
+
+    monkeypatch.setenv("WANDB_BASE_URL", "https://api.forge.coreweave.com")
+    assert tracking.wandb_mode("auto") == "online"
+    monkeypatch.setenv("WANDB_BASE_URL", "https://api.wandb.ai")
+    assert tracking.wandb_mode("auto") == "offline"  # pas de clé pour ce serveur
+    monkeypatch.setenv("WANDB_API_KEY", "x")
+    assert tracking.wandb_mode("auto") == "online"
+    assert tracking.wandb_mode("disabled") == "disabled"

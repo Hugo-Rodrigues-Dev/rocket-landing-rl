@@ -4,7 +4,7 @@ Ce contrat fixe **ce qui doit être identique** pour que nos trois approches soi
 
 Tout le reste est libre : représentation de l'état, récompense, algorithme, réseau, curriculum, pas de simulation, rendu…
 
-Le contrat ne change que par une PR approuvée par les deux autres.
+Le contrat ne change que par une PR approuvée par les deux autres. Chaque valeur doit se justifier : une phase n'est retenue que si un contrôleur simple (un PD, sans apprentissage) arrive à la valider. Ça prouve qu'elle est faisable et donne une référence à battre.
 
 ---
 
@@ -35,7 +35,7 @@ Toute grandeur qu'un vrai système embarqué pourrait mesurer : position, vitess
 
 ### Ce que l'agent peut commander
 
-Seulement les actionneurs de la phase en cours : poussée et tuyère, puis RCS à partir de la phase 4. Le format est libre : actions continues, ou discrétisées si on préfère.
+Seulement les actionneurs de la phase en cours : poussée et tuyère, puis RCS à partir de la phase 2. Le format est libre : actions continues, ou discrétisées si on préfère.
 
 ### Départ (tiré au hasard à chaque épisode)
 
@@ -57,7 +57,24 @@ Seulement les actionneurs de la phase en cours : poussée et tuyère, puis RCS �
 | Crash | le corps de la fusée (pas une jambe) touche le pont ou la mer |
 | À l'eau | la base de la fusée descend sous le niveau du pont, en dehors du pont |
 | Hors zone | à plus de 100 m de la barge, plus haut que 200 m, ou inclinaison > 60° |
-| Temps écoulé | 30 s (troncature, pas un échec de physique) |
+| Temps écoulé | 30 s sans autre issue. Si une jambe a touché le pont, l'épisode peut durer 2 s de plus pour laisser la fusée se stabiliser |
+
+Précisions, pour que les issues soient calculées de la même façon chez tous :
+
+- Les conditions sont vérifiées **à chaque décision** ; la première issue atteinte termine l'épisode.
+- « Posée » : les conditions sont vraies **au même instant** ; il n'est pas demandé de les tenir.
+- Les vitesses sont celles **de la fusée par rapport à la barge** (pas par rapport au monde). La vitesse de l'atterrissage dur est la vitesse verticale relative de la fusée à l'instant où la première jambe touche.
+- « Temps écoulé » compte comme un **échec** dans le taux de réussite. La façon dont l'agent le traite pendant l'apprentissage (troncature ou état terminal) est libre.
+
+### Ce qui est partagé dans le code
+
+Pour que les trois approches résolvent vraiment le même problème, trois éléments sont écrits une seule fois dans `common/` (`rocket_common`) et utilisés par tous :
+
+- le **tirage du départ** : une graine donne les mêmes conditions initiales chez tout le monde ;
+- le **calcul des issues** ci-dessus ;
+- le **script d'évaluation** de la section 3.
+
+La physique, l'observation, la récompense, l'algorithme et le réseau restent libres.
 
 ---
 
@@ -69,12 +86,17 @@ Chaque phase **ajoute** quelque chose à la précédente.
 |---|---|---|
 | **0** | Barge **immobile** | ≥ 95 % posées |
 | **1** | Barge mobile : vitesse visée horizontale aléatoire (Ornstein-Uhlenbeck, θ = 0,5 s⁻¹, σ = 1 m·s⁻¹ᐟ², bornée à 3 m/s, tirée à chaque décision), que la barge rejoint avec une **accélération ≤ 0,5 m/s²**. La barge a une vraie vitesse : une fusée posée est entraînée par le frottement | ≥ 90 % |
-| **2** | **Carburant** : 80 kg au départ, consommation `ṁ = T / (300 s × g)`, la masse diminue. **Poussée minimale 60 %** quand le moteur tourne (moteur éteint en dessous), donc le vol stationnaire devient impossible. Réservoir vide = moteur éteint | ≥ 85 % |
+| **2** | **Carburant** : 50 kg au départ, consommation `ṁ = T / (300 s × g)`, la masse diminue. **Poussée minimale 60 %** quand le moteur tourne (moteur éteint en dessous), donc le vol stationnaire devient impossible. Réservoir vide = moteur éteint. **RCS** : couples de ± 1 000 N·m en tangage et en lacet, ± 100 N·m en roulis, sans consommer le carburant du moteur | ≥ 85 % |
 | **3** | **Vagues** : le pont monte et descend (± 0,5 m, période 8 s) et bascule (± 3° en tangage et en roulis, périodes de 6 à 10 s, phases au hasard) | ≥ 80 % |
-| **4** | **Vent** : vent moyen de 0 à 8 m/s dans une direction au hasard, rafales de ± 3 m/s, traînée `½ ρ C_d A v²` avec ρ = 1,225, C_d = 1, A = 10 m². **RCS** : couples de ± 1 000 N·m en tangage et en lacet, ± 100 N·m en roulis | ≥ 75 % |
+| **4** | **Vent** : vent moyen de 0 à 8 m/s dans une direction au hasard, rafales de ± 3 m/s, traînée `½ ρ C_d A v²` avec ρ = 1,225, C_d = 1, A = 10 m² | ≥ 75 % |
 | **Bonus** | Bruit sur les capteurs, départ de 200 à 300 m, ou toute autre difficulté proposée par PR | — |
 
-Les seuils et les valeurs des phases 2 à 4 sont des propositions de départ. On les ajustera par PR si une phase se révèle irréaliste.
+Pourquoi ces choix en phase 2 :
+
+- **50 kg de carburant.** Un PD qui n'allume qu'une fois consomme environ 38 kg : le freinage vertical seul coûterait 27 kg, mais corriger l'écart horizontal (seul le moteur déplace la fusée sur le côté) demande un brûlage plus long. Avec 50 kg et les RCS, ce PD économe valide la phase (87 %) alors qu'un PD qui rallume sans cesse échoue (80 %) : le carburant départage les stratégies. Avec 80 kg, les deux passaient sans difficulté.
+- **RCS dès la phase 2.** La tuyère n'agit que si le moteur pousse. Dès que le moteur peut être éteint, la fusée doit garder un moyen de contrôler son orientation.
+- **Pas de limite au nombre d'allumages.** Un vrai booster n'allume son moteur qu'une fois pour se poser, surtout parce que freiner tard et fort coûte le moins de carburant. Avec un budget serré, ce comportement doit émerger seul ; on le mesure au lieu de l'imposer.
+- **Pas de grid fins.** Leur force vaut `½ ρ v² C A` : à nos 5 à 15 m/s, quelques centaines de newtons sur une fusée d'une tonne, presque rien. Elles n'ont de sens qu'à des centaines de m/s, donc avec un départ de plusieurs kilomètres : une phase bonus possible, pas la phase 2.
 
 ---
 
@@ -94,6 +116,7 @@ Les seuils et les valeurs des phases 2 à 4 sont des propositions de départ. On
 | Inclinaison au contact | inclinaison **moyenne** au premier contact |
 | Causes d'échec | nombre d'épisodes par issue (atterrissage dur, crash, à l'eau, hors zone, temps écoulé) |
 | Carburant restant | moyenne sur les épisodes réussis (phase 2 et au-delà) |
+| Allumages | nombre **moyen** d'allumages du moteur par épisode réussi (phase 2 et au-delà) |
 
 ### Classement
 
@@ -110,10 +133,12 @@ Dans `players/<prenom>/` :
 - une **commande pour reproduire l'évaluation** (documentée dans son `README.md`) ;
 - le **modèle entraîné** dans `models/`, s'il pèse moins de 20 Mo ;
 - un **tableau des mesures** ci-dessus dans son `README.md`, avec la configuration d'entraînement (algorithme, réglages, nombre de pas, graines) ;
-- les **runs dans le projet WandB commun** (voir ci-dessous).
+- les **runs dans le suivi commun** (voir ci-dessous).
 
-## 5. WandB
+## 5. Suivi des expériences
 
-- Un projet commun `rocket-landing-rl`, dans l'équipe WandB du groupe.
+Le suivi passe par `rocket_common.tracking`, qui écrit à la fois dans WandB (demandé par le sujet, en mode hors ligne tant qu'on n'a pas de compte) et dans le serveur MLflow commun.
+
+- Un projet commun `rocket-landing-rl`.
 - Pour chaque run : `group` = son prénom, `tags` = phase (`phase0`…) et algorithme (`sac`, `ppo`…).
 - Tous les runs comptent, y compris les échecs : le sujet note le nombre et la méthode des expériences.

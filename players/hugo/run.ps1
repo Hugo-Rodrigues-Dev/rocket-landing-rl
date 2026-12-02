@@ -1,6 +1,16 @@
+$commands = @{
+    demo_3d = 'demos.demo_3d'
+    train_direct = 'training.train_direct'
+    train_landing = 'training.train_landing'
+    evaluate_landing = 'training.evaluate_landing'
+    watch_ppo = 'ppo.watch_ppo'
+    train_mathis = 'training.train_mathis'
+    terminal_ppo = 'ppo.terminal_ppo'
+    import_wandb = 'training.import_wandb'
+}
 $module = $args[0]
-if ($module -notin @('demo_3d', 'train_direct', 'train_landing', 'evaluate_landing', 'watch_ppo', 'train_mathis', 'terminal_ppo', 'import_wandb')) {
-    throw 'Choisis demo_3d, train_direct, train_landing, evaluate_landing, watch_ppo, train_mathis, terminal_ppo ou import_wandb.'
+if (-not $module -or -not $commands.ContainsKey($module)) {
+    throw ('Commandes disponibles : ' + (($commands.Keys | Sort-Object) -join ', '))
 }
 $pythonArgs = @($args | Select-Object -Skip 1)
 
@@ -24,7 +34,7 @@ if ($previousPythonPath) {
 }
 $env:PYTHONPATH = $pythonPaths -join ';'
 try {
-    & $python -m "rocket_hugo.$module" @pythonArgs
+    & $python -m "rocket_hugo.$($commands[$module])" @pythonArgs
     $code = $LASTEXITCODE
 } finally {
     $env:PYTHONPATH = $previousPythonPath

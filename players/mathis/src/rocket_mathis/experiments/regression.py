@@ -38,10 +38,10 @@ def _flights(case: tuple[int, str]) -> tuple[str, list]:
 
     torch.set_num_threads(1)
     from rocket_mathis.env import EnvConfig, RocketLandingEnv
-    from rocket_mathis.evaluation.policies import make_policy
+    from rocket_mathis.evaluation.policies import make_policy, policy_config
 
     phase, name = case
-    config = EnvConfig(phase=phase)
+    config = policy_config(name, EnvConfig(phase=phase))
     env = RocketLandingEnv(config)
     flights = []
     for seed in SEEDS:

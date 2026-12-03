@@ -11,7 +11,8 @@ from gymnasium.utils.env_checker import check_env
 import rocket_mathis  # noqa: F401  (enregistre l'environnement)
 from rocket_mathis.env import RocketLandingEnv, decode
 from rocket_mathis.env.config import EnvConfig
-from rocket_mathis.env.observation import LOG_ALTITUDE_SCALE, encode
+from rocket_mathis.env.observation import encode
+from rocket_mathis.env.observation.v1 import LOG_ALTITUDE_SCALE
 from rocket_mathis.sim.scene import BASE_DEPTH, DECK_TOP_Z
 
 OFF = np.array([-1.0, 0.0, 0.0])  # moteur éteint
@@ -72,7 +73,7 @@ def test_reset_follows_contract(env):
         assert np.linalg.norm(pos[:2]) <= c.start.offset_radius + 1e-3
         assert c.start.vertical_speed[0] - 0.5 <= vel[2] <= c.start.vertical_speed[1] + 0.5  # + rotation
         assert tilt <= c.start.max_tilt_deg + 1e-3
-        assert not o["feet"].any()
+        assert not env.measure().feet.any()
         assert o["time_left"][0] == 1.0
 
 
@@ -81,7 +82,7 @@ def test_resting_on_deck_is_landed(env):
     obs, terminated, _, info = run(env, OFF)
     assert terminated and info["outcome"] == "landed" and info["is_success"]
     o = decode(obs)
-    assert o["feet"].all()
+    assert env.measure().feet.all()
     assert np.linalg.norm(o["position"]) < 0.1
 
 
@@ -114,7 +115,9 @@ def test_hovering_until_timeout_is_a_failure(env):
     assert decode(obs)["time_left"][0] == pytest.approx(0.0, abs=1e-6)
 
 
-def test_observation_features(env):
+def test_observation_features_v1():
+    """Observation v1 (rejouer les anciens modèles) : écart à v_ref et altitude log."""
+    env = RocketLandingEnv(EnvConfig(observation="v1"))
     place(env, base_height=50.0, vz=-12.5)  # v_ref à 50 m : −12,5 m/s, l'écart est nul
     o = decode(encode(env.config, env.measure()))
     np.testing.assert_allclose(o["velocity_error"], 0.0, atol=1e-5)
@@ -208,7 +211,7 @@ def test_phase2_thrust_has_a_floor_and_burns_fuel():
     """Phase 2 : action < 0 = moteur éteint, 0 = 60 %, 1 = 100 % ; le carburant et la masse baissent."""
     env = RocketLandingEnv(EnvConfig(phase=2))
     obs, _ = env.reset(seed=0)
-    assert obs.shape == (27,) and obs[26] == 1.0
+    assert obs.shape == (28,) and decode(obs)["fuel"][0] == 1.0
     assert env.thrust(-0.1) == 0.0
     assert env.thrust(0.0) == pytest.approx(0.6 * 19_620)
     assert env.thrust(1.0) == pytest.approx(19_620)
@@ -269,13 +272,13 @@ def test_fast_path_gives_the_same_flight(monkeypatch):
 
 
 @pytest.mark.parametrize("phase", [0, 2, 3])
-def test_braking_observations(phase):
-    """Option obs_braking : 35 valeurs dans toutes les phases (absentes à 0), freinage en [32:35]."""
-    config = EnvConfig(phase=phase).with_overrides(["obs_braking=true"])
+def test_braking_observations_v1(phase):
+    """Observation v1-freinage : 35 valeurs dans toutes les phases (absentes à 0), freinage en [32:35]."""
+    config = EnvConfig(phase=phase, observation="v1-freinage")
     env = RocketLandingEnv(config)
     obs, _ = env.reset(seed=0)
     assert obs.shape == (35,) == env.observation_space.shape
-    plain = RocketLandingEnv(EnvConfig(phase=phase)).reset(seed=0)[0]
+    plain = RocketLandingEnv(EnvConfig(phase=phase, observation="v1")).reset(seed=0)[0]
     np.testing.assert_array_equal(obs[: len(plain)], plain)  # même début que sans l'option
     assert not obs[len(plain) : 32].any()
     decel, throttle, _ = decode(obs)["braking"]

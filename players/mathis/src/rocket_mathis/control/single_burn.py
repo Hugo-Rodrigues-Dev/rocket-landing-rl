@@ -52,15 +52,12 @@ class SingleBurnController(Controller):
         super().__init__(config, attitude)
         self.settings = settings or BurnSettings()
         self._lit = False
-        self._touched = False
 
     def new_episode(self) -> None:
-        self._lit = self._touched = False
+        self._lit = False
 
     def act(self, o: dict, mass: float) -> np.ndarray:
-        self._touched |= bool(o["feet"].any())
-        if self._touched:  # posée, même si elle rebondit : moteur coupé pour de bon
-            return self.off()
+        # (au premier contact, l'environnement coupe moteur et RCS pour de bon : rien à faire ici)
         height, speed = max(o["position"][2], 0.1), -o["velocity"][2]
         az = self.braking(height, speed)
         a_xy = self.horizontal_accel(o)

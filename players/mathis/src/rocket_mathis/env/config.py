@@ -200,18 +200,17 @@ class EnvConfig:
     heading_frame: bool = True
     # Phase d'apparition des RCS (contrat v2 : 2). Elle fixe la taille des actions, donc le modèle.
     rcs_phase: int = 2
-    # Observations du freinage (3 de plus, observation de 35 valeurs) : décélération nécessaire pour
-    # s'arrêter au pont, poussée correspondante, marge de temps pour rattraper l'écart latéral. Ce
-    # sont les grandeurs qui décident de l'allumage du PD ; l'agent apprend seul quoi en faire.
-    obs_braking: bool = False
+    # Version de l'observation (env/observation) : v2 par défaut ; v1 et v1-freinage pour rejouer
+    # les modèles d'avant l'étape 16 (choisie d'après le modèle par evaluation.policy_config).
+    observation: str = "v2"
     # Moteur à hystérésis (phase 2) : il s'allume au-dessus de +h et ne s'éteint qu'en dessous de −h
     # (entre les deux, il garde son état, à la poussée minimale s'il tourne). 0 = seuil à 0 : le
     # bruit d'exploration fait clignoter le moteur autour du seuil.
     engine_hysteresis: float = 0.0
     # Un seul allumage, comme le landing burn d'un Falcon 9 (phase 2) : une fois allumé, le moteur
     # tourne jusqu'au contact (une commande sous 0 donne la poussée minimale). Le contrat permet de
-    # rallumer, c'est un choix plus strict, gardé par contract(). L'agent sait si le moteur tourne :
-    # le carburant observé passe sous 1 au premier allumage et ne fait que baisser ensuite.
+    # rallumer, c'est un choix plus strict, gardé par contract(). L'observation v2 dit si le moteur
+    # tourne ; en v1, le carburant observé passe sous 1 au premier allumage.
     single_burn: bool = False
 
     # La tâche
@@ -309,7 +308,7 @@ class EnvConfig:
             control_dt=self.control_dt,
             heading_frame=self.heading_frame,
             rcs_phase=self.rcs_phase,
-            obs_braking=self.obs_braking,
+            observation=self.observation,
             engine_hysteresis=self.engine_hysteresis,
             single_burn=self.single_burn,
             guidance=self.guidance,

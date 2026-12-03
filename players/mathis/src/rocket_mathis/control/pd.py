@@ -40,8 +40,7 @@ class PDController(Controller):
         self._pulse = 0.0
 
     def act(self, o: dict, mass: float) -> np.ndarray:
-        if o["feet"].any():  # un pied touche : on coupe, la fusée se pose
-            return self.off()
+        # (au premier contact, l'environnement coupe moteur et RCS : rien à faire ici)
         az = self.vertical_accel(o)
         a_xy = self.horizontal_accel(o)
         f = np.array([a_xy[0], a_xy[1], max(G + az, 1.0)])  # poussée voulue par unité de masse

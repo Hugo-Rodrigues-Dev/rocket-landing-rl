@@ -22,32 +22,7 @@ import torch
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 from torch import nn
 
-from rocket_mathis.env.observation import OBS_LAYOUT
-
-# Groupes d'observations : chacun a son encodeur. Ils couvrent toute l'observation, une seule fois.
-OBS_GROUPS = {
-    # où aller, à quelle vitesse ; le freinage (option obs_braking) avec
-    "guidage": ("position", "velocity", "velocity_error", "log_altitude", "braking"),
-    "attitude": ("x_axis", "z_axis", "angular_velocity"),  # orientation et rotation de la fusée
-    # barge, contact, temps, carburant, vagues
-    "contexte": (
-        "barge_velocity",
-        "feet",
-        "time_left",
-        "fuel",
-        "deck_tilt",
-        "deck_heave_velocity",
-        "deck_angular_velocity",
-    ),
-}
-
-
-def group_indices(group: tuple[str, ...], n_obs: int = 27) -> list[int]:
-    """Indices de l'observation couverts par un groupe, parmi les n_obs premières valeurs
-    (26 en phases 0 et 1, 27 avec le carburant, 32 avec les vagues)."""
-    return [
-        i for name in group for i in range(OBS_LAYOUT[name][0].start, OBS_LAYOUT[name][0].stop) if i < n_obs
-    ]
+from rocket_mathis.env.observation import LAYOUTS, layout_of_size
 
 
 def _block(n_in: int, n_out: int) -> nn.Sequential:
@@ -57,20 +32,30 @@ def _block(n_in: int, n_out: int) -> nn.Sequential:
 class GroupedEncoder(BaseFeaturesExtractor):
     """Un encodeur par groupe d'observations, puis une couche de fusion.
 
-    observation ─┬─ guidage  (10) → Linear → LayerNorm → SiLU ─┐
-                 ├─ attitude  (9) → Linear → LayerNorm → SiLU ─┼─ concat → Linear → LayerNorm → SiLU
-                 └─ contexte  (7) → Linear → LayerNorm → SiLU ─┘
+    observation ─┬─ groupe 1 → Linear → LayerNorm → SiLU ─┐
+                 ├─ …                                     ├─ concat → Linear → LayerNorm → SiLU
+                 └─ groupe n → Linear → LayerNorm → SiLU ─┘
+
+    Les groupes sont ceux de la version de l'observation (env/observation) : `layout` la nomme ;
+    sans elle (modèles d'avant l'étape 16), elle se lit à la taille de l'observation.
     """
 
-    def __init__(self, observation_space: gym.spaces.Box, group_dim: int = 64, features_dim: int = 256):
+    def __init__(
+        self,
+        observation_space: gym.spaces.Box,
+        group_dim: int = 64,
+        features_dim: int = 256,
+        layout: str | None = None,
+    ):
         super().__init__(observation_space, features_dim)
-        self.names = list(OBS_GROUPS)
-        n_obs = observation_space.shape[0]  # 26, 27 avec le carburant (phase 2), 32 avec les vagues
-        indices = {name: group_indices(fields, n_obs) for name, fields in OBS_GROUPS.items()}
+        n_obs = observation_space.shape[0]
+        self.layout = LAYOUTS[layout] if layout else layout_of_size(n_obs)
+        self.names = list(self.layout.groups)
+        indices = {name: self.layout.indices(fields, n_obs) for name, fields in self.layout.groups.items()}
         for name, idx in indices.items():
             self.register_buffer(f"idx_{name}", torch.tensor(idx), persistent=False)
         self.encoders = nn.ModuleDict({name: _block(len(idx), group_dim) for name, idx in indices.items()})
-        self.fusion = _block(group_dim * len(OBS_GROUPS), features_dim)
+        self.fusion = _block(group_dim * len(self.names), features_dim)
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
         parts = [
@@ -111,11 +96,15 @@ ARCHITECTURES = {
 }
 
 
-def policy_kwargs(arch: str) -> dict:
-    """Copie des policy_kwargs de l'architecture (SB3 peut modifier le dictionnaire reçu)."""
+def policy_kwargs(arch: str, observation: str | None = None) -> dict:
+    """Copie des policy_kwargs de l'architecture (SB3 peut modifier le dictionnaire reçu), avec la
+    version de l'observation pour les extracteurs qui en dépendent (enregistrée avec le modèle)."""
     if arch not in ARCHITECTURES:
         raise KeyError(f"architecture inconnue : {arch} (choix : {', '.join(ARCHITECTURES)})")
-    return copy.deepcopy(ARCHITECTURES[arch])
+    kwargs = copy.deepcopy(ARCHITECTURES[arch])
+    if observation and kwargs.get("features_extractor_class") is GroupedEncoder:
+        kwargs["features_extractor_kwargs"]["layout"] = observation
+    return kwargs
 
 
 def transfer_weights(source: nn.Module, target: nn.Module) -> list[str]:

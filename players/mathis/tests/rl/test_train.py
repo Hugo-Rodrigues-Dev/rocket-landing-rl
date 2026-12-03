@@ -7,10 +7,12 @@ import pytest
 import torch
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-from rocket_mathis.env import OBS_LAYOUT, RocketLandingEnv
+from rocket_mathis.env import LAYOUTS, RocketLandingEnv
 from rocket_mathis.env.config import EnvConfig
 from rocket_mathis.rl.models import make_model
-from rocket_mathis.rl.networks import ARCHITECTURES, OBS_GROUPS, GroupedEncoder, group_indices, policy_kwargs
+from rocket_mathis.rl.networks import ARCHITECTURES, GroupedEncoder, policy_kwargs
+
+V2 = LAYOUTS["v2"]
 
 
 @pytest.mark.parametrize("arch", list(ARCHITECTURES))
@@ -29,34 +31,39 @@ def test_algorithms_run(algo, arch):
     assert action.shape == (1, 3)
 
 
+@pytest.mark.parametrize("version", list(LAYOUTS))
 @pytest.mark.parametrize("phase", [0, 2, 3])
-def test_groups_cover_the_observation_once(phase):
-    """26 valeurs, 27 avec le carburant, 32 avec les vagues : chaque valeur dans exactement un groupe."""
-    n_obs = RocketLandingEnv(EnvConfig(phase=phase)).observation_space.shape[0]
-    indices = sorted(i for group in OBS_GROUPS.values() for i in group_indices(group, n_obs))
-    assert indices == list(range(n_obs)) and n_obs == {0: 26, 2: 27, 3: 32}[phase]
-    assert set().union(*OBS_GROUPS.values()) == set(OBS_LAYOUT)
+def test_groups_cover_the_observation_once(version, phase):
+    """Dans chaque version et chaque phase, chaque valeur de l'observation dans exactement un groupe."""
+    layout = LAYOUTS[version]
+    n_obs = RocketLandingEnv(EnvConfig(phase=phase, observation=version)).observation_space.shape[0]
+    indices = sorted(i for group in layout.groups.values() for i in layout.indices(group, n_obs))
+    assert indices == list(range(n_obs)) and n_obs in layout.sizes
+    assert set().union(*layout.groups.values()) == set(layout.fields)
 
 
 def test_grouped_encoder_uses_each_group_separately():
     """Changer un seul groupe ne change que la sortie de son encodeur, avant la fusion."""
     encoder = GroupedEncoder(RocketLandingEnv().observation_space, group_dim=8, features_dim=16)
-    obs = torch.zeros(2, 26)
-    contexte = group_indices(OBS_GROUPS["contexte"], 26)
-    obs[1, contexte] = 1.0
-    parts = {name: encoder.encoders[name](obs[:, group_indices(f, 26)]) for name, f in OBS_GROUPS.items()}
+    n = RocketLandingEnv().observation_space.shape[0]
+    obs = torch.zeros(2, n)
+    obs[1, V2.indices(V2.groups["contexte"], n)] = 1.0
+    parts = {name: encoder.encoders[name](obs[:, V2.indices(f, n)]) for name, f in V2.groups.items()}
     assert torch.equal(parts["guidage"][0], parts["guidage"][1])
     assert not torch.equal(parts["contexte"][0], parts["contexte"][1])
     assert encoder(obs).shape == (2, 16)
 
 
 def test_phase0_models_still_load():
-    """Les modèles validés (26 valeurs) se rechargent et jouent toujours."""
-    from rocket_mathis.evaluation.policies import load_policy
+    """Les modèles validés avec l'observation v1 (26 valeurs) se rechargent et jouent toujours."""
+    from rocket_mathis.evaluation.policies import load_policy, policy_config
 
     for name in ("ppo-phase0.zip", "ppo-grouped-phase0.zip"):
-        policy = load_policy(str(Path(__file__).parents[2] / "models" / name))
-        assert policy(RocketLandingEnv().reset(seed=0)[0]).shape == (3,)
+        path = str(Path(__file__).parents[2] / "models" / name)
+        config = policy_config(path, EnvConfig())
+        assert config.observation == "v1"
+        policy = load_policy(path, config)
+        assert policy(RocketLandingEnv(config).reset(seed=0)[0]).shape == (3,)
 
 
 def test_policy_kwargs_are_copies():
@@ -99,7 +106,7 @@ def test_contract_eval_logs_and_saves_the_best_model(tmp_path):
 
 @pytest.mark.parametrize("arch", list(ARCHITECTURES))
 def test_transfer_from_phase2_acts_the_same(arch):
-    """Modèle de phase 2 (27 entrées) → phase 3 (32) : mêmes actions, quelles que soient les
+    """Modèle de phase 2 (28 entrées) → phase 3 (33) : mêmes actions, quelles que soient les
     observations du pont, tant que le nouveau modèle n'a rien appris."""
     from rocket_mathis.rl.networks import transfer_weights
 
@@ -114,12 +121,12 @@ def test_transfer_from_phase2_acts_the_same(arch):
     # « contexte » pour grouped, partagé par la politique et la valeur)
     suffix = "net.0.weight" if arch == "mlp" else "encoders.contexte.0.weight"
     assert widened and all(name.endswith(suffix) for name in widened)
-    obs = torch.randn(64, 32).numpy()
+    obs = torch.randn(64, 33).numpy()
     np.testing.assert_allclose(
-        new.predict(obs, deterministic=True)[0], old.predict(obs[:, :27], deterministic=True)[0], atol=1e-5
+        new.predict(obs, deterministic=True)[0], old.predict(obs[:, :28], deterministic=True)[0], atol=1e-5
     )
     values_new = new.policy.predict_values(torch.as_tensor(obs))
-    values_old = old.policy.predict_values(torch.as_tensor(obs[:, :27]))
+    values_old = old.policy.predict_values(torch.as_tensor(obs[:, :28]))
     np.testing.assert_allclose(values_new.detach().numpy(), values_old.detach().numpy(), atol=1e-4)
 
 
@@ -132,7 +139,7 @@ def test_critic_warmup_leaves_the_policy_untouched(arch):
     model = make_model("ppo", env, 0.998, 0, arch, 0.005, "cpu")
     model.n_steps, model.batch_size = 64, 32
     model._setup_model()
-    obs = torch.randn(16, 32).numpy()
+    obs = torch.randn(16, 33).numpy()
     actions = model.predict(obs, deterministic=True)[0]
     before = {k: v.clone() for k, v in model.policy.state_dict().items()}
     learning = freeze_policy(model, True)

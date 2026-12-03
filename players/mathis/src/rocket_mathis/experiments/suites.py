@@ -165,7 +165,13 @@ SUITES: dict[str, list[Config]] = {
     # à comparer au réglage actuel (campagne « jambes », config phase2).
     "concepts": [
         Config(
-            "obs-freinage", "ppo", "grouped", 3_000_000, ("--set", "obs_braking=true"), (0, 1, 2, 3), phase=2
+            "obs-freinage",
+            "ppo",
+            "grouped",
+            3_000_000,
+            ("--set", "observation=v1-freinage"),
+            (0, 1, 2, 3),
+            phase=2,
         ),
         Config(
             "hysteresis",
@@ -265,6 +271,28 @@ SUITES: dict[str, list[Config]] = {
             ("calme", (), 2),
             ("calme-profil", ("guidance.braking_accel=5", "guidance.descent_max=45"), 2),
             ("vent", (), 4),
+        )
+    ],
+    # Étape 16 : l'observation v2 (env/observation/v2.py), dans la configuration de « vent/calme »
+    # (92 % ± 4 % avec l'observation v1), puis deux façons d'explorer avec elle :
+    # - v2 : la nouvelle observation seule ;
+    # - v2-sde : exploration gSDE (bruit lissé, models.SDE) ;
+    # - v2-poussee : bruit réduit sur la seule poussée (écart-type 0,2 au lieu de 0,6) : un allumage
+    #   bruité au mauvais moment est irréversible.
+    "observation": [
+        Config(
+            name,
+            "ppo",
+            "grouped-separe",
+            3_000_000,
+            ("--normalize-reward", *extra, "--set", *TOUCH),
+            SEEDS4,
+            phase=2,
+        )
+        for name, extra in (
+            ("v2", ()),
+            ("v2-sde", ("--sde",)),
+            ("v2-poussee", ("--throttle-log-std", "-1.6")),
         )
     ],
     "phase3-combine": [

@@ -47,6 +47,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
 | 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | ✅ PPO à 91 % ± 2 % en phase 2, un allumage, plus rapide et plus économe que le PD |
 | 15 | Phase 4 : vent et rafales ; toucher doux, guidage d'un suicide burn | ✅ phase 4 validée sans réentraînement : 98 % (rallume), 95 % avec un seul allumage |
+| 16 | Observation v2 repensée (allumage, accéléromètre, action précédente), versions d'observation, exploration gSDE | 🔄 campagne `observation` |
 
 ## Journal visuel
 
@@ -120,7 +121,7 @@ Dépendances à sens unique : `sim` → `env` → `control`, `rl` → `evaluatio
 | Paquet | Contenu |
 |---|---|
 | [`sim/`](src/rocket_mathis/sim) | la physique MuJoCo, sans Gymnasium : scène (`scene.xml`), moteur et RCS, fusée (masse, carburant), barge (dérive, vagues, flottaison), capteurs (vitesse relative au pont, contacts) |
-| [`env/`](src/rocket_mathis/env) | la tâche du contrat : `EnvConfig` (phases, tâche, choix de l'agent), départ, observation, récompense, fins d'épisode, et `RocketLandingEnv` qui assemble le tout |
+| [`env/`](src/rocket_mathis/env) | la tâche du contrat : `EnvConfig` (phases, tâche, choix de l'agent), départ, observation (une disposition par version : `observation/v1.py`, `v2.py`), récompense, fins d'épisode, et `RocketLandingEnv` qui assemble le tout |
 | [`control/`](src/rocket_mathis/control) | les PD écrits à la main (impulsions, un seul allumage) : référence du contrat et guide du jump start |
 | [`rl/`](src/rocket_mathis/rl) | réseaux (`mlp`, `grouped`) et transfert entre phases, création des modèles, callbacks (curriculum, meilleur modèle), jump start, entraînement |
 | [`evaluation/`](src/rocket_mathis/evaluation) | registre de politiques (`pd`, `burn`, `random`, modèle `.zip`), vols joués en lot, mesures du contrat |
@@ -130,7 +131,7 @@ Dépendances à sens unique : `sim` → `env` → `control`, `rl` → `evaluatio
 
 **Réglages.** `EnvConfig` regroupe la tâche du contrat (`start`, `barge`, `fuel`, `waves`, `end`, couples des RCS) et les choix de l'agent (`guidance`, `reward`, fréquence, repère, phase des RCS) ; `contract()` garde les seconds et remet la première. En ligne de commande, `--set fuel.mass=80` ou `--set w_fuel=2` (un nom unique suffit). Les PD ont leurs réglages en dataclasses (`PDGains`, `BurnSettings`, `AttitudeSettings`), l'entraînement aussi (`TrainConfig`, lancé par `Training(config).run()`), et les algorithmes sont dans un registre (`ALGORITHMS`).
 
-Pour ajouter : un contrôleur → `control/` et une entrée dans `POLICIES` ; un algorithme → une entrée dans `ALGORITHMS` ; une suite → une entrée dans `experiments/suites.py` ; une phase → un groupe ou un réglage `has_…` dans `EnvConfig` et, si besoin, un module dans `sim/` (par exemple `WindConfig` et `sim/wind.py` pour la phase 4).
+Pour ajouter : un contrôleur → `control/` et une entrée dans `POLICIES` ; une version de l'observation → un module dans `env/observation/` qui définit sa `Layout`, et une entrée dans `LAYOUTS` (les modèles enregistrés gardent la leur, lue à leur taille) ; un algorithme → une entrée dans `ALGORITHMS` ; une suite → une entrée dans `experiments/suites.py` ; une phase → un groupe ou un réglage `has_…` dans `EnvConfig` et, si besoin, un module dans `sim/` (par exemple `WindConfig` et `sim/wind.py` pour la phase 4).
 
 **Non-régression.** Un remaniement du code ne doit rien changer aux vols : `experiments/regression.py` rejoue 320 vols de référence (PD et PPO, phases 0 à 3) et les compare au bit près.
 
@@ -576,7 +577,7 @@ Pistes, non testées : bruit réduit dès le départ et sans bonus d'entropie (`
 | **Politique et critique séparés** | `--arch grouped-separe` | 99, 100 % | **99,5 %** | **0,76 m** | 14,9 kg | 760 000 |
 | **Réseau plus large et plus profond** | `--arch grouped-large` | 100, 99 % | **99,5 %** | 1,99 m | 13,4 kg | 690 000 |
 | **Retours normalisés** | `--normalize-reward` | 97, 99 % | **98 %** | 1,24 m | 15,7 kg | **340 000** |
-| Marge de freinage observée | `--set obs_braking=true` | 93, 85, 91 % | 90 % | 2,07 m | 8,8 kg | 547 000 |
+| Marge de freinage observée | `--set observation=v1-freinage` (étape 16 ; `obs_braking=true` avant) | 93, 85, 91 % | 90 % | 2,07 m | 8,8 kg | 547 000 |
 | Hystérésis du moteur | `--set engine_hysteresis=0.2` | 92, 79, 83 % | 85 % | 2,37 m | 8,1 kg | 520 000 |
 
 - **Le goulot était l'apprentissage, pas l'environnement.** Les trois changements qui comptent touchent le réseau ou l'échelle des retours ; les deux qui ajoutent de l'information ou modifient le moteur n'apportent rien.
@@ -718,3 +719,40 @@ Modèle retenu, à un seul allumage ([`ppo-un-allumage.zip`](models/ppo-un-allum
 ```bash
 uv run mjpython -m rocket_mathis.viz.watch players/mathis/models/ppo-un-allumage.zip --phase 4 --set single_burn=true
 ```
+
+### Étape 16 : l'observation repensée, et une version par modèle ([`env/observation/`](src/rocket_mathis/env/observation))
+
+L'observation v1 avait grandi par ajouts successifs depuis l'étape 6. Repartir d'une feuille blanche, champ par champ, avec une question : **sert-il à décider ?**
+
+**Retiré**
+
+| Valeur v1 | Pourquoi |
+|---|---|
+| Axe x de la fusée (3) | Dans le repère de cap, il se déduit entièrement de l'axe z (une composante vaut toujours 0, les autres en découlent). Aucune information. |
+| Contact des 4 pieds (4) | Moteur, RCS et tuyère sont coupés au premier contact : quand un pied touche, aucune action n'a plus d'effet. Le capteur (pied à moins de 1 cm du pont) doublait aussi l'altitude. |
+| Écart à la vitesse de référence (3) | Il se déduit de la position et de la vitesse, et encode le guidage d'un moteur qui rallume (freiner tôt et doucement), contraire à un seul allumage (étape 15). |
+| Position verticale linéaire (1) | Doublon de l'altitude en échelle log, plus précise près du pont. |
+
+**Ajouté**
+
+| Valeur v2 | Pourquoi |
+|---|---|
+| Allumage (2) : poussée qu'il faudrait pour s'arrêter au pont, marge pour rattraper l'écart latéral | La décision d'un vol à un seul allumage, et ce que calcule le PD pour la prendre (il fait 100 %). Une mesure, pas une consigne : l'agent apprend quoi en faire. |
+| Accélération mesurée (3), comme un accéléromètre | 0 en chute libre, la poussée réelle et le vent sinon. Remplace l'empilement des observations passées : le vent, que l'agent ne voit pas, se lit dans l'écart entre ce qu'il commande et ce qu'il subit. Un vrai booster a une centrale inertielle. |
+| Action précédente (3, puis 6 avec les RCS) | Pratique courante en contrôle par RL : l'agent sait ce qu'il vient de commander, ce qui aide à lisser. |
+| Moteur allumé (1) | Explicite, au lieu de le deviner au carburant qui baisse (étape 14). |
+
+**Trois blocs dans l'ordre des phases** : vol (23 valeurs, toutes les phases), propulsion (+ 5, phase 2), pont (+ 5, phase 3). Un modèle de phase 2 lit toujours les 28 premières valeurs en phase 3 ou 4, comme le modèle de démo. Les groupes de l'encodeur `grouped` suivent : guidage, attitude, commande, contexte.
+
+**Une version par modèle.** Chaque version d'observation est une `Layout` (champs, groupes, encodage, valeurs physiques) dans [`env/observation/`](src/rocket_mathis/env/observation) : `v2` par défaut, `v1` et `v1-freinage` pour rejouer les modèles d'avant. Les tailles des versions sont toutes différentes, la taille d'un modèle désigne donc sa version : `policy_config` construit l'environnement avec la bonne (`evaluate`, `watch`, `video` le font seuls). Les nouveaux modèles `grouped` enregistrent en plus leur version dans leurs `policy_kwargs`. Les anciens modèles se rejouent sans changement (ceux de la démo compris), mais ne se réentraînent pas en v2.
+
+Les PD et la visualisation lisent des valeurs physiques (position, axes, vitesses) que chaque version reconstruit : ils marchent avec toutes. Deux changements de comportement, voulus :
+
+- Au contact, la tuyère revient au neutre, comme le moteur et les RCS déjà coupés.
+- Les PD ne coupent plus le moteur sur le capteur de pied (à 1 cm du pont) : l'environnement le coupe au vrai contact. 27 vols de référence sur 240 changent d'au plus une décision, aucune issue ne change ; PD toujours à 100 % (phases 0 à 3) et 97 % (phase 4).
+
+Les 80 vols de référence des modèles PPO restent identiques au bit près. 153 tests, dont 10 pour la v2 ([`test_observation.py`](tests/env/test_observation.py)) : tailles, ordre des blocs, valeurs physiques identiques à la v1, accéléromètre, action précédente, allumage, anciens modèles rejoués avec leur version, PD identiques dans les deux versions.
+
+**Exploration** (`--sde`) : gSDE ([Raffin et al. 2022](https://proceedings.mlr.press/v164/raffin22a.html)), un bruit d'exploration qui dépend de l'état et ne change que tous les 4 pas, réglages de rl-baselines3-zoo pour le contrôle continu. Avec un seul allumage, une action bruitée qui allume le moteur trop tôt est irréversible ; un bruit lissé dans le temps devrait moins le faire.
+
+**Campagne `observation`** (configuration de `vent/calme` : un seul allumage, bonus, toucher doux ; phase 2, 4 graines, à comparer à ses 92 % ± 4 % avec la v1) : `v2`, `v2-sde`, `v2-poussee` (bruit réduit sur la seule poussée, écart-type 0,2).

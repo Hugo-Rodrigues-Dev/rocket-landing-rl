@@ -3,7 +3,7 @@
     env = gymnasium.make("rocket_mathis/RocketLanding-v0", config=EnvConfig(phase=0))
 
 Il assemble la physique (sim/) et les règles de la tâche : départ (start.py), observation et action
-(observation.py), récompense (reward.py), fins d'épisode (outcomes.py). Les phases du contrat
+(observation/), récompense (reward.py), fins d'épisode (outcomes.py). Les phases du contrat
 sont des réglages d'EnvConfig (has_drift, has_fuel, has_rcs, has_waves).
 """
 
@@ -64,6 +64,7 @@ class RocketLandingEnv(MujocoEnv):
         self.max_steps = round(self.config.end.max_time / self.config.control_dt)
         self.fuel = 0.0
         self.ignitions, self._engine_on = 0, False
+        self._last_action, self._specific_force = np.zeros(6), np.zeros(3)
         self.touched, self.impact, self.steps = False, {}, 0
         self._full_config = self.config
         self._difficulty = 1.0
@@ -101,6 +102,7 @@ class RocketLandingEnv(MujocoEnv):
         self.touched, self.impact, self.steps = False, {}, 0
         self.fuel = c.fuel.mass if c.has_fuel else 0.0
         self.ignitions, self._engine_on = 0, False
+        self._last_action, self._specific_force = np.zeros(6), np.zeros(3)  # chute libre au départ
         self.rocket.set_fuel(self.model, self.fuel)
         self.engine.apply(self.data, 0.0, np.zeros(2))  # éteint, flamme cachée
         mujoco.mj_forward(self.model, self.data)
@@ -116,8 +118,8 @@ class RocketLandingEnv(MujocoEnv):
         thrust = self.thrust(a[0])
         gimbal = a[1:3] * GIMBAL_MAX
         rcs = a[3:6] * c.rcs_torque if c.has_rcs else None
-        if self.touched:
-            thrust, rcs = 0.0, None  # tout est coupé depuis le contact, comme le Falcon 9
+        if self.touched:  # tout est coupé depuis le contact, comme le Falcon 9 (tuyère au neutre)
+            thrust, gimbal, rcs = 0.0, np.zeros(2), None
         self.ignitions += thrust > 0.0 and not self._engine_on
         self._engine_on = thrust > 0.0
         self.engine.command(thrust, gimbal, rcs)
@@ -127,7 +129,12 @@ class RocketLandingEnv(MujocoEnv):
         self.barge.command(c, self.model, self.data, self.decision_dt)
         self.wind.update(c, self.np_random, self.decision_dt)
         self.wind.apply(c, self.data)
+        velocity_before = self.data.qvel[:3].copy()
         events, touched_now = self._simulate(thrust, gimbal, rcs)
+        # accéléromètre : accélération moyenne de la décision, moins la gravité
+        self._specific_force = (self.data.qvel[:3] - velocity_before) / self.decision_dt + np.array([0, 0, G])
+        self._last_action = np.zeros(6)
+        self._last_action[: len(a)] = a
 
         self.steps += 1
         if touched_now:  # durée du vol, du départ au premier contact
@@ -247,6 +254,9 @@ class RocketLandingEnv(MujocoEnv):
             deck_heave_velocity=self.barge.heave_velocity(d),
             time_left=max(0.0, 1.0 - self.steps / self.max_steps),
             fuel=self.fuel,
+            specific_force=self._specific_force,
+            last_action=self._last_action,
+            engine_on=self._engine_on,
         )
 
     def deck_relative(self) -> tuple[float, float]:

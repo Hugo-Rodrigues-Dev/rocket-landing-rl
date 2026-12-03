@@ -18,7 +18,7 @@ import mujoco.viewer
 from rocket_mathis.env import RocketLandingEnv, decode
 from rocket_mathis.env.config import add_config_args, config_from_args
 from rocket_mathis.evaluation.evaluate import EVAL_SEEDS
-from rocket_mathis.evaluation.policies import make_policy
+from rocket_mathis.evaluation.policies import make_policy, policy_config
 from rocket_mathis.viz.video import OUTCOME_LABELS, follow_camera
 
 
@@ -32,7 +32,7 @@ def main():
     parser.add_argument("--free-camera", action="store_true", help="ne pas suivre la fusée")
     args = parser.parse_args()
 
-    env = RocketLandingEnv(config_from_args(args))
+    env = RocketLandingEnv(policy_config(args.policy, config_from_args(args)))
     env.set_difficulty(args.difficulty)
     policy = make_policy(args.policy, env.config)
     period = env.config.control_dt / args.speed

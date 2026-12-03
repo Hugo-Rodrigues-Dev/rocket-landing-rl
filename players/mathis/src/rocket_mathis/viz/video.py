@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from rocket_mathis.env import RocketLandingEnv, decode
 from rocket_mathis.env.config import add_config_args, config_from_args
-from rocket_mathis.evaluation.policies import make_policy
+from rocket_mathis.evaluation.policies import make_policy, policy_config
 
 OUTCOME_LABELS = {
     "landed": "POSÉE",
@@ -109,7 +109,7 @@ def main():
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
-    env = RocketLandingEnv(config_from_args(args))
+    env = RocketLandingEnv(policy_config(args.model, config_from_args(args)))
     env.set_difficulty(args.difficulty)
     policy = make_policy(args.model, env.config)
     frames, durations, outcomes = record(env, policy, args.seeds, args.title, speed=args.speed)

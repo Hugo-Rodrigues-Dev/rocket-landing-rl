@@ -122,11 +122,11 @@ def test_relative_velocity_is_zero_for_a_point_fixed_to_the_deck():
 def test_observation_sees_the_deck():
     env = RocketLandingEnv(EnvConfig(phase=3))
     obs, _ = env.reset(seed=6)
-    assert obs.shape == (32,) and env.observation_space.shape == (32,)
+    assert obs.shape == (33,) and env.observation_space.shape == (33,)
     values = decode(obs)
     assert np.linalg.norm(values["deck_tilt"]) <= math.sin(math.radians(4.3))
     assert abs(values["deck_heave_velocity"][0]) <= 0.5 * 2 * np.pi / 8 + 1e-6
-    assert RocketLandingEnv(EnvConfig(phase=2)).observation_space.shape == (27,)  # inchangé
+    assert RocketLandingEnv(EnvConfig(phase=2)).observation_space.shape == (28,)  # le pont en plus
 
 
 CONTACT = {"w_deck_tilt": 20.0, "w_deck_omega": 5.0, "w_drift": 2.0, "w_touch": 15.0}

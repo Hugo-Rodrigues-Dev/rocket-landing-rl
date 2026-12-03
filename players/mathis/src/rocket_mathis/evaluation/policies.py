@@ -8,23 +8,17 @@ Registre : POLICIES associe un nom à une fabrique ; tout autre nom est un chemi
 """
 
 from collections.abc import Callable
+from dataclasses import replace
+from functools import cache
 
 import numpy as np
 
 from rocket_mathis.control import PDController, SingleBurnController
 from rocket_mathis.env.config import EnvConfig
-from rocket_mathis.env.observation import action_size, obs_size
+from rocket_mathis.env.observation import Layout, action_size, layout_of_size, obs_size
 
 Policy = Callable[[np.ndarray], np.ndarray]  # une observation → une action
 BatchPolicy = Callable[[np.ndarray], np.ndarray]  # observations (n, obs) → actions (n, action)
-
-# Taille d'observation d'un modèle → phase où il a été entraîné (pour les messages d'erreur)
-_OBS_HINTS = {
-    21: "modèle d'avant l'étape 6 (git checkout 189cc9e)",
-    26: "modèle des phases 0 et 1 (--phase 0 ou 1)",
-    27: "modèle de phase 2 (--phase 2)",
-    32: "modèle de phase 3 (--phase 3)",
-}
 
 
 def batched(policy: Policy) -> BatchPolicy:
@@ -38,21 +32,44 @@ def random_policy(config: EnvConfig, seed: int = 0) -> Policy:
     return lambda obs: rng.uniform(-1, 1, size=size)
 
 
+@cache
+def _load(path: str):
+    from rocket_mathis.rl.models import load_model
+
+    return load_model(path)
+
+
+def model_layout(path: str) -> Layout:
+    """La version de l'observation qu'un modèle enregistré a apprise (lue à sa taille)."""
+    return layout_of_size(_load(path).observation_space.shape[0])
+
+
+def policy_config(name: str, config: EnvConfig) -> EnvConfig:
+    """Le config pour rejouer `name` : un modèle garde la version d'observation qu'il a apprise
+    (v1 pour les modèles d'avant l'étape 16), un PD lit toutes les versions."""
+    if name in POLICIES:
+        return config
+    return replace(config, observation=model_layout(name).name)
+
+
 def load_policy(path: str, config: EnvConfig | None = None) -> Policy:
     """Politique déterministe d'un modèle SB3, vérifiée contre l'observation et les actions de `config`.
 
     Un modèle d'une phase précédente se rejoue tel quel : l'observation d'une phase prolonge celle
-    de la précédente (26 → 27 avec le carburant → 32 avec le pont), il en lit les premières valeurs.
-    Marche aussi en lot (observations (n, obs)).
+    de la précédente, il en lit les premières valeurs. Marche aussi en lot (observations (n, obs)).
     """
-    from rocket_mathis.rl.models import load_model
-
     config = config or EnvConfig()
-    model = load_model(path)
-    got, expected = model.observation_space.shape[0], obs_size(config)
-    if got > expected or got not in _OBS_HINTS:
-        hint = _OBS_HINTS.get(got, "?")
-        raise SystemExit(f"{path} attend {got} observations, l'environnement en donne {expected} : {hint}")
+    model = _load(path)
+    got, expected, learned = model.observation_space.shape[0], obs_size(config), model_layout(path)
+    if learned.name != config.observation:
+        raise SystemExit(
+            f"{path} a appris l'observation {learned.name}, l'environnement donne {config.observation} : "
+            "construire l'environnement avec policy_config(chemin, config)"
+        )
+    if got > expected:
+        raise SystemExit(
+            f"{path} attend {got} observations, l'environnement en donne {expected} : phase plus avancée"
+        )
     actions, expected_actions = model.action_space.shape[0], action_size(config)
     if actions != expected_actions:
         hint = "modèle sans RCS (--set rcs_phase=4)" if actions == 3 else "modèle avec RCS"

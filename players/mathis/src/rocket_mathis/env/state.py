@@ -1,7 +1,7 @@
 """Les mesures d'une décision, calculées une fois et partagées par l'observation, la récompense et
 les fins d'épisode."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -21,3 +21,8 @@ class State:
     deck_heave_velocity: float  # vitesse verticale du pont (m/s)
     time_left: float  # 1 → 0
     fuel: float  # kg
+    # accélération mesurée par un accéléromètre : accélération moins gravité (m/s², monde) ;
+    # 0 en chute libre, la poussée, le vent et le contact sinon
+    specific_force: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    last_action: np.ndarray = field(default_factory=lambda: np.zeros(6))  # action précédente, 6 valeurs
+    engine_on: bool = False

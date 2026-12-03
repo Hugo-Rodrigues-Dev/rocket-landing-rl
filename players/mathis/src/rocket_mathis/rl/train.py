@@ -71,6 +71,7 @@ class TrainConfig:
     ent_coef: float = 0.005  # bonus d'entropie de PPO
     log_std: float | None = None  # PPO : log de l'écart-type des actions
     throttle_log_std: float | None = None  # PPO : idem pour la poussée seule
+    sde: bool = False  # PPO : exploration gSDE (models.SDE), au lieu d'un bruit tiré à chaque pas
     # Récompense mise à l'échelle par l'écart-type du retour (VecNormalize), pendant l'entraînement
     # seulement : les retours vont de −100 à +150 et le critique les apprend bruts sinon.
     normalize_reward: bool = False
@@ -157,12 +158,16 @@ class Training:
             f"modifs {list(c.overrides) or 'aucune'}",
             flush=True,
         )
-        model = make_model(c.algo, env, c.env.reward.gamma, c.seed, c.arch, c.ent_coef, self.device)
+        model = make_model(
+            c.algo, env, c.env.reward.gamma, c.seed, c.arch, c.ent_coef, self.device, c.env.observation, c.sde
+        )
         if c.init:  # transfert : les entrées nouvelles pour ce modèle partent de poids nuls
             widened = transfer_weights(load_model(c.init, self.device).policy, model.policy)
             print(
                 f"poids repris de {c.init} (couches élargies : {', '.join(widened) or 'aucune'})", flush=True
             )
+        if c.sde and (c.log_std is not None or c.throttle_log_std is not None):
+            raise ValueError("--sde règle son propre bruit : sans --log-std ni --throttle-log-std")
         if c.log_std is not None or c.throttle_log_std is not None:
             # Moins de bruit d'exploration : avec 0,6 d'écart-type, le moteur clignote autour du seuil
             # d'allumage (phase 2). Quentin descend à ~0,07 sur la poussée pour affiner.
@@ -285,6 +290,7 @@ def parse_args(argv: list[str] | None = None) -> TrainConfig:
     option("--log-std", type=float, default=d.log_std, help="PPO : log de l'écart-type des actions")
     option("--throttle-log-std", type=float, default=d.throttle_log_std, help="PPO : idem, poussée seule")
     option("--normalize-reward", action="store_true", help="récompense mise à l'échelle (VecNormalize)")
+    option("--sde", action="store_true", help="PPO : exploration gSDE")
     option("--track", choices=TRACKERS, nargs="*", default=list(d.track), help="suivis")
     option("--wandb", choices=["auto", "online", "offline", "disabled"], default=d.wandb)
     args = parser.parse_args(argv)

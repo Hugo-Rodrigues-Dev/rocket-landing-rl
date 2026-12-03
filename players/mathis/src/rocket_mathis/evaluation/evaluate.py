@@ -14,7 +14,7 @@ import numpy as np
 
 from rocket_mathis.env import EnvConfig, RocketLandingEnv
 from rocket_mathis.env.config import add_config_args, config_from_args
-from rocket_mathis.evaluation.policies import BatchPolicy, Policy, batched, make_policy
+from rocket_mathis.evaluation.policies import BatchPolicy, Policy, batched, make_policy, policy_config
 
 EVAL_SEEDS = range(10_000, 10_100)  # réservées à l'évaluation : ne jamais entraîner dessus
 
@@ -90,7 +90,7 @@ def main():
     parser.add_argument("policy", help="pd, burn, random, ou chemin d'un modèle SB3 (.zip)")
     add_config_args(parser)
     args = parser.parse_args()
-    config = config_from_args(args)
+    config = policy_config(args.policy, config_from_args(args))  # un modèle garde son observation
     print(json.dumps(evaluate(make_policy(args.policy, config), config), indent=2, ensure_ascii=False))
 
 

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from rocket_mathis.env import RocketLandingEnv
+from rocket_mathis.env import RocketLandingEnv, decode
 from rocket_mathis.env.config import EASY_START, EnvConfig
 
 
@@ -26,10 +26,10 @@ def test_difficulty_only_changes_the_start():
 def test_env_applies_difficulty_at_next_reset():
     env = RocketLandingEnv()
     env.set_difficulty(0.0)
-    altitudes = [env.reset(seed=s)[0][2] * 100 for s in range(30)]
+    altitudes = [decode(env.reset(seed=s)[0])["position"][2] for s in range(30)]
     assert max(altitudes) <= 6.0 + 1e-3
     env.set_difficulty(1.0)
-    altitudes = [env.reset(seed=s)[0][2] * 100 for s in range(30)]
+    altitudes = [decode(env.reset(seed=s)[0])["position"][2] for s in range(30)]
     assert min(altitudes) >= 80.0 - 1e-3
     assert np.mean(altitudes) > 90
 
@@ -41,12 +41,12 @@ def test_mixed_difficulty_keeps_easy_starts_and_trains_at_the_top():
     starts = []
     for s in range(400):
         obs, _ = env.reset(seed=s)
-        starts.append((env._start_difficulty, obs[2] * 100))
+        starts.append((env._start_difficulty, decode(obs)["position"][2]))
     difficulties, altitudes = np.array(starts).T
     assert 0.45 <= np.mean(difficulties >= 0.9) <= 0.65  # ≈ 0,5 + 0,5 × 0,1
     assert altitudes.min() < 20 and altitudes.max() > 80
     env.set_difficulty(1.0)  # sans mélange : départs du contrat
-    assert min(env.reset(seed=s)[0][2] * 100 for s in range(30)) >= 80.0 - 1e-3
+    assert min(decode(env.reset(seed=s)[0])["position"][2] for s in range(30)) >= 80.0 - 1e-3
 
 
 def test_curriculum_ignores_easy_successes():

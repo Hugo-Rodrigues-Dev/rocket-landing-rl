@@ -68,12 +68,31 @@ ALGORITHMS = {
 }
 
 
+# Exploration gSDE (Raffin et al. 2022, « Smooth exploration for robotic RL ») : le bruit dépend de
+# l'état et ne change que tous les 4 pas, au lieu d'un tirage indépendant à chaque décision. Réglages
+# des modèles PPO de rl-baselines3-zoo pour le contrôle continu (PyBullet) : log_std_init = −2.
+SDE = {"use_sde": True, "sde_sample_freq": 4}
+
+
 def make_model(
-    algo: str, env, gamma: float, seed: int, arch: str, ent_coef: float, device: str
+    algo: str,
+    env,
+    gamma: float,
+    seed: int,
+    arch: str,
+    ent_coef: float,
+    device: str,
+    observation: str | None = None,
+    sde: bool = False,
 ) -> BaseAlgorithm:
-    """Algorithme `algo` (ALGORITHMS) avec le réseau `arch` (networks.ARCHITECTURES)."""
+    """Algorithme `algo` (ALGORITHMS) avec le réseau `arch` (networks.ARCHITECTURES), pour
+    l'observation `observation` ; `sde` : exploration gSDE (PPO)."""
     spec = ALGORITHMS[algo]
-    net = policy_kwargs(arch) | spec.policy
+    net = policy_kwargs(arch, observation) | spec.policy
+    if sde:
+        if algo != "ppo":
+            raise ValueError("gSDE n'est branché que pour PPO")
+        net["log_std_init"] = -2.0
     return spec.cls(
         "MlpPolicy",
         env,
@@ -83,6 +102,7 @@ def make_model(
         device=device,
         policy_kwargs=net,
         **spec.settings(env, ent_coef),
+        **(SDE if sde else {}),
     )
 
 

@@ -1,16 +1,42 @@
 \section{Introduction}
 \label{sec:introduction}
-% Pourquoi poser un booster ; ce qui existe ; notre problème en une phrase ; plan du rapport.
 
 \subsection{Contexte}
-% Réutilisation des lanceurs (Falcon 9), guidage classique par optimisation convexe [acikmese2007, blackmore2016].
-\afaire{contexte.}
+
+Depuis 2016, le premier étage du Falcon~9 revient se poser sur une barge en mer après avoir lancé sa charge.
+Le réutiliser évite d'en construire un nouveau à chaque lancement. La manœuvre est délicate : le booster
+redescend presque vide, son moteur ne peut pas réduire sa poussée sous le poids de l'étage, et il doit donc
+allumer au dernier moment pour arriver à vitesse nulle au ras du pont, sur une barge qui bouge avec la mer.
+
+Les lanceurs réels calculent cette trajectoire par optimisation convexe : à chaque instant, le calculateur de bord
+résout un problème d'optimisation qui donne la poussée à appliquer pour atteindre le pont avec le moins de
+carburant possible \citep{acikmese2007, blackmore2016}. Ces méthodes reposent sur un modèle précis de la fusée et
+de son environnement. L'apprentissage par renforcement propose une autre voie : un agent apprend une politique de
+commande par essais et erreurs dans un simulateur, guidé par une récompense qui décrit ce qu'est un bon vol.
 
 \subsection{Travaux existants}
-% LunarLander (2D, Gym [brockman2016]) ; RL pour la descente propulsée [gaudet2020] ; ce qui distingue notre
-% problème : 3D, barge mobile, vagues, vent, carburant limité, moteur qui ne descend pas sous 60 %.
-% Justifier « problème sans simulateur RL existant » (consigne du sujet).
-\afaire{travaux existants et ce qui nous distingue.}
+
+L'atterrissage est un problème classique de l'apprentissage par renforcement. LunarLander, l'un des
+environnements de référence de Gym \citep{brockman2016}, demande de poser un module sur une zone fixe, en deux
+dimensions. \Citet{gaudet2020} apprennent une descente motorisée vers la surface d'une planète, en six degrés de
+liberté. \Citet{jiang2024} posent une fusée dans un simulateur industriel : un contrôleur PID pilote le début de
+chaque épisode d'entraînement, puis laisse peu à peu la main à l'agent, une idée que nous avons reprise
+(\cref{sec:experiences}).
+
+Notre problème ajoute plusieurs difficultés à ces travaux : la scène est en trois dimensions, la barge dérive, le
+pont monte et bascule avec les vagues, le vent pousse la fusée, le carburant est limité, et le moteur, une fois
+allumé, ne descend pas sous 60\,\% de sa poussée maximale. Le sujet demande un problème sans simulateur
+d'apprentissage par renforcement existant : nous avons donc écrit le nôtre, sur le moteur physique MuJoCo
+\citep{todorov2012}.
 
 \subsection{Notre problème}
-\afaire{le problème en une phrase, puis le plan du rapport.}
+
+Une fusée de 10\,m et d'une tonne descend vers une barge et doit s'y poser debout et en douceur, en commandant son
+moteur orientable et ses propulseurs d'attitude.
+
+Nous sommes trois. Plutôt qu'un seul code, chacun a construit son environnement et ses agents, et un contrat
+commun fixe le problème, les phases de difficulté et la façon d'évaluer, pour que nos résultats restent
+comparables. La \cref{sec:probleme} présente ce contrat et son évolution, la \cref{sec:mdp} le processus de
+décision markovien, et la \cref{sec:methodes} les algorithmes et les réseaux étudiés. La \cref{sec:experiences}
+rassemble les expériences de chacun, que la \cref{sec:commun} compare. La \cref{sec:solution} détaille la
+solution retenue, et la \cref{sec:limites} ses limites.

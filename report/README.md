@@ -24,6 +24,7 @@ installer : importer le dossier `report/` sur Overleaf, compilateur XeLaTeX.
 | `figures/` | images faites à la main (rendus de la démo, bandes d'images des vols) |
 | `experiences.toml` | les campagnes retenues pour l'annexe A : une question, une réponse ; ce qui n'apporte rien va dans `[[ecartee]]` |
 | `donnees.py` | W&B → `generated/` : l'annexe A et les figures (versionnés : compiler ne demande pas W&B) |
+| `scene.py` | les rendus MuJoCo de la scène (`figures/scene-*.png`) : `uv run python report/scene.py` |
 
 ```
 uv run report/donnees.py          # seulement après de nouvelles expériences

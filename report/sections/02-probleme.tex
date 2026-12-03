@@ -2,31 +2,195 @@
 \label{sec:probleme}
 
 \subsection{La scène}
-% Fusée (10 m, 1 000 kg à vide, moteur orientable, RCS, 4 jambes amorties), barge (pont 15 × 15 m), mer.
-% Une figure : rendu de la démo (figures/scene.png).
-\afaire{description et rendu de la scène.}
 
-\subsection{Notre cadrage initial, et ce qui a changé}
-\label{sec:cadrage}
-% Tableau : décision → raison → effet mesuré. Exemples :
-%  - récompense : seulement à la fin → guidage par potentiel (l'agent apprenait à planer) ;
-%  - contrat v2 : RCS dès la phase 2, 50 kg de carburant ;
-%  - bascule du pont ramenée de ±3° à ±2,1° par axe (validé en groupe) ;
-%  - jambes amorties (basculements après contact) ;
-%  - un seul allumage (réalisme, Falcon 9).
-\afaire{tableau de l'évolution du cadrage.}
+La scène reprend, à échelle réduite, l'atterrissage d'un booster (\cref{fig:scene}).
+
+\begin{itemize}
+  \item \textbf{La fusée} est un cylindre de 10\,m de haut et 1\,m de diamètre, de 1\,000\,kg à vide : 700\,kg
+        pour le réservoir, 200\,kg pour le moteur et 25\,kg pour chacune des quatre jambes. Son moteur pousse de 0
+        à 19\,620\,N, soit deux fois son poids à vide, et sa tuyère s'oriente de \(\pm\)10° sur deux axes. Des
+        propulseurs d'attitude (RCS) la font tourner sur elle-même sans consommer le carburant du moteur.
+  \item \textbf{Les jambes} portent chacune un pied sur un amortisseur : un ressort de 35\,kN/m et un amortissement
+        de 6\,kN·s/m, sur 30\,cm de course. Posée, chaque jambe se comprime d'environ 5\,cm.
+  \item \textbf{La barge} est un corps de 1\,000\,t dont le pont de 15\,\(\times\)\,15\,m se trouve à 1\,m
+        au-dessus de la mer. Elle glisse à l'horizontale, monte et descend, et bascule en roulis et en tangage.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{scene-trajectoires}
+    \caption{Douze vols du contrat : trajectoire du bas de la fusée, en vert si elle se pose, en rouge sinon.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{scene-freinage}
+    \caption{Le premier de ces vols, à 12\,m au-dessus du pont, pendant le freinage.}
+  \end{subfigure}
+  \caption{La scène dans l'environnement d'entraînement (rendu MuJoCo).}
+  \label{fig:scene}
+\end{figure}
 
 \subsection{Les phases du contrat}
-% Tableau : phase, ce qui change, seuil de validation.
-\afaire{tableau des phases.}
+\label{sec:phases}
+
+Le contrat découpe le problème en cinq phases. Chacune ajoute une difficulté à la précédente et fixe un seuil de
+réussite (\cref{tab:phases}). La fusée part toujours de 80 à 120\,m au-dessus du pont, jusqu'à 30\,m à côté de son
+centre, en descendant de 5 à 15\,m/s, avec jusqu'à 3\,m/s de vitesse horizontale et 10° d'inclinaison. Ces
+conditions sont tirées au hasard à chaque épisode. Un vol dure au plus 30\,s de temps simulé, et l'agent décide au
+plus 20 fois par seconde.
+
+Une phase n'entre dans le contrat que si un contrôleur simple, sans apprentissage, la valide : c'est la preuve
+qu'elle est faisable, et une référence à battre. Ce contrôleur est un régulateur proportionnel-dérivé (PD), écrit
+à la main, qui suit la même consigne de vitesse que notre récompense (\cref{sec:mdp}) ; à partir de la phase~2, il
+n'allume le moteur qu'une fois.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabularx}{\textwidth}{@{}l X r r@{}}
+    \toprule
+    Phase & Ce qui s'ajoute & Seuil & PD \\
+    \midrule
+    0 & Barge immobile. Commandes : poussée et tuyère. & 95\,\% & 100\,\% \\
+    1 & La barge dérive : sa vitesse visée suit un processus d'Ornstein-Uhlenbeck, bornée à 3\,m/s, qu'elle
+        rejoint avec une accélération d'au plus 0,5\,m/s². & 90\,\% & 100\,\% \\
+    2 & 50\,kg de carburant, consommés en proportion de la poussée. Moteur allumé, la poussée ne descend pas
+        sous 60\,\% du maximum, plus que le poids : la fusée ne peut plus rester en l'air. Les RCS s'ajoutent
+        aux commandes. & 85\,\% & 100\,\% \\
+    3 & Vagues : le pont monte et descend de \(\pm\)0,5\,m et bascule de \(\pm\)2,1° en roulis et en tangage,
+        avec des périodes de 6 à 10\,s. & 80\,\% & 100\,\% \\
+    4 & Vent : de 0 à 8\,m/s dans une direction au hasard, avec des rafales de \(\pm\)3\,m/s. & 75\,\% & 97\,\% \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Les phases du contrat. « PD » : réussite du contrôleur de référence sur les 100 vols du contrat.}
+  \label{tab:phases}
+\end{table}
 
 \subsection{Le protocole d'évaluation}
 \label{sec:protocole}
-% Contrat : 100 vols, graines 10 000 à 10 099, politique déterministe. Vols jamais vus : graines 30 000+.
-% Définir une fois pour toutes les métriques : réussite, précision (médiane), vitesse au contact, carburant restant,
-% allumages, durée du vol, stabilisation.
-\afaire{protocole et définition des métriques.}
+
+Un agent est évalué sur 100 vols, ceux des graines 10\,000 à 10\,099, qui ne servent jamais à l'entraînement. Sa
+politique est jouée sans tirage aléatoire : à chaque décision, l'agent applique l'action moyenne de sa
+distribution. Une phase est validée quand le taux de réussite atteint son seuil.
+
+Ces 100 vols servent au score final, et à rien d'autre. Pour régler un contrôleur ou choisir entre plusieurs
+modèles, nous utilisons d'autres graines : 20\,000 à 20\,199 pour les réglages du PD, et 30\,000 à 30\,499,
+soit 500 vols par phase, pour le choix du modèle final (\cref{sec:solution}). Nous appelons ces derniers les
+\emph{vols jamais vus}.
+
+Une seconde source d'aléa vient de l'entraînement lui-même : deux entraînements identiques, lancés avec deux
+graines différentes, ne donnent pas le même agent \citep{henderson2018}. Chaque configuration est donc entraînée
+plusieurs fois, et nous écrivons « \moy{92}{4} » pour la moyenne et l'écart-type de la réussite sur ces graines
+d'entraînement.
+
+Le \cref{tab:mesures} définit les mesures utilisées dans tout le rapport. Les sept premières viennent du contrat ;
+nous avons ajouté les deux dernières pour comparer la qualité des vols réussis.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabularx}{\textwidth}{@{}l X@{}}
+    \toprule
+    Mesure & Définition \\
+    \midrule
+    Réussite & Part des vols terminés posés : quatre pieds sur le pont, vitesse par rapport au pont sous
+               0,2\,m/s et rotation sous 0,1\,rad/s, au même instant. \\
+    Précision & Distance horizontale médiane entre la fusée posée et le centre du pont. \\
+    Vitesse au contact & Vitesse verticale moyenne par rapport au pont quand le premier pied touche. Au-delà de
+               2\,m/s, l'atterrissage est dur et compte comme un échec. \\
+    Inclinaison au contact & Inclinaison moyenne de la fusée au même instant. \\
+    Causes d'échec & Nombre de vols par issue : atterrissage dur, crash, à l'eau, hors zone, temps écoulé. \\
+    Carburant restant & Masse moyenne de carburant à l'arrivée (phase~2 et au-delà). \\
+    Allumages & Nombre moyen d'allumages du moteur par vol (phase~2 et au-delà). \\
+    Durée du vol & Temps entre le départ et le premier contact. \\
+    Stabilisation & Temps entre le premier contact et la fusée immobile sur le pont. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Les mesures. Sauf les causes d'échec, toutes portent sur les vols réussis.}
+  \label{tab:mesures}
+\end{table}
+
+\subsection{Le cadrage initial, et ce qui a changé}
+\label{sec:cadrage}
+
+Le problème n'a pas été fixé une fois pour toutes. Nos premiers essais ont révélé des choix qui rendaient
+l'apprentissage impossible, ou le problème plus éloigné d'un vrai atterrissage. Le \cref{tab:cadrage} résume les
+changements les plus importants. Ceux qui touchent au contrat ont été décidés à trois, par une demande de fusion
+relue par les deux autres ; les autres concernent l'environnement et l'agent de Mathis, qui portent la solution
+retenue.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.25\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
+    \toprule
+    Changement & Raison & Effet mesuré \\
+    \midrule
+    Récompense : guidage vers une vitesse de référence, échecs gradués, temps écoulé compté comme un échec
+      & Le guidage d'origine visait une vitesse nulle partout, tous les échecs valaient \(-100\) et attendre ne
+        coûtait rien : cinq versions de l'environnement, cinq agents qui ont appris à planer ou à fuir le pont.
+      & \algo{ppo} se pose 100 fois sur 100 en phase~0, contre aucune avant. \\
+    \addlinespace
+    Une décision toutes les 0,1\,s au lieu de 0,05\,s ; facteur d'actualisation de 0,998 au lieu de 0,995
+      & L'horizon de l'agent couvrait 10\,s, moins que la durée d'un vol : vue du départ, la récompense
+        d'atterrissage ne comptait que pour 15\,\% de sa valeur.
+      & Horizon de 50\,s : l'atterrissage pèse 68\,\%. Le PD réussit toujours 100\,\%. \\
+    \addlinespace
+    Contrat v2 : RCS dès la phase~2, 50\,kg de carburant au lieu de 80
+      & Moteur éteint, la tuyère n'agit plus : sans RCS, la fusée ne peut plus s'orienter. Avec 80\,kg, toutes
+        les stratégies réussissaient.
+      & À 50\,kg, le PD qui n'allume qu'une fois valide la phase (87\,\%), celui qui rallume sans cesse échoue
+        (80\,\%). \\
+    \addlinespace
+    Bascule du pont ramenée de \(\pm\)3° à \(\pm\)2,1° par axe (contrat)
+      & Sur deux axes, \(\pm\)3° faisaient pencher le pont jusqu'à 4,2° : la fusée posée tanguait sans se
+        stabiliser.
+      & Inclinaison du pont limitée à 3°. Modèle de phase~2 en phase~3 : de 71 à 81\,\%. \\
+    \addlinespace
+    Jambes amorties
+      & Des fusées touchaient le pont correctement, puis basculaient quelques secondes plus tard.
+      & Basculements après contact : de 13 à 3. Le même modèle passe de 81 à 91\,\%. \\
+    \addlinespace
+    Un seul allumage, plus strict que le contrat
+      & Les agents rallumaient sans cesse le moteur, de 9 à 14 fois par vol. Un vrai booster n'allume son moteur qu'une fois
+        pour se poser.
+      & \moy{91}{2} en phase~2 en un allumage, avec des vols plus courts et plus économes que ceux du PD. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Les principaux changements du cadrage, dans l'ordre où ils ont été faits.}
+  \label{tab:cadrage}
+\end{table}
+
+Le dernier choix mérite une précision. Nous l'avons imposé comme une contrainte du moteur, et non comme une
+pénalité par allumage : une fois allumé, le moteur tourne jusqu'au contact. Une pénalité aurait été un compromis à
+régler, que l'agent aurait pu juger rentable de payer. Avec la contrainte, une erreur sur l'instant d'allumage ne
+se rattrape plus, ce qui coûte quelques points de réussite (\cref{sec:exp-mathis}).
 
 \subsection{L'environnement Gymnasium}
-% API respectée (check_env), configuration par phases (EnvConfig), déterminisme, vitesse, tests (158), démo 3D.
-\afaire{implémentation, configuration, tests.}
+\label{sec:environnement}
+
+Chacun de nous a écrit son environnement à partir du contrat. Nous décrivons ici celui de Mathis, qui porte la
+solution retenue ; ceux d'Hugo et de Quentin sont présentés avec leurs expériences (\cref{sec:experiences}). Il
+s'agit de \fichier{RocketLandingEnv}, une sous-classe de
+l'environnement MuJoCo de Gymnasium \citep{towers2024}, enregistrée sous le nom
+\fichier{rocket\_mathis/RocketLanding-v0}.
+
+\paragraph{Respect de l'API.} L'environnement passe le vérificateur de Gymnasium (\fichier{check\_env}). Une même
+graine redonne le même épisode. L'issue du vol et les mesures du contrat sont renvoyées dans
+\fichier{info} à la fin de chaque épisode.
+
+\paragraph{Configuration.} Tous les réglages sont regroupés dans un objet \fichier{EnvConfig}. Il sépare la tâche
+du contrat (départ, barge, carburant, vagues, vent, conditions de fin) des choix propres à l'agent (récompense,
+fréquence de décision, observation). Choisir une phase revient à fixer \fichier{phase} de 0 à 4. Chaque réglage se
+modifie aussi en ligne de commande, par exemple \fichier{-{}-set fuel.mass=80}, ce qui rend les ablations simples
+à lancer. Les évaluations remettent toujours la tâche du contrat, quels que soient les réglages de
+l'entraînement.
+
+\paragraph{Simulation.} MuJoCo avance par pas de 2\,ms, soit 50 pas par décision. Le moteur, les RCS et la barge
+sont des actionneurs MuJoCo : leur effet est calculé en C, et la boucle Python ne s'exécute qu'une fois par
+décision, sauf près du pont, où les contacts sont suivis pas à pas. Sur un cœur, l'environnement joue environ
+3\,500 décisions par seconde, et un entraînement \algo{ppo} sur 8 environnements en parallèle de 2\,300 à 3\,300 pas par seconde.
+
+\paragraph{Tests.} 158 tests vérifient la physique (poussée, tuyère, vagues, vent, amortisseurs), les fins
+d'épisode, la récompense, l'observation et les mesures. Un outil de non-régression rejoue 320 vols de référence
+et vérifie qu'un remaniement du code ne change aucune trajectoire.
+
+\paragraph{Visualisation.} Les vols se regardent en direct dans la fenêtre de MuJoCo, s'exportent en GIF, et se
+rejouent dans une démo 3D accessible dans un navigateur, qui a servi à la soutenance.

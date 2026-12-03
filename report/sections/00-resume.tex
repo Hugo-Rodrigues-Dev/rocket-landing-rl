@@ -1,15 +1,25 @@
-% Résumé (≈ 150 mots) et contributions. À écrire en dernier.
+% Résumé et contributions : lisibles sans connaître la suite du rapport.
 \begin{abstract}
-\afaire{résumé : le problème, l'approche, le résultat principal (chiffres), ce qu'on en retient.}
+Une fusée réutilisable doit revenir se poser sur une barge en mer. Nous avons appris cette manœuvre à un agent,
+par apprentissage par renforcement, dans un simulateur en trois dimensions que nous avons écrit avec MuJoCo. La
+fusée part d'une centaine de mètres d'altitude, à côté de la barge, et doit s'y poser debout et en douceur en
+pilotant son moteur et de petits propulseurs d'orientation. Le problème se durcit par étapes : la barge dérive,
+le carburant est limité, puis viennent les vagues et le vent.
+
+Nous avons comparé trois algorithmes, \algo{ppo}, \algo{sac} et \algo{td3}, ainsi que plusieurs réseaux de
+neurones ; \algo{ppo} est celui qui apprend le plus régulièrement. Notre agent final se pose en n'allumant son
+moteur qu'une seule fois, comme le premier étage d'un Falcon~9. Bien qu'entraîné par temps calme, l'agent réussit tout de même
+95\,\% de ses atterrissages dans des conditions plus difficiles notamment avec des vagues et du vent.
 \end{abstract}
 
 \paragraph{Contributions.}
 \begin{itemize}
-  \item \afaire{un environnement Gymnasium 3D (MuJoCo), configurable par phases, testé, avec une démo 3D ;}
-  \item \afaire{une comparaison de plusieurs algorithmes (\algo{ppo}, \algo{sac}, \algo{td3}, \algo{tqc}) et de plusieurs réseaux ;}
-  \item \afaire{un agent qui se pose en un seul allumage, validé sur les cinq phases ;}
-  \item \afaire{une méthode d'évaluation sur graines réservées et vols jamais vus.}
+  \item un simulateur d'atterrissage en 3D, compatible avec Gymnasium, réglable par niveau de difficulté et
+        testé ;
+  \item une comparaison de \algo{ppo}, \algo{sac} et \algo{td3}, et de plusieurs réseaux de neurones ;
+  \item un agent qui se pose en un seul allumage, y compris dans des conditions qu'il n'a jamais rencontrées ;
+  \item une démo 3D qui rejoue ses vols dans un navigateur.
 \end{itemize}
 
 \paragraph{Liens.} Code : \url{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl} ·
-Rapport W\&B : \afaire{lien} · Vidéo de la démo : \afaire{lien}
+Démo : \url{https://rocket-landing.mathislambert.fr} · Rapport W\&B : \afaire{lien}

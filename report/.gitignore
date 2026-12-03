@@ -1,11 +1,3 @@
-# Compilation (tectonic, latexmk)
+# Compilation (tectonic écrit le PDF à côté de main.tex)
+main.pdf
 build/
-*.aux
-*.bbl
-*.blg
-*.fdb_latexmk
-*.fls
-*.log
-*.out
-*.toc
-*.synctex.gz

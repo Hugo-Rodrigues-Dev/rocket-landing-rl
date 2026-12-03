@@ -1,12 +1,6 @@
-% Mise en page et paquets. Moteur : XeLaTeX (tectonic) ; pdfLaTeX marche aussi (Overleaf : l'un ou l'autre).
-\usepackage{iftex}
-\ifPDFTeX
-  \usepackage[T1]{fontenc}
-  \usepackage[utf8]{inputenc}
-\fi
+% Mise en page, paquets et macros. Moteur : XeLaTeX (tectonic ; sur Overleaf, choisir XeLaTeX).
 \usepackage[french]{babel}
-\usepackage{amsmath}                   % avant la police : sous XeLaTeX, libertinus charge unicode-math
-\ifPDFTeX\usepackage{amssymb}\fi       % sous XeLaTeX, unicode-math fournit déjà les symboles
+\usepackage{amsmath}                   % avant la police (libertinus charge unicode-math)
 \usepackage{libertinus}                % texte et mathématiques assortis
 \usepackage[scale=0.88]{inconsolata}   % code et noms de fichiers
 \usepackage{microtype}
@@ -51,3 +45,35 @@
 \definecolor{bon}{HTML}{2E9E5B}
 \definecolor{mauvais}{HTML}{D23C32}
 \definecolor{gris}{HTML}{6B7280}
+
+% ---------------------------------------------------------------- macros, communes aux trois parties
+
+% --- noms (toujours écrits de la même façon)
+\newcommand{\modele}[1]{\texttt{#1}}          % un modèle enregistré : \modele{ppo-final-phase2}
+\newcommand{\campagne}[1]{\texttt{#1}}        % une campagne d'expériences : \campagne{concepts}
+\newcommand{\fichier}[1]{\texttt{#1}}         % un fichier du dépôt
+\newcommand{\phase}[1]{phase~#1}
+\newcommand{\algo}[1]{\textsc{#1}}            % \algo{ppo}, \algo{sac}
+
+% --- chiffres : moyenne ± écart-type sur les graines
+\newcommand{\moy}[2]{\num{#1}\,\% \(\pm\)\,\num{#2}\,\%}   % \moy{92}{4} → 92 % ± 4 %
+
+% --- travail en cours : visibles à la relecture, à retirer avant le rendu
+\newcommand{\afaire}[1]{{\color{accent}\textbf{[À faire]} #1}}
+\newcommand{\auteur}[1]{\marginpar{\footnotesize\color{gris}\raggedright #1}}   % qui rédige cette partie
+
+% --- une animation dans un PDF : une bande d'images et un QR code vers le GIF ou la vidéo
+% \bande{préfixe des images}{nombre d'images}{légende}{url}
+%   images attendues : figures/<préfixe>-1.png … <préfixe>-<n>.png
+\newcommand{\bande}[4]{%
+  \begin{figure}[htbp]
+    \centering
+    \foreach \i in {1,...,#2}{%
+      \includegraphics[width=\dimexpr(0.86\textwidth)/#2\relax]{#1-\i}\hspace{1pt}%
+    }%
+    \hfill
+    \begin{minipage}[b]{0.12\textwidth}\centering
+      \qrcode[height=1.6cm]{#4}\\[2pt]{\scriptsize animation}
+    \end{minipage}
+    \caption{#3 Animation : \url{#4}.}
+  \end{figure}}

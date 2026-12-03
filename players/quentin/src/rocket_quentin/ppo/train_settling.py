@@ -14,7 +14,7 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from rocket_common.tracking import RunInfo, start_trackers
-from rocket_mathis.networks import OBS_GROUPS, group_indices
+from rocket_mathis.env.observation import LAYOUTS
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS, evaluate_policy
 from rocket_quentin.ppo.contract_v2_env import ContractV2TerminalEnv
 from rocket_quentin.ppo.settling_env import BASE_OBSERVATIONS, GAMMA, SettlingEnv
@@ -265,7 +265,8 @@ def train(args):
         source, "direct_settling", False
     ):
         raise ValueError("Repars du checkpoint original ou d'un checkpoint issu du PPO direct.")
-    context_columns = len(group_indices(OBS_GROUPS["contexte"]))
+    v1 = LAYOUTS["v1"]
+    context_columns = len(v1.indices(v1.groups["contexte"], BASE_OBSERVATIONS))
     deck_frame = args.deck_frame or getattr(source, "deck_frame", False)
     if args.bank and deck_frame:
         raise ValueError("La banque d'états terminale utilise le repère de cap du checkpoint d'origine.")

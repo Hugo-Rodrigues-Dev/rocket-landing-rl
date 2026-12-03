@@ -3,7 +3,7 @@
 import numpy as np
 from stable_baselines3 import PPO
 
-from rocket_mathis.networks import GroupedEncoder
+from rocket_mathis.rl.networks import GroupedEncoder
 from rocket_quentin.ppo.settling_env import SettlingEnv
 from rocket_quentin.ppo.settling_policy import SettlingEncoder, warm_start
 

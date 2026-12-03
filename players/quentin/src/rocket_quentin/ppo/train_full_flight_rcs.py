@@ -15,7 +15,7 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import SubprocVecEnv
 
 from rocket_common.tracking import RunInfo, start_trackers
-from rocket_mathis.env import decode
+from rocket_mathis.env.observation import LAYOUTS
 from rocket_quentin.ppo.contract_v2_env import ContractV2TerminalEnv
 from rocket_quentin.ppo.settling_env import BASE_OBSERVATIONS
 from rocket_quentin.ppo.settling_policy import warm_start
@@ -40,8 +40,8 @@ class FullFlightReward(gym.Wrapper):
         self.guidance = env.guidance
 
     def _potential(self, obs):
-        state = decode(obs)
-        config = self.guidance
+        state = LAYOUTS["v1"].decode(obs[:BASE_OBSERVATIONS])
+        config = self.guidance.reward
         return float(
             -config.w_vel * np.linalg.norm(state["velocity_error"])
             - config.w_pos * np.linalg.norm(state["position"])
@@ -60,21 +60,21 @@ class FullFlightReward(gym.Wrapper):
         obs, _, terminated, truncated, info = self.env.step(action)
         potential = self._potential(obs)
         fuel = info["fuel_remaining_kg"]
-        reward = self.guidance.gamma * potential - self.potential - (self.fuel - fuel)
+        reward = self.guidance.reward.gamma * potential - self.potential - (self.fuel - fuel)
         self.potential, self.fuel = potential, fuel
         outcome = info["outcome"]
         if outcome == "landed":
             proximity = max(0, 1 - info["distance_to_center_m"] / 7.5)
-            reward += self.guidance.landed_reward + self.guidance.precision_bonus * proximity
+            reward += self.guidance.reward.landed_reward + self.guidance.reward.precision_bonus * proximity
             reward += 8 * int(not self.env.engine_on)
         elif outcome == "hard_landing":
             excess = info["impact_speed_m_s"] - 2
             reward += max(
-                self.guidance.failure_reward,
+                self.guidance.reward.failure_reward,
                 self.guidance.hard_landing_reward + self.guidance.hard_landing_slope * excess,
             )
         elif terminated or truncated:
-            reward += self.guidance.failure_reward
+            reward += self.guidance.reward.failure_reward
         info["is_success"] = outcome == "landed"
         return obs, float(reward), terminated, truncated, info
 

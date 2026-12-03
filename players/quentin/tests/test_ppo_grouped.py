@@ -4,14 +4,13 @@ import mujoco
 import numpy as np
 import pytest
 
-from rocket_mathis.config import EnvConfig
-from rocket_mathis.env import RocketLandingEnv
+from rocket_mathis.env import EnvConfig, RocketLandingEnv
 from rocket_quentin.ppo.grouped_env import GroupedEnv
 
 
 @pytest.mark.parametrize("phase", [0, 1])
 def test_same_sampled_starts_as_mathis(phase):
-    config = EnvConfig(phase=phase)
+    config = EnvConfig(phase=phase, observation="v1")
     quentin, mathis = GroupedEnv(config), RocketLandingEnv(config)
     try:
         for env in (quentin, mathis):

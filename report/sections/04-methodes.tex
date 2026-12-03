@@ -70,14 +70,9 @@ appris à se poser. \algo{td3} explore avec un bruit gaussien fixe d'écart-type
 
 \paragraph{Pourquoi c'est délicat ici.} La poussée a un seuil : sous 0, le moteur s'éteint. Un bruit centré
 près de ce seuil fait clignoter le moteur, et avec un seul allumage, un allumage trop tôt ne se rattrape plus.
-Nous avons testé deux remèdes :
-\begin{itemize}
-  \item \textbf{moins de bruit sur la poussée} (écart-type 0,2) que sur les autres commandes : l'apprentissage est
-        plus rapide et plus régulier, sans que le plafond monte ;
-  \item \textbf{gSDE} \citep{raffin2022}, un bruit qui dépend de l'état et ne change que tous les 4 pas. Avec les
-        réglages conseillés pour le contrôle continu, l'exploration de départ est trop faible pour découvrir
-        l'atterrissage : 37\,\% au contrat, contre 68\,\% sans lui. Non retenu.
-\end{itemize}
+Deux remèdes sont possibles : moins de bruit sur la poussée que sur les autres commandes, ou gSDE
+\citep{raffin2022}, un bruit qui dépend de l'état et ne change que tous les 4 pas. Nous avons testé les deux
+(\cref{sec:exp-mathis}).
 
 \paragraph{Exploiter sans bruit.} Une fois l'agent entraîné, nous jouons l'action moyenne de sa politique, sans
 tirage. L'écart entre les deux est grand : à un même moment de l'entraînement, la politique sans bruit se posait 9
@@ -158,27 +153,23 @@ mélanger dès la première couche.
 \paragraph{Séparer l'acteur et le critique.} Dans \algo{ppo}, Stable-Baselines3 fait partager les encodeurs par
 l'acteur et le critique. Or le critique se trompe beaucoup sur ce problème, de plusieurs centaines de points, et
 ses gradients déforment aussi les représentations de l'acteur. Donner à chacun ses propres encodeurs est l'un des
-choix qui comptent le plus pour les méthodes sur politique \citep{andrychowicz2021}, et c'est le cas ici : la
-réussite en phase~2 passe de \moy{90}{4} à 99,5\,\% (\cref{sec:exp-mathis}).
+choix qui comptent le plus pour les méthodes sur politique \citep{andrychowicz2021}.
 
 \paragraph{Mettre les retours à l'échelle.} Un vol réussi rapporte plus de 140 points, et l'erreur du critique se
 compte en centaines. Diviser les récompenses par l'écart-type courant des retours, pendant l'entraînement
 seulement, rend ces erreurs et les avantages plus réguliers \citep{engstrom2020}. Le modèle final combine les deux :
-encodeurs séparés et retours mis à l'échelle. Un réseau plus large (encodeurs de 128, fusion de 512) n'apporte
-rien de plus et coûte 40\,\% de temps d'entraînement.
+encodeurs séparés et retours mis à l'échelle.
 
 \subsection{Outils et pratique expérimentale}
 \label{sec:outils}
 
 \paragraph{Outils.} Les trois parties utilisent Stable-Baselines3 \citep{raffin2021} pour les algorithmes,
 Gymnasium \citep{towers2024} pour l'interface des environnements, MuJoCo pour la physique et PyTorch pour les
-réseaux. Les entraînements longs tournent sur un PC de l'équipe, piloté à distance ; les campagnes, c'est-à-dire
-des séries de runs, se lancent et se reprennent par une seule commande.
+réseaux.
 
 \paragraph{Suivi.} Chaque entraînement est enregistré dans un projet Weights \& Biases commun, un groupe par
 membre : la configuration complète, les courbes d'apprentissage et les mesures du contrat (\cref{tab:mesures}). Les
-tableaux de l'\cref{ann:experiences} et plusieurs figures sont produits directement depuis ce projet, par un
-script versionné avec le rapport.
+tableaux de l'\cref{ann:experiences} et plusieurs figures en sont tirés directement.
 
 \paragraph{Plusieurs graines.} Deux entraînements identiques ne donnent pas le même agent
 \citep{henderson2018}. Chaque configuration est donc entraînée sur 2 à 8 graines, et nous donnons la moyenne,

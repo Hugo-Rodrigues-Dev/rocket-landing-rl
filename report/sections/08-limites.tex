@@ -2,20 +2,58 @@
 \label{sec:limites}
 
 \subsection{Modélisation physique}
-% Pas d'aérodynamique (pas de vitesse limite, départs bas uniquement) ; actionneurs instantanés (poussée, tuyère et
-% RCS sans dynamique ni limite de variation) ; vent sans couple ; carburant sans ballottement ; pas d'effet de sol.
-\afaire{}
+
+Le simulateur garde l'essentiel d'un atterrissage, mais en simplifie plusieurs aspects.
+\begin{itemize}
+  \item \textbf{Pas d'aérodynamique.} Sans traînée, la fusée n'a pas de vitesse limite : partie de plus haut,
+        elle arriverait trop vite pour être freinée. C'est pourquoi les départs se font à 100\,m, au lieu de
+        plusieurs kilomètres pour un vrai booster, et seul le moteur peut déplacer la fusée sur le côté.
+  \item \textbf{Des actionneurs instantanés.} La poussée, la tuyère et le RCS prennent la valeur commandée
+        immédiatement, sans délai ni limite de variation. Un vrai moteur met du temps à monter en poussée.
+  \item \textbf{Un vent et un carburant simplifiés.} Le vent pousse la fusée sans la faire tourner. Le carburant
+        allège la fusée sans déplacer son centre de masse ni ballotter.
+  \item \textbf{Pas d'effet de sol}, alors que le jet qui frappe le pont modifie la poussée dans les derniers mètres.
+\end{itemize}
 
 \subsection{Perception}
-% État parfait et complet : ni bruit, ni retard, ni estimateur.
-\afaire{}
+
+L'agent reçoit l'état exact de la fusée et du pont, sans bruit, sans retard et sans estimateur. Un vrai booster
+reconstruit son état à partir de capteurs imparfaits (centrale inertielle, GPS, radar altimètre), et ses erreurs
+se propagent jusqu'au contact. Le modèle n'a jamais été testé avec une observation bruitée. Il ne voit pas non plus
+le mouvement du pont : il ne peut donc pas attendre que le pont soit à plat pour se poser.
 
 \subsection{Méthode et évaluation}
-% Variance d'une graine à l'autre, choix du meilleur sur 4, récompense et mesures conçues à la main, plafond
-% d'environ 92 % avec un seul allumage, pas de robustesse testée aux paramètres, 100 vols au contrat.
-\afaire{}
+
+\begin{itemize}
+  \item \textbf{Peu de vols et peu de graines.} 100 vols au contrat et 2 à 4 graines par configuration
+        suffisent à voir les grands écarts, pas à départager des configurations proches
+        (\cref{sec:statistiques}).
+  \item \textbf{Une récompense écrite à la main.} L'agent optimise ce que nous avons récompensé. Les bonus de vol
+        court et de toucher doux expriment nos préférences ; d'autres poids donneraient un autre compromis entre
+        rapidité, carburant et douceur.
+  \item \textbf{Le plafond du seul allumage.} Toutes nos configurations à un seul allumage plafonnent vers 92\,\%
+        en moyenne sur les graines, et les échecs restants ont une cause physique (\cref{sec:echecs}).
+  \item \textbf{Aucune robustesse testée aux paramètres.} La masse, la poussée maximale ou la taille de la fusée
+        sont fixes. Nous ne savons pas comment le modèle réagirait à une fusée un peu différente.
+  \item \textbf{Trois environnements.} Chacun a écrit le sien à partir du même contrat ; les comparaisons entre
+        nos approches restent donc approximatives (\cref{sec:comparaison}).
+\end{itemize}
 
 \subsection{Perspectives}
-% Traînée et entry burn, dynamique des actionneurs, randomisation de domaine, ablation de l'observation v2,
-% balayage systématique des hyperparamètres.
-\afaire{}
+
+\begin{itemize}
+  \item \textbf{Viser les départs difficiles.} Les échecs se concentrent sur 8\,\% des départs. Les tirer plus
+        souvent à l'entraînement, ou laisser l'agent couper brièvement le moteur pendant la traversée, sont les
+        pistes les plus directes pour dépasser le plafond.
+  \item \textbf{Ajouter la traînée.} Avec la résistance de l'air, on pourrait partir de plus haut, avec un
+        premier freinage en altitude (\emph{entry burn}) avant l'allumage d'atterrissage, comme un vrai booster.
+  \item \textbf{Rendre l'agent robuste.} Donner une dynamique aux actionneurs, bruiter l'observation et faire
+        varier la masse, la poussée et le vent à chaque vol (randomisation de domaine) pour préparer un
+        transfert hors du simulateur.
+  \item \textbf{Voir le pont bouger.} Ajouter l'inclinaison et la vitesse du pont à l'observation, une fois le
+        pilote appris au calme, pour qu'il choisisse son moment.
+  \item \textbf{Comparer à l'optimum.} Les méthodes de guidage par optimisation convexe calculent la trajectoire
+        de consommation minimale \citep{acikmese2007,blackmore2016}. Elles donneraient une référence plus
+        exigeante que notre PD, et un point de comparaison direct avec l'apprentissage
+        \citep{gaudet2020}.
+\end{itemize}

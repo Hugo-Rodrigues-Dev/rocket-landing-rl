@@ -113,9 +113,8 @@ nous avons ajouté les deux dernières pour comparer la qualité des vols réuss
 
 Le problème n'a pas été fixé une fois pour toutes. Nos premiers essais ont révélé des choix qui rendaient
 l'apprentissage impossible, ou le problème plus éloigné d'un vrai atterrissage. Le \cref{tab:cadrage} résume les
-changements les plus importants. Ceux qui touchent au contrat ont été décidés à trois, par une demande de fusion
-relue par les deux autres ; les autres concernent l'environnement et l'agent de Mathis, qui portent la solution
-retenue.
+changements les plus importants. Ceux qui touchent au contrat valent pour les trois environnements ; les autres
+concernent l'environnement et l'agent de Mathis, qui portent la solution retenue.
 
 \begin{table}[htbp]
   \centering\small
@@ -167,30 +166,18 @@ se rattrape plus, ce qui coûte quelques points de réussite (\cref{sec:exp-math
 \label{sec:environnement}
 
 Chacun de nous a écrit son environnement à partir du contrat. Nous décrivons ici celui de Mathis, qui porte la
-solution retenue ; ceux d'Hugo et de Quentin sont présentés avec leurs expériences (\cref{sec:experiences}). Il
-s'agit de \fichier{RocketLandingEnv}, une sous-classe de
-l'environnement MuJoCo de Gymnasium \citep{towers2024}, enregistrée sous le nom
-\fichier{rocket\_mathis/RocketLanding-v0}.
+solution retenue ; ceux d'Hugo et de Quentin sont présentés avec leurs expériences (\cref{sec:experiences}). C'est
+un environnement MuJoCo au sens de Gymnasium \citep{towers2024}.
 
-\paragraph{Respect de l'API.} L'environnement passe le vérificateur de Gymnasium (\fichier{check\_env}). Une même
-graine redonne le même épisode. L'issue du vol et les mesures du contrat sont renvoyées dans
-\fichier{info} à la fin de chaque épisode.
+\paragraph{Respect de l'API.} L'environnement passe le vérificateur de Gymnasium. Une même graine redonne le même
+épisode. L'issue du vol et les mesures du contrat sont renvoyées à la fin de chaque épisode.
 
-\paragraph{Configuration.} Tous les réglages sont regroupés dans un objet \fichier{EnvConfig}. Il sépare la tâche
-du contrat (départ, barge, carburant, vagues, vent, conditions de fin) des choix propres à l'agent (récompense,
-fréquence de décision, observation). Choisir une phase revient à fixer \fichier{phase} de 0 à 4. Chaque réglage se
-modifie aussi en ligne de commande, par exemple \fichier{-{}-set fuel.mass=80}, ce qui rend les ablations simples
-à lancer. Les évaluations remettent toujours la tâche du contrat, quels que soient les réglages de
+\paragraph{Configuration.} Tous les réglages sont regroupés en un seul endroit, qui sépare la tâche du contrat
+(départ, barge, carburant, vagues, vent, conditions de fin) des choix propres à l'agent (récompense, fréquence de
+décision, observation). Choisir une phase revient à fixer un numéro de 0 à 4, et chaque réglage se modifie au
+lancement d'un entraînement, ce qui rend les ablations simples à lancer. Les évaluations remettent toujours la tâche du contrat, quels que soient les réglages de
 l'entraînement.
 
-\paragraph{Simulation.} MuJoCo avance par pas de 2\,ms, soit 50 pas par décision. Le moteur, les RCS et la barge
-sont des actionneurs MuJoCo : leur effet est calculé en C, et la boucle Python ne s'exécute qu'une fois par
-décision, sauf près du pont, où les contacts sont suivis pas à pas. Sur un cœur, l'environnement joue environ
-3\,500 décisions par seconde, et un entraînement \algo{ppo} sur 8 environnements en parallèle de 2\,300 à 3\,300 pas par seconde.
-
-\paragraph{Tests.} 158 tests vérifient la physique (poussée, tuyère, vagues, vent, amortisseurs), les fins
-d'épisode, la récompense, l'observation et les mesures. Un outil de non-régression rejoue 320 vols de référence
-et vérifie qu'un remaniement du code ne change aucune trajectoire.
-
-\paragraph{Visualisation.} Les vols se regardent en direct dans la fenêtre de MuJoCo, s'exportent en GIF, et se
-rejouent dans une démo 3D accessible dans un navigateur, qui a servi à la soutenance.
+\paragraph{Simulation et tests.} Sur un cœur de processeur, l'environnement joue environ 3\,500 décisions par
+seconde. Une série de tests automatiques vérifie la physique (poussée, tuyère, vagues, vent, amortisseurs), les fins
+d'épisode, la récompense, l'observation et les mesures.

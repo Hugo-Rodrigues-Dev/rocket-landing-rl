@@ -2,22 +2,132 @@
 \label{sec:solution}
 
 \subsection{Fiche du modèle}
-% \modele{ppo-final-phase2} et \modele{ppo-final-phase0} : architecture (schéma TikZ), paramètres, entrées, sorties.
-\afaire{fiche du modèle et schéma du réseau.}
+
+La solution tient en deux modèles de même architecture : l'un, entraîné en phase~2, pilote les phases 2 à 4 ;
+l'autre, entraîné en phase~0, pilote les phases 0 et 1, où le carburant n'est pas limité.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Algorithme & \algo{ppo} \citep{schulman2017}, implémentation de Stable-Baselines3 \citep{raffin2021} \\
+    Réseau & Acteur et critique séparés, chacun avec son encodeur par groupes (\cref{fig:reseau}) ;
+      \num{237837} paramètres \\
+    Entrée & L'observation du \cref{tab:observation}, une décision toutes les 0,1\,s \\
+    Sortie & Les 6 commandes continues du \cref{tab:actions} ; à l'évaluation, l'action moyenne, sans tirage \\
+    Récompense & Guidage vers la vitesse de référence (\cref{eq:recompense}), avec les bonus de vol court, de
+      stabilisation et de toucher doux \\
+    Contrainte & Un seul allumage : une fois allumé, le moteur tourne jusqu'au contact \\
+    Entraînement & Phase~2, 6 millions de décisions, curriculum de départ ; phase~0, 1,5 million \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Fiche du modèle final.}
+  \label{tab:fiche}
+\end{table}
 
 \subsection{Hyperparamètres}
-\afaire{tableau complet.}
+\label{sec:hyperparametres}
+
+Le facteur d'actualisation a été allongé pour que l'atterrissage compte dès le départ (\cref{sec:cadrage}). Les
+autres réglages ont été fixés tôt et n'ont été modifiés qu'un à un, sans balayage systématique.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabular}{@{}l r @{\hspace{2.5em}} l r@{}}
+    \toprule
+    Réglage & Valeur & Réglage & Valeur \\
+    \midrule
+    Environnements en parallèle & 8 & Facteur d'actualisation \(\gamma\) & 0,998 \\
+    Décisions par collecte et par env. & \num{1024} & \(\lambda\) de l'estimateur GAE & 0,95 \\
+    Taille des mini-lots & 256 & Écrêtage du ratio & 0,2 \\
+    Passes par collecte & 10 & Poids de l'entropie & 0,005 \\
+    Taux d'apprentissage & \(3 \cdot 10^{-4}\) & Poids de la perte du critique & 0,5 \\
+    Norme maximale du gradient & 0,5 & Log écart-type initial & \(-0{,}5\) \\
+    \addlinespace
+    Dimension d'un groupe encodé & 64 & Retours mis à l'échelle & oui \\
+    Sortie de l'encodeur & 256 & Encodeur partagé acteur--critique & non \\
+    Couche cachée des têtes & 256 & & \\
+    \bottomrule
+  \end{tabular}
+  \caption{Hyperparamètres du modèle final.}
+  \label{tab:hyperparametres}
+\end{table}
 
 \subsection{Entraînement et sélection}
-% Curriculum, meilleur modèle en cours d'entraînement, choix final sur 500 vols jamais vus, règles fixées à
-% l'avance (players/mathis/src/rocket_mathis/experiments/selection.py), temps de calcul.
-\afaire{}
+\label{sec:selection}
+
+Chaque entraînement suit le curriculum de la \cref{sec:exploration}. Tous les \num{25000} pas, l'agent joue 40 vols
+sans bruit, sur des départs propres à ce contrôle ; le modèle qui en réussit le plus est gardé, à égalité celui
+au meilleur retour moyen. On garde ainsi le meilleur moment de l'entraînement, pas le dernier.
+
+Le choix final suit des règles écrites avant la campagne. La configuration est celle qui réussit le mieux en
+moyenne sur ses quatre graines. Parmi ces quatre graines, le modèle retenu est celui qui réussit le mieux sur 500
+vols jamais vus par phase, tirés à part des vols d'entraînement et du contrat. Le contrat ne sert qu'à la mesure
+finale : son score n'a influencé aucun choix.
 
 \subsection{Résultats}
-% Par phase : contrat et 500 vols jamais vus ; comportement (durée du vol, carburant, contact, stabilisation) ;
-% comparaison avec le contrôleur écrit à la main.
-\afaire{}
+\label{sec:resultats}
+
+Le modèle de phase~0 se pose dans 100\,\% des vols du contrat en phases 0 et 1. Le \cref{tab:resultats} détaille
+celui de phase~2.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabular}{@{}l r r r@{}}
+    \toprule
+    & Phase 2 & Phase 3 & Phase 4 \\
+    \midrule
+    Réussite, 100 vols du contrat & \textbf{95\,\%} & \textbf{96\,\%} & \textbf{95\,\%} \\
+    \quad PD à un seul allumage, mêmes vols & 100\,\% & 97\,\% & 96\,\% \\
+    Réussite, 500 vols jamais vus & 98,8\,\% & 99,0\,\% & 98,4\,\% \\
+    \addlinespace
+    Écart au centre du pont & 0,94\,m & 1,05\,m & 1,27\,m \\
+    Vitesse verticale au contact & 1,30\,m/s & 1,21\,m/s & 1,39\,m/s \\
+    Temps de stabilisation & 0,38\,s & 0,89\,s & 0,92\,s \\
+    Carburant restant & 17,5\,kg & 17,6\,kg & 17,6\,kg \\
+    \bottomrule
+  \end{tabular}
+  \caption{Le modèle final en phases 2 à 4, avec un seul allumage. Les mesures de comportement portent sur les vols
+    réussis du contrat ; la limite au contact est 2\,m/s.}
+  \label{tab:resultats}
+\end{table}
+
+Trois points ressortent.
+\begin{itemize}
+  \item \textbf{Un modèle pour trois phases.} Entraîné au calme, il garde la même réussite sous les vagues et le
+        vent ; seuls la précision et le temps de stabilisation se dégradent, parce que le pont bouge sous la fusée.
+  \item \textbf{Plus rapide et plus économe que le PD.} En phase~2, il se pose en 8,2\,s contre 9,9\,s et garde
+        17,5\,kg de carburant contre 12,2\,kg : il allume plus tard et plus fort (\cref{fig:mathis-vol}).
+  \item \textbf{Un contact moins doux.} Il touche le pont à 1,2 à 1,4\,m/s, contre 1,0\,m/s pour le PD en
+        phase~2, en restant sous la limite de 2\,m/s.
+\end{itemize}
+
+L'écart entre le contrat (95\,\%) et les vols jamais vus (98,8\,\%) n'est pas significatif : les deux intervalles
+de confiance se recouvrent (\cref{sec:statistiques}), et les départs difficiles y sont aussi fréquents.
 
 \subsection{Analyse des échecs}
-% Une bande d'images (\bande) par type d'échec.
-\afaire{}
+\label{sec:echecs}
+
+Pour voir où le modèle échoue, nous l'avons rejoué sur les 500 vols jamais vus de chaque phase, en notant pour
+chacun le décalage horizontal et l'altitude au départ (\cref{fig:echecs}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/echecs-departs.pdf}
+  \caption{Départ des 1\,500 vols jamais vus des phases 2 à 4, selon l'issue. Les mêmes départs reviennent dans
+    chaque phase. La zone rose regroupe les départs à plus de 27\,m du pont et sous 95\,m d'altitude. Rejoué sur
+    une autre machine que celle de la sélection, le modèle échoue ici 23 fois au lieu de 19
+    (\cref{sec:statistiques}).}
+  \label{fig:echecs}
+\end{figure}
+
+Les échecs se concentrent dans un coin : les départs à la fois très décalés et bas. Ils ne représentent que 8\,\%
+des vols, mais la moitié des échecs (12 sur 23), soit un taux d'échec de 10\,\% contre moins de 1\,\% ailleurs.
+Dans 18 échecs sur 23, le réservoir est vide à la fin du vol. L'issue la plus fréquente est un atterrissage trop
+dur (11 vols), puis la mer à côté du pont (6), le pont touché par la coque (4) et la sortie de zone (2).
+
+Le mécanisme est toujours le même. Sans aérodynamique, seul le moteur déplace la fusée sur le côté : pour
+rattraper 30\,m en partant bas, il faut pousser fort et en biais dès le début. Le moteur ne pouvant être rallumé,
+l'agent doit l'allumer tôt ; le carburant s'épuise avant la fin du freinage, et la fusée tombe sur le pont ou à
+côté. Un modèle qui rallume peut couper le moteur pendant la traversée et garder du carburant pour freiner : c'est
+l'essentiel des 5 à 9 points qui le séparent du modèle à un seul allumage (\cref{tab:mathis-allumage}).

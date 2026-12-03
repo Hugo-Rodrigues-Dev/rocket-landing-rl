@@ -1,27 +1,299 @@
 \subsection{Mathis : PPO, un réseau par groupes, un seul allumage}
 \label{sec:exp-mathis}
 \auteur{Mathis}
-% Le fil des campagnes en six temps plutôt que les 17 étapes du journal (players/mathis/README.md).
+
+% Barres horizontales des figures de cette partie : \barre{y}{étiquette}{moyenne}{écart-type ou vide}{couleur}
+\newcommand{\barre}[5]{%
+  \node[anchor=east, align=right, font=\footnotesize] at (-1.5,#1) {#2};
+  \fill[#5] (0,#1-0.3) rectangle (#3,#1+0.3);
+  \if\relax\detokenize{#4}\relax\else
+    \draw[black!70] (#3-#4,#1) -- (#3+#4,#1);
+    \draw[black!70] (#3-#4,#1-0.12) -- (#3-#4,#1+0.12);
+    \draw[black!70] (#3+#4,#1-0.12) -- (#3+#4,#1+0.12);
+  \fi
+  \node[anchor=west, font=\footnotesize] at (101,#1) {\num{#3}\,\%\if\relax\detokenize{#4}\relax\else{} \(\pm\)\,\num{#4}\fi};
+}
+% Axe de 0 à 100 %, seuil de la phase, sous des barres de y = 1 à y = n.
+\newcommand{\axe}[3]{%
+  \foreach \x in {0,25,50,75,100} {
+    \draw[gris!25] (\x,0.4) -- (\x,#1+0.6);
+    \node[below, gris, font=\footnotesize] at (\x,0.4) {\x};
+  }
+  \draw[dashed, gris] (#2,0.4) -- (#2,#1+0.6) node[above, font=\footnotesize] {#3};
+}
 
 \subsubsection{Approche et hypothèse}
-\afaire{}
+
+J'ai suivi une seule approche, \algo{ppo} en commande directe, et j'ai cherché ce qui l'empêchait d'apprendre. Mon
+hypothèse de départ : si la récompense, l'observation et le réseau sont bien posés, un agent entraîné sur les
+phases faciles suffit pour les suivantes, sans réentraînement. Le plus dur n'est pas de donner plus d'informations à
+l'agent, mais de rendre le problème \emph{apprenable}.
+
+Je présente ce travail en six temps : rendre le problème apprenable, la phase~2, ce qui fait apprendre \algo{ppo}, un seul
+allumage, les vagues et le vent, et le choix du modèle final.
 
 \subsubsection{Mise en place}
-\afaire{}
+
+\begin{itemize}
+  \item \textbf{Environnement} : le mien, décrit en \cref{sec:environnement}, et son MDP (\cref{sec:mdp}).
+  \item \textbf{Algorithme} : \algo{ppo} de Stable-Baselines3, 8 simulations en parallèle, lots de \(8 \times
+        1\,024\) décisions, 10 passes sur des mini-lots de 256, taux d'apprentissage \(3 \cdot 10^{-4}\),
+        \(\gamma = 0{,}998\), \(\lambda = 0{,}95\), écrêtage 0,2. Les réglages complets sont dans le
+        \cref{tab:hyperparametres}.
+  \item \textbf{Réseau} : le perceptron de Stable-Baselines3 au début, puis mon réseau par groupes
+        (\cref{fig:reseau}).
+  \item \textbf{Référence} : deux contrôleurs PD écrits à la main, l'un qui rallume le moteur quand il veut,
+        l'autre qui ne l'allume qu'une fois. Ils servent à prouver qu'une phase est faisable et à donner un score à
+        battre.
+  \item \textbf{Matériel} : un PC sous Windows~11 : processeur AMD Ryzen~5 9600X (6~cœurs, 12~fils), 32\,Go de
+        mémoire, carte graphique NVIDIA GeForce RTX~4070 SUPER (12\,Go) ; logiciels :
+        Python~3.12, PyTorch~2.15, Stable-Baselines3~2.9 et Gymnasium~1.4. Un entraînement de 3 millions de
+        décisions y prend de 30 à 60 minutes.
+\end{itemize}
 
 \subsubsection{Protocole}
-\afaire{}
+
+Chaque question est posée par une \emph{campagne} : une seule chose change par rapport à une configuration de
+référence, entraînée sur 2 à 8 graines et évaluée comme décrit en \cref{sec:protocole,sec:outils}. Les modèles
+entraînés en phase~2 sont rejoués tels quels en phases~3 et~4. Les campagnes retenues sont détaillées en
+\cref{ann:experiences}.
 
 \subsubsection{Résultats}
-\paragraph{Fondations (phases 0 et 1).} \afaire{refonte de la récompense, réseau par groupes, \algo{ppo} contre \algo{sac} et \algo{td3}.}
-\paragraph{Phase 2 : carburant et poussée minimale.} \afaire{coût du carburant, curriculum jugé sans bruit, RCS.}
-\paragraph{Phase 3 : les vagues.} \afaire{entraîner avec les vagues échoue, transférer fait oublier, le modèle de phase 2 tient seul.}
-\paragraph{Ce qui fait apprendre \algo{ppo}.} \afaire{critique séparé, retours normalisés, ablation.}
-\paragraph{Un seul allumage.} \afaire{contrainte, bonus d'efficacité, toucher doux.}
-\paragraph{Vent, observation, finale.} \afaire{phase 4, observation v2 non retenue, finale et sélection.}
+
+\paragraph{1. Rendre le problème apprenable (phases 0 et 1).}
+Mes cinq premières versions de l'environnement ont toutes échoué. Chaque fois, l'agent avait trouvé une stratégie
+rentable qui n'était pas l'atterrissage : planer à 15\,m du pont jusqu'au temps écoulé, tant qu'attendre ne
+coûtait rien, ou s'éloigner du pont pour sortir de la zone, tant que \(\Phi\) était fixé à zéro en fin d'épisode et
+que la sortie « remboursait » le potentiel négatif. La refonte qui a suivi est résumée au \cref{tab:cadrage}.
+
+Après cette refonte, avec le cône d'approche et le repère de cap, \algo{ppo} se pose 100 fois sur 100 en
+phase~0, et 99 fois sur 100 en phase~1, sur une barge mobile qu'il n'a jamais vue pendant l'entraînement.
+\algo{td3}, dans les mêmes conditions, apprend d'abord à se poser depuis les départs faciles, puis se met à planer
+jusqu'au temps écoulé : les 100 vols du contrat finissent ainsi, et une seconde graine suit le même chemin. J'ai donc continué avec
+\algo{ppo}.
+
+Mon réseau par groupes fait mieux que le perceptron de Stable-Baselines3 (\cref{tab:mathis-reseau}) : il atteint
+les départs du contrat presque trois fois plus vite et se pose trois fois plus près du centre, pour 25\,\% de
+paramètres en plus. Il n'y a qu'une graine par réseau, mais le réseau par groupes a gardé cet avantage dans
+toutes les campagnes suivantes.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabular}{@{}l r r r r@{}}
+    \toprule
+    Réseau & Paramètres & Atteint les départs du contrat & Réussite, phase 0 & Précision \\
+    \midrule
+    Perceptron de SB3 (\(2 \times 256\)) & \num{146000} & après \num{881000} décisions & 100\,\% & 0,64\,m \\
+    Par groupes & \num{185000} & après \textbf{\num{316000}} décisions & 100\,\% & \textbf{0,22\,m} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Les deux réseaux en phase~0, même graine, 1,5 million de décisions. Précision : distance médiane au
+    centre du pont.}
+  \label{tab:mathis-reseau}
+\end{table}
+
+\paragraph{2. La phase 2 : carburant et poussée minimale.}
+En phase~2, le moteur allumé pousse au moins à 60\,\% et la fusée ne peut plus rester en l'air. Le premier
+\algo{ppo} plafonne à 51\,\%. La \cref{fig:mathis-echelle} montre ce qui l'a fait progresser, dans l'ordre :
+
+\begin{itemize}
+  \item \textbf{les RCS} dès la phase~2, sans quoi la fusée ne peut plus s'orienter moteur éteint, et un
+        curriculum jugé sur des vols sans bruit (\cref{sec:exploration}), sans quoi l'agent restait bloqué au
+        niveau 0,2 ;
+  \item \textbf{un coût de 1 par kg de carburant brûlé} : sans lui, le carburant ne coûtait qu'à travers l'échec
+        quand le réservoir se vidait, trop tard pour être appris. Avec un coût de 2, l'agent n'ose plus allumer ;
+  \item \textbf{un pont moins incliné et des jambes amorties}, deux changements du contrat qui suppriment les
+        basculements après le contact ;
+  \item \textbf{l'acteur et le critique séparés} (paragraphe suivant) : 99,5\,\%.
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}[x=0.075cm, y=0.48cm]
+    \axe{8}{85}{seuil 85\,\%}
+    \barre{8}{Premier \algo{ppo} (80\,kg de carburant)}{51}{}{gris!45}
+    \barre{7}{+ RCS, curriculum jugé sans bruit}{55}{}{gris!45}
+    \barre{6}{+ coût du carburant, 1 par kg}{84}{9}{gris!45}
+    \barre{5}{+ pont à \(\pm\)2,1°, jambes amorties}{90}{4}{gris!45}
+    \barre{4}{+ acteur et critique séparés}{99.5}{}{gris!70}
+    \barre{3}{Un seul allumage imposé, bonus d'efficacité}{91}{2}{accent!45}
+    \barre{2}{+ bonus de toucher doux}{92}{4}{accent!45}
+    \barre{1}{\textbf{Modèle final} (meilleure graine, 6\,M de décisions)}{95}{}{accent}
+  \end{tikzpicture}
+  \caption{Réussite en phase~2 sur les 100 vols du contrat, version après version. Les barres d'erreur donnent
+    l'écart-type sur 4 graines ; les autres lignes viennent d'une ou deux graines. En gris, le moteur peut
+    rallumer ; en orange, un seul allumage. À partir de la deuxième ligne, le
+    réservoir contient 50\,kg, comme dans le contrat.}
+  \label{fig:mathis-echelle}
+\end{figure}
+
+\paragraph{3. Ce qui fait apprendre \algo{ppo}.}
+À 90\,\%, les modèles semblaient plafonner. J'ai testé cinq changements, un seul à la fois, sur deux à trois
+graines (\cref{fig:mathis-concepts}). Trois touchent l'apprentissage : séparer l'acteur et le critique, élargir le
+réseau, mettre les retours à l'échelle. Tous les trois atteignent 98 à 99,5\,\%. Les deux autres ajoutent de
+l'information ou changent le moteur : l'agent observe la marge de freinage qu'il lui reste, ou le moteur ne
+s'éteint qu'en dessous d'un seuil plus bas. Ils n'apportent rien.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig-reseaux}
+  \caption{Ce qui fait apprendre \algo{ppo} en phase~2. Une barre par configuration, un point par graine ; en
+    gris foncé, la configuration de départ. En orange, ce qui dépasse la référence de plus de 3 points ; en gris
+    clair, ce qui ne l'améliore pas. Les lignes « sans… » retirent une option à la configuration qui réunit les
+    trois.}
+  \label{fig:mathis-concepts}
+\end{figure}
+
+Le goulot n'était donc pas ce que l'agent voit, mais la façon dont il apprend. Le critique se trompe de plusieurs
+centaines de points, et ses erreurs passaient dans l'acteur par l'encodeur partagé. L'ablation confirme que deux
+options suffisent, quelles qu'elles soient. J'ai gardé le réseau de base, avec l'acteur et le critique séparés et
+les retours mis à l'échelle : le réseau large ne gagne rien et coûte 40\,\% de temps d'entraînement en plus.
+
+\paragraph{4. Un seul allumage.}
+Ces modèles se posaient presque toujours, mais en rallumant le moteur 9 à 14 fois par vol (\cref{fig:mathis-vol},
+en haut). Le contrat l'autorise. Un vrai booster, lui, tombe librement, puis allume son moteur une seule fois pour
+freiner. J'ai donc imposé cette contrainte au moteur (\cref{sec:cadrage}) : une fois allumé, il tourne jusqu'au
+contact.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{vol-allumages}
+  \caption{La poussée pendant le premier vol du contrat, en phase~2, pour trois pilotes partis du même point. Le
+    modèle qui rallume dose sa poussée par impulsions. Le modèle final allume une fois, plus tard que le
+    PD et plus fort, touche le pont 1,6\,s plus tôt et garde plus de carburant.}
+  \label{fig:mathis-vol}
+\end{figure}
+
+Le modèle qui rallume, rejoué avec cette contrainte, tombe à 20\,\% : il faut réentraîner. Avec la contrainte
+seule, l'agent apprend bien le freinage en un allumage, mais irrégulièrement d'une graine à l'autre. Les bonus de
+vol court et de stabilisation (\cref{sec:recompense}) rendent l'apprentissage régulier
+(\cref{tab:mathis-allumage}), et celui du toucher doux raccourcit la stabilisation.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabular}{@{}l r r r r r@{}}
+    \toprule
+    Phase 2, 100 vols du contrat & Réussite & Durée du vol & Carburant restant & Contact & Allumages \\
+    \midrule
+    PD à un seul allumage & 100\,\% & 9,9\,s & 12,2\,kg & 1,0\,m/s & 1 \\
+    Modèle qui rallume & 100\,\% & 9,6\,s & 13,8\,kg & 1,2\,m/s & 14 \\
+    \addlinespace
+    Un seul allumage, contrainte seule & \moy{86}{10} & 8,4\,s & 17,7\,kg & 1,5\,m/s & 1 \\
+    + bonus de vol court et de stabilisation & \moy{91}{2} & 8,5\,s & 17,2\,kg & 1,7\,m/s & 1 \\
+    \textbf{Modèle final} (+ toucher doux) & \textbf{95\,\%} & \textbf{8,2\,s} & \textbf{17,5\,kg} & 1,3\,m/s & 1 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Un seul allumage. Moyennes sur 4 graines, sauf pour les pilotes seuls. Contact : vitesse verticale au
+    premier contact, la limite étant 2\,m/s.}
+  \label{tab:mathis-allumage}
+\end{table}
+
+L'agent bat le PD en durée de vol et en carburant : il allume plus tard et plus fort. Il le paie au contact,
+plus rapide, et en réussite : sans rallumage, une erreur sur l'instant d'allumage ne se rattrape plus, et on perd
+5 à 9 points par rapport au modèle qui rallume. J'ai aussi essayé de guider la récompense vers un freinage tardif,
+comme un vrai \emph{suicide burn} : le contact est plus doux en phase~2, mais la réussite s'effondre dès que le pont
+bouge (59\,\%), faute de marge.
+
+\paragraph{5. Les vagues et le vent.}
+En phase~3, j'ai d'abord entraîné \algo{ppo} directement avec les vagues, puis essayé de
+réentraîner le modèle de phase~2, puis de faire guider le début des vols par le PD (jump start). Aucun de ces
+agents n'a dépassé le modèle de phase~2 rejoué tel quel (\cref{fig:mathis-vagues}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=0.075cm, y=0.48cm]
+    \axe{9}{80}{seuil 80\,\%}
+    \barre{9}{\algo{ppo} entraîné avec les vagues}{17}{10}{gris!45}
+    \barre{8}{idem, guidé au début par le PD (jump start)}{51}{9}{gris!45}
+    \barre{7}{idem, pont à \(\pm\)2,1°, jambes amorties}{67}{14}{gris!45}
+    \barre{6}{Modèle de phase 2 réentraîné avec les vagues}{40}{}{gris!45}
+    \barre{5}{Modèle de phase 2, tel quel}{71}{}{accent!35}
+    \barre{4}{idem, pont à \(\pm\)2,1°}{81}{}{accent!35}
+    \barre{3}{idem, + jambes amorties}{91}{}{accent!35}
+    \barre{2}{Meilleurs modèles de phase 2 qui rallument}{97}{2}{accent!60}
+    \barre{1}{\textbf{Modèle final}, un seul allumage}{96}{}{accent}
+  \end{tikzpicture}
+  \caption{Réussite en phase~3, sur les 100 vols du contrat. Sauf mention, le pont bascule de \(\pm\)3° et les
+    jambes sont rigides, comme dans la première version du contrat. En gris, les modèles entraînés avec les vagues ; en orange, ceux
+    entraînés au calme, qui ne voient pas le mouvement du pont. Barres d'erreur : écart-type sur 4 graines, ou étendue pour les 6 meilleurs modèles qui
+    rallument (95 à 99\,\%). Réentraîné : environ 40\,\% sur deux campagnes de 4 graines.}
+  \label{fig:mathis-vagues}
+\end{figure}
+
+Deux constats :
+\begin{itemize}
+  \item \textbf{Apprendre avec les vagues est trop dur.} Depuis zéro, le curriculum ne dépasse jamais le niveau
+        0,7 en 3 millions de décisions, même quand les vagues grandissent avec lui.
+  \item \textbf{Réentraîner fait oublier.} Le modèle de phase~2 passe de 71 à environ 40\,\%. Le critique n'a
+        jamais vu de vagues : ses premières estimations sont fausses et poussent l'acteur dans le mauvais sens.
+        L'échauffer seul pendant \num{300000} décisions limite la perte, sans jamais dépasser le modèle de départ.
+\end{itemize}
+
+À l'inverse, un bon pilote entraîné au calme encaisse les vagues : il corrige sa position et sa vitesse par
+rapport au pont, comme n'importe quelle perturbation. Chaque progrès de la phase~2 s'est retrouvé en phase~3,
+jusqu'à 95--99\,\% pour les meilleurs modèles qui rallument. Le vent de la phase~4 confirme la règle : un modèle entraîné
+dans le vent fait \moy{72}{9} en phase~4, un modèle entraîné au calme \moy{92}{3}.
+
+\paragraph{6. Ce qui n'a pas marché, et le modèle final.}
+Deux dernières pistes n'ont pas été retenues (\cref{tab:mathis-finale}). Une observation repensée, plus proche des
+capteurs d'un vrai booster, apprend nettement moins bien : elle retire l'écart à la vitesse de référence, sur
+lequel est calculé le guidage, et le critique doit le recalculer seul. L'exploration gSDE, réglée comme pour le
+contrôle continu, explore trop peu au départ pour découvrir l'atterrissage. Moins de bruit sur la poussée aide, sans
+relever le plafond.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabular}{@{}l r l@{}}
+    \toprule
+    Configuration (phase 2, 4 graines) & Réussite & Retenue \\
+    \midrule
+    Observation d'origine (v1) & \moy{92}{4} & oui \\
+    Observation repensée (v2) & 68\,\% & non \\
+    v2, moins de bruit sur la poussée & 79\,\% & non \\
+    v2, exploration gSDE & 37\,\% & non \\
+    \addlinespace
+    v1, entraînement doublé (6\,M de décisions) & \moy{92}{4} & oui, modèle final \\
+    v1, moins de bruit sur la poussée (8 graines) & \moy{92}{2} & non \\
+    \bottomrule
+  \end{tabular}
+  \caption{Les dernières campagnes. Toutes avec un seul allumage, l'acteur et le critique séparés et les retours
+    mis à l'échelle.}
+  \label{tab:mathis-finale}
+\end{table}
+
+Doubler l'entraînement ne change pas la moyenne : à 3 millions de décisions, l'apprentissage avait déjà
+plafonné, et l'écart vient des graines. La règle de choix, écrite avant la campagne, retient la graine qui réussit
+le mieux sur 500 vols jamais vus par phase : c'est le modèle final. Il se pose en un seul
+allumage dans 98,8, 99,0 et 98,4\,\% des vols jamais vus en phases 2, 3 et 4, et dans 95, 96 et 95\,\% des vols
+du contrat. Il est détaillé en \cref{sec:solution}.
 
 \subsubsection{Analyse}
-\afaire{}
+
+\begin{itemize}
+  \item \textbf{La récompense décide de ce qui est appris.} Chaque défaut a été exploité : planer, fuir le pont,
+        rallumer sans cesse. Il a fallu rendre chaque mauvaise stratégie plus coûteuse que l'atterrissage, et
+        laisser l'agent découvrir le succès par hasard au début.
+  \item \textbf{Le goulot était l'apprentissage, pas l'information.} Ajouter des observations n'a jamais aidé ; en
+        retirer une utile au critique a coûté 24 points. Ce qui a compté, c'est de protéger l'acteur des erreurs du
+        critique et de mettre les retours à l'échelle.
+  \item \textbf{Apprendre au calme, tester dans les vagues.} Un pilote qui réagit bien à ses écarts généralise aux
+        perturbations qu'il n'a pas vues ; apprendre directement dans ces perturbations ou s'y réentraîner fait
+        pire.
+  \item \textbf{La variance entre graines est du même ordre que les effets mesurés.} À configuration égale, la
+        réussite va de 86 à 95\,\%, et une configuration notée 96\,\% sur une graine fait \moy{84}{9} sur
+        quatre. Aucune conclusion ne repose donc sur une seule graine.
+\end{itemize}
 
 \subsubsection{Limites}
-\afaire{}
+
+\begin{itemize}
+  \item \textbf{Le plafond du seul allumage.} Toutes les configurations à un seul allumage finissent vers 92\,\% en
+        moyenne au contrat. Les échecs restants sont des départs très décalés et bas : seul le moteur déplace la
+        fusée sur le côté, et rattraper 30\,m vide le réservoir.
+  \item \textbf{Peu de graines.} 2 à 4 graines par configuration, souvent : assez pour voir les grands écarts,
+        pas pour départager deux configurations à 2 points près.
+  \item \textbf{Une physique simplifiée.} Pas de traînée en descente, un carburant réparti comme la masse à vide, et
+        une fusée de 10\,m partie de 100\,m : partir de plus haut demanderait de simuler la résistance de l'air.
+  \item \textbf{L'agent ne voit pas le pont bouger.} C'est ce qui lui permet de passer d'une phase à l'autre, mais
+        aussi une limite : il ne peut pas attendre que le pont soit à plat pour se poser.
+\end{itemize}

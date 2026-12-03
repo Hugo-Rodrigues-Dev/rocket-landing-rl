@@ -1,5 +1,23 @@
 \section{Conclusion}
 \label{sec:conclusion}
-% Résultat principal ; retour sur le choix du problème (trop dur ? adapté au RL ?) ; difficultés et comment on les
-% a surmontées (consignes de la séance 3).
-\afaire{}
+
+Nous avons appris à une fusée à se poser sur une barge en mer, dans un simulateur MuJoCo, par apprentissage par
+renforcement. Le modèle retenu, un agent \algo{ppo} à un seul allumage, valide les cinq phases du contrat : il se
+pose dans 100\,\% des vols en phases 0 et 1, et dans 95, 96 et 95\,\% des vols en phases 2, 3 et 4, sous les
+vagues et le vent. Il fait jeu égal avec un contrôleur écrit à la main, en se posant plus vite et avec 40\,\% de
+carburant en plus à l'arrivée.
+
+Le problème était-il adapté à l'apprentissage par renforcement ? Oui, mais pas dans sa forme de départ. La
+récompense d'origine laissait des stratégies plus rentables que l'atterrissage, et l'horizon de l'agent était
+plus court qu'un vol. Tant que ces deux points n'étaient pas corrigés, aucun algorithme ne se posait. Une fois le
+problème bien posé, \algo{ppo} a appris là où un contrôleur classique demande de connaître la physique, et a trouvé
+seul un freinage plus économe que le nôtre. Le problème reste toutefois difficile aux limites : avec un seul
+allumage, les départs très décalés et bas épuisent le réservoir, et apprendre directement dans les vagues n'a
+jamais fonctionné.
+
+Les principales difficultés ont été surmontées de la même façon : mesurer avant de changer. Des agents qui
+planaient ou fuyaient le pont nous ont fait revoir la récompense ; un critique qui égarait l'acteur nous a fait
+séparer leurs réseaux ; la variance entre graines nous a imposé plusieurs graines et des règles de choix fixées à
+l'avance. Travailler en parallèle sur trois approches a coûté de la cohérence, avec trois environnements à
+comparer, mais a fait apparaître les mêmes leçons chez chacun : \algo{ppo} est le plus fiable ici, le cadrage
+compte plus que l'algorithme, et le carburant est la vraie difficulté.

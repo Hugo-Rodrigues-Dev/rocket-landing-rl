@@ -73,34 +73,11 @@ export const CHAPTERS: Chapter[] = [
     kicker: "Phase 2",
     title: "Carburant limité",
     summary: "50 kg de carburant, poussée d'au moins 60 % : impossible de rester en l'air",
-    chart: {
-      title: "Réussite en phase 2, version après version",
-      threshold: 85,
-      thresholdLabel: "objectif 85 %",
-      bars: [
-        { label: "Premier modèle", value: 51 },
-        { label: "Carburant compté dans la récompense", value: 84 },
-        { label: "Réglages affinés", value: 90 },
-        { label: `Modèle final (${MODEL.feature})`, value: MODEL.wide.phase2Value },
-      ],
-    },
   },
   {
     kicker: "Phase 3",
     title: "Les vagues",
     summary: "Le pont monte, descend et penche",
-    chart: {
-      title: "Réussite avec les vagues, version après version",
-      threshold: 80,
-      thresholdLabel: "objectif 80 %",
-      bars: [
-        { label: "Entraîné directement avec les vagues", value: 17 },
-        { label: "Guidé au début par un pilote automatique", value: 51 },
-        { label: "Modèle de phase 2, tel quel", value: 71 },
-        { label: "Pont et jambes plus réalistes", value: 91 },
-        { label: "Modèle final", value: MODEL.wide.phase3Value },
-      ],
-    },
   },
   { kicker: "Phase 3", title: "S'adapter", summary: "Départs décalés et penchés, pont qui bouge : le même modèle corrige" },
   { kicker: "Limite", title: "Ses rares échecs", summary: "Départ très décalé et bas : le réservoir se vide avant d'avoir rattrapé la barge" },
@@ -166,11 +143,11 @@ export const BEATS: Beat[] = [
   {
     file: "05-vagues-echec.json",
     chapter: 3,
-    pilot: "Modèle de phase 2, version 1",
+    pilot: "Ancien modèle, entraîné au calme",
     why: "Réservoir vide juste avant le contact",
     stops: [WAVES],
   },
-  { file: "06-vagues-reussite.json", chapter: 3, pilot: "Modèle final · même départ", why: "Entraîné sans vagues, il se pose" },
+  { file: "06-vagues-reussite.json", chapter: 3, pilot: "Modèle final · même départ", why: "Lui non plus n'a jamais vu de vagues : il se pose" },
   {
     file: "07-adaptation-decalage.json",
     chapter: 4,
@@ -230,6 +207,9 @@ export type PresentStep =
   | { kind: "slide"; slide: Slide; after?: boolean }
   | { kind: "panel"; panel: Panel; after?: boolean }
   | { kind: "flight"; beat: number; section: number };
+
+/** « phase 4 : 95 % », sans coupure de ligne. */
+const best = (phase: number, rate: string) => `phase ${phase} : ${rate}`.replace(/ /g, "\u00a0");
 
 // la seule formule de la présentation : la récompense (notations de reward.py)
 const PHI = (arg: string) => row(mi("Φ"), paren(arg));
@@ -323,17 +303,17 @@ export const PRESENTATION: PresentStep[] = [
       section: 3,
       title: "Nos trois approches",
       table: {
-        head: ["Approche", "Résultat au contrat"],
+        head: ["", "Approche", "Qui", "Meilleur résultat"],
         rows: [
-          ["PPO, critique séparé, un seul allumage (Mathis)", `phases 0 à 4 · phase 4 : ${MODEL.contract.phase4}`],
-          ["PPO, relais de deux agents (Quentin) : un pour l'approche, un pour les 2 derniers mètres", "phases 0 à 4 · phase 4 : 96 %"],
-          ["PPO direct (Hugo)", "phase 0 : 98 % · phase 1 : 87 %"],
-          ["SAC direct (Hugo)", "phase 0 : 95 %, avec 7 fois plus de données que PPO"],
-          ["SAC qui corrige un pilote automatique (Quentin)", "phase 4 : 97 % ; le pilote seul fait déjà 98 %"],
-          ["TD3 · TQC (Hugo)", "phase 0 : 40 % · 0 %"],
+          ["PPO", "Un agent, un seul allumage", "Mathis", best(4, MODEL.contract.phase4)],
+          ["", "Deux agents en relais : l'approche, puis les 2 derniers mètres", "Quentin", best(4, "96 %")],
+          ["", "Un agent", "Hugo", best(1, "87 %")],
+          ["SAC", "Corrige un pilote automatique, qui fait déjà 98 % seul", "Quentin", best(4, "97 %")],
+          ["", "Un agent, avec 7 fois plus de données que PPO", "Hugo", best(0, "95 %")],
+          ["TD3", "Un agent", "Hugo", best(0, "40 %")],
         ],
       },
-      foot: "Seul, PPO apprend plus vite et plus sûrement que SAC, TD3 et TQC. Résultats de la dernière version de chaque branche.",
+      foot: "Seul, PPO apprend plus vite et plus sûrement que SAC et TD3. Résultats de la dernière version de chaque branche.",
     },
   },
 
@@ -342,53 +322,75 @@ export const PRESENTATION: PresentStep[] = [
     panel: {
       section: 3,
       title: "Notre méthode : PPO",
-      lead: `Entraîné en ${MODEL.trainedOn} seulement, sur ${MODEL.decisions} de décisions.`,
+      lead: `PPO, entraîné en ${MODEL.trainedOn} seulement, sur ${MODEL.decisions} de décisions.`,
       table: {
-        head: ["Réglage", "Valeur", "Ce que ça change"],
+        head: ["Choix", "Pourquoi"],
         rows: [
-          ["Horizon γ", "0,998", "~50 s de futur : dès le départ, l'atterrissage compte"],
-          ["Écrêtage ε", "0,2", "des mises à jour petites, un apprentissage stable"],
-          ["Lot de données", "8 × 1 024", "8 simulations en parallèle"],
-          ["Curriculum", "2 → 120 m", "départs bas d'abord, plus haut à 80 % de réussite"],
-          ["Critique séparé", "2 réseaux", "l'acteur et le critique n'apprennent plus l'un contre l'autre"],
-          ["Un seul allumage", "imposé", "le moteur ne coupe plus : choisir le bon moment"],
+          ["Voir loin : γ = 0,998", "il tient compte d'environ 50 s d'avenir : l'atterrissage compte dès le départ"],
+          ["Commencer facile", "départs à 2 m du pont, puis de plus en plus haut, jusqu'à 120 m"],
+          ["Un seul allumage", "comme un vrai booster : une fois allumé, le moteur ne coupe plus"],
         ],
       },
+      // réglages lus dans le modèle final (players/mathis/models/ppo-final-phase2.zip)
+      foot: "Hyperparamètres (Stable-Baselines3) : taux d'apprentissage 3·10⁻⁴ · γ 0,998 · GAE λ 0,95 · écrêtage 0,2 · 8 simulations × 1 024 pas · lots de 256 · 10 époques · entropie 0,005 · critique 0,5 · gradient ≤ 0,5 · retours normalisés",
     },
   },
   {
     kind: "panel",
     panel: {
       section: 3,
-      title: "Notre réseau",
-      lead: "Un encodeur par type de mesure, normalisé, puis une fusion : mètres, radians et kilos ne se mélangent qu'après.",
+      title: "Notre réseau : acteur et critique",
+      lead: "PPO entraîne deux réseaux : l'acteur choisit les commandes, le critique estime si la situation est bonne.",
       diagram: NETWORK_DIAGRAM,
-      foot: "Acteur et critique séparés : la phase 2 passe de 90 % à 99,5 %. Un réseau deux fois plus large n'apporte rien.",
+      foot: "Au départ, ils partageaient leur encodeur, et les erreurs du critique brouillaient l'acteur. Séparés : la phase 2 passe de 90 % à 99,5 %.",
     },
   },
   {
     kind: "panel",
     panel: {
       section: 3,
-      title: "Ce qui a vraiment compté",
+      title: "Version après version",
+      lead: "Réussite en phase 2, sur les 100 vols du contrat.",
       table: {
-        head: ["Ce que nous avons changé", "Effet"],
+        numeric: true,
+        head: ["Ce que nous avons changé", "Réussite"],
         rows: [
-          ["Payer chaque progrès, pas seulement la fin", "avant, l'agent apprenait à planer : 0 % → 100 % en phase 0"],
-          ["Compter le carburant dans la récompense", "phase 2 : 51 % → 84 %"],
-          ["Séparer le critique de l'acteur", "phase 2 : 90 % → 99,5 %"],
-          ["Ne pas réentraîner avec les vagues", "réentraîner faisait oublier ; le modèle de phase 2 tient seul"],
-          ["Choisir sur des vols jamais vus", "4 entraînements (92 % en moyenne au contrat) : on garde le meilleur sur 1 500 vols jamais vus, 98,7 %"],
+          ["Premier modèle PPO", "51 %"],
+          ["Carburant compté dans la récompense, propulseurs d'attitude", "84 %"],
+          ["Jambes amorties", "90 %"],
+          ["Acteur et critique séparés", "99,5 %"],
+          ["Un seul allumage imposé : plus dur, mais réaliste", "92 %"],
+          ["Modèle final : le meilleur des 4 entraînements", MODEL.contract.phase2],
         ],
       },
+      foot: "Avant tout cela, il fallait payer l'agent à chaque progrès, pas seulement à la fin : sinon il apprenait à planer.",
     },
   },
+
   // 5 · résultats
   { kind: "flight", beat: 2, section: 4 },
   { kind: "flight", beat: 3, section: 4 },
   { kind: "flight", beat: 4, section: 4 },
   { kind: "flight", beat: 5, section: 4 },
-  { kind: "flight", beat: 6, section: 4 },
+  {
+    kind: "panel",
+    after: true,
+    panel: {
+      section: 4,
+      title: "Pourquoi sans vagues ?",
+      lead: "Il ne voit pas les vagues venir : il corrige sa position par rapport au pont, comme n'importe quelle perturbation.",
+      table: {
+        numeric: true,
+        head: ["Réussite avec les vagues", ""],
+        rows: [
+          ["Entraîné avec les vagues", "17 %"],
+          ["Ancien modèle, entraîné au calme", "71 %"],
+          ["Modèle final, entraîné au calme", MODEL.contract.phase3],
+        ],
+      },
+      foot: "Apprendre sur un pont qui bouge est trop dur. On apprend à piloter au calme, on teste dans les vagues.",
+    },
+  },
   {
     kind: "panel",
     after: true,
@@ -401,11 +403,10 @@ export const PRESENTATION: PresentStep[] = [
         rows: [
           [`${MODEL.wide.flights} vols jamais vus`, MODEL.wide.phase2, MODEL.wide.phase3, MODEL.wide.phase4],
           ["Contrat (100 vols)", MODEL.contract.phase2, MODEL.contract.phase3, MODEL.contract.phase4],
-          ["Distance au centre", MODEL.contract.precision2, MODEL.contract.precision3, MODEL.contract.precision4],
-          ["Contrôleur à la main", "100 % · 2,65 m", "100 % · 2,19 m", "97 %"],
+          ["Contrôleur écrit à la main", "100 %", "100 %", "97 %"],
         ],
       },
-      foot: `Un seul allumage, comme le contrôleur : 2 à 3 fois plus précis, plus rapide (${MODEL.versusController.flight}), plus économe (${MODEL.versusController.fuel} restants).`,
+      foot: `Un seul allumage, comme le contrôleur, mais 2 à 3 fois plus près du centre, un vol plus court (${MODEL.versusController.flight}) et plus de carburant restant (${MODEL.versusController.fuel}).`,
     },
   },
 
@@ -417,9 +418,9 @@ export const PRESENTATION: PresentStep[] = [
       section: 5,
       title: "Ce qu'il reste à faire",
       bullets: [
-        "Ses rares échecs : départs très décalés et bas ; rattraper 30 m avec le seul moteur vide le réservoir",
-        "Le plafond : 92 % en moyenne d'un entraînement à l'autre ; le modèle final est le meilleur de 4, choisi sur des vols jamais vus",
-        "Partir de plus haut demanderait la traînée de l'air : sans elle, la chute libre n'a pas de vitesse limite",
+        "Ses rares échecs : départ très décalé et bas, le réservoir se vide avant d'avoir rattrapé la barge",
+        "D'un entraînement à l'autre, le résultat varie : 92 % en moyenne, notre modèle est le meilleur de 4",
+        "Partir de plus haut demanderait de simuler la résistance de l'air",
       ],
     },
   },

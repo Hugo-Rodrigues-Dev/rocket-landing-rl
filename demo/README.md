@@ -32,7 +32,7 @@ Les modèles et les vols sont déjà dans `web/public/` :
 | Mode | Pour quoi | Comment |
 |---|---|---|
 | **Teaser** (par défaut) | ouvrir la soutenance, une vidéo | ~45 s sur un extrait de la musique (la seule à en avoir) : échecs, silence, atterrissage sur le drop, chiffre, titre ; format cinéma, sans télémétrie |
-| **Présentation** (`?mode=presentation&etape=N`) | la soutenance ([déroulé, répartition et notes](SOUTENANCE.md)) | 19 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec le schéma du réseau et SAC/TD3/TQC, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Comme les animations d'une diapositive, chaque appui sur → espace Entrée Page suivante (télécommande) fait une seule chose : quitter l'arrêt affiché, sinon aller au prochain arrêt ou au résultat du vol, sinon passer à l'étape suivante. Maj + → passe directement à l'étape suivante, ← Page précédente revient à la précédente, R rejoue l'étape ; fondu depuis le noir à chaque saut |
+| **Présentation** (`?mode=presentation&etape=N`) | la soutenance ([déroulé, répartition et notes](SOUTENANCE.md)) | 19 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec le schéma du réseau et les versions successives du modèle, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Comme les animations d'une diapositive, chaque appui sur → espace Entrée Page suivante (télécommande) fait une seule chose : quitter l'arrêt affiché, sinon aller au prochain arrêt ou au résultat du vol, sinon passer à l'étape suivante. Maj + → passe directement à l'étape suivante, ← Page précédente revient à la précédente, R rejoue l'étape ; fondu depuis le noir à chaque saut |
 | **Explorateur** (`?mode=explorer&scenario=phase3&pilote=final&graine=10001`) | inspecter n'importe quel vol | scénario, pilote et départ au choix ; barre de lecture, vitesses, caméras, trajectoire (T) |
 
 Touche D : passe d'un mode au suivant. Tout le contenu est écrit une seule fois, dans `web/src/story/story.ts`.
@@ -57,9 +57,9 @@ la fusée autour de son pied puis explosion si elle touche penchée de plus de 8
 | Point de départ | `01-hasard` : commandes au hasard, phase 2, graine 10 003 | arrêt « l'agent » ; la fusée tombe à la mer |
 | Phase 0 | `02-barge-fixe` : `ppo-grouped-phase0`, phase 0, graine 10 002 | premier atterrissage (sur le premier drop) ; arrêt « réussite » |
 | Phase 2 | `03-carburant-echec` : `ppo-grouped-phase0` en phase 2 (`--set rcs_phase=4`), graine 10 008 | le modèle de phase 0 touche à 7,9 m/s : explosion |
-| | `04-carburant-reussite` : `ppo-final-phase2`, même départ | posée en un seul allumage ; graphique d'évolution |
+| | `04-carburant-reussite` : `ppo-final-phase2`, même départ | posée en un seul allumage |
 | Phase 3 | `05-vagues-echec` : `ppo-grouped-phase2` en phase 3, graine 10 001 | arrêt « la barge bouge » ; réservoir vide, 2,3 m/s : bascule puis explosion |
-| | `06-vagues-reussite` : `ppo-final-phase2`, même départ | posée ; graphique d'évolution |
+| | `06-vagues-reussite` : `ppo-final-phase2`, même départ | posée ; puis le panneau « Pourquoi sans vagues ? » |
 | S'adapter | `07-adaptation-decalage` (graine 10 032 : 29 m du centre, penchée de 10°), `08-adaptation-derive` (10 037 : 30 m) : `ppo-final-phase2`, phase 3 | sur le second drop, puis 16 mesures plus tard |
 | Limite (présentation) | `09-limite` : `ppo-final-phase2`, phase 3, graine 10 054 | un des rares échecs : départ à 30 m du centre et 91 m de haut, réservoir vide, à l'eau |
 

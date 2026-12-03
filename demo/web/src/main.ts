@@ -293,12 +293,14 @@ async function main(): Promise<void> {
   };
 
   const picker = new Picker(hud.mission, entries, (entry) => (loadingFlight = loadExploreFlight(entry)));
+  let closeGate: (() => void) | null = null; // l'écran « Lancer la démo », tant qu'il attend
   const controls = new Controls(ui, playback, {
     onCamera: (m) => cameras.setMode(m),
     onFlightStep: (step) => mode === "explore" && picker.step(step),
     onSound: (on) => sound.setEnabled(on),
     onMusic: (on) => music?.setEnabled(on),
     onMode: (m) => {
+      closeGate?.();
       mode = m;
       playback.speed = 1;
       clearStory();
@@ -356,6 +358,37 @@ async function main(): Promise<void> {
   const cameraParam = CAMERA_PARAMS[params.get("camera") ?? ""];
   if (cameraParam && exploring) controls.selectCamera(cameraParam);
   loading.remove();
+
+  // Le navigateur refuse tout son avant un geste de l'utilisateur. Lancée muette, la démo perdait sa musique, qui
+  // partait au premier clic au milieu du morceau. Elle attend donc ce geste, figée sur son ouverture : un clic ou
+  // une touche démarre ensemble l'image, le son et la musique, depuis le début. (?gate, en dev : forcer l'écran.)
+  const ctx = sound.ctx;
+  if (!recorder && controls.mode === "show" && !params.has("t") && ctx instanceof AudioContext && (ctx.state !== "running" || (import.meta.env.DEV && params.has("gate")))) {
+    playback.playing = false;
+    const gate = document.createElement("div");
+    gate.className = "start-gate";
+    gate.innerHTML = `<button class="start-button"><span class="start-icon"></span>Lancer la démo<small>avec le son</small></button>`;
+    ui.before(gate); // sous l'interface : le sélecteur de mode reste cliquable
+    document.body.classList.add("gated");
+    const start = (e: Event) => {
+      if (e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.altKey || e.key === "Shift")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation(); // la touche lance la démo, rien d'autre
+      sound.start();
+      closeGate?.();
+      startShow();
+    };
+    const onKey = (e: KeyboardEvent) => start(e);
+    gate.addEventListener("click", start);
+    window.addEventListener("keydown", onKey, { capture: true });
+    closeGate = () => {
+      closeGate = null;
+      window.removeEventListener("keydown", onKey, { capture: true });
+      document.body.classList.remove("gated");
+      gate.classList.add("leaving");
+      setTimeout(() => gate.remove(), 400);
+    };
+  }
 
   const state = new FlightState();
   const velocity = new Vector3();

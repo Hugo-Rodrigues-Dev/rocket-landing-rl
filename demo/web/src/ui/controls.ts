@@ -90,6 +90,7 @@ export class Controls {
   private readonly speedButtons: HTMLButtonElement[];
   private readonly cameraButtons: HTMLButtonElement[];
   private readonly soundButton: HTMLButtonElement;
+  private readonly modeButtons: HTMLButtonElement[];
   private readonly trajectoryButton: HTMLButtonElement;
   private trajectory = false;
   private sound = true;
@@ -110,6 +111,16 @@ export class Controls {
     const top = document.createElement("section");
     top.className = "topbar";
     root.appendChild(top);
+    // petit sélecteur de mode, discret (D le fait aussi au clavier)
+    const modes = el("div", "tool-group mode-switch", top);
+    this.modeButtons = MODES.map(({ mode, label }) => {
+      const b = button(modes, label, "Démo sur la musique, présentation pas à pas, ou explorateur des vols (D)", "btn");
+      b.onclick = () => {
+        b.blur(); // sinon espace ou Entrée « recliquerait » le bouton au lieu d'avancer
+        if (mode !== this.mode) this.setMode(mode);
+      };
+      return b;
+    });
     this.status = el("div", "status present-only", top);
 
     const deck = el("div", "toolbar explore-only", top);
@@ -263,6 +274,7 @@ export class Controls {
 
   setMode(mode: ViewMode): void {
     this.mode = mode;
+    this.modeButtons.forEach((b, i) => b.classList.toggle("active", MODES[i].mode === mode));
     document.body.classList.toggle("story-mode", mode !== "explore");
     document.body.classList.toggle("show-mode", mode === "show");
     document.body.classList.toggle("present-mode", mode === "present");

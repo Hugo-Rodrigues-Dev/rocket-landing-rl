@@ -326,6 +326,22 @@ SUITES: dict[str, list[Config]] = {
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
 
+# Dernière campagne (étape 17) : ce que les campagnes ont retenu, ensemble. Observation v1 (92 %
+# contre 68 % pour la v2), bruit réduit sur la poussée (+ 11 points avec la v2), 3 M de pas (6 M
+# n'ont rien changé en moyenne), 8 graines : le gain vient surtout de la meilleure graine, que la
+# sélection sur 500 vols jamais vus retrouve (selection.py model derniere).
+SUITES["derniere"] = [
+    Config(
+        "v1-poussee",
+        "ppo",
+        "grouped-separe",
+        3_000_000,
+        ("--normalize-reward", *CANDIDATES["v2-poussee"], "--set", *TOUCH, "observation=v1"),
+        tuple(range(8)),
+        phase=2,
+    )
+]
+
 # Finales : le candidat choisi (selection.py config) entraîné 6 M de pas en phase 2 (un seul allumage,
 # rejoué ensuite en phases 3 et 4), plus un modèle de phase 0 (rejoué en phase 1) dans la même
 # observation. Le modèle final est choisi sur 500 vols jamais vus (selection.py model).

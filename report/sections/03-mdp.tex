@@ -1,23 +1,214 @@
 \section{Le MDP}
 \label{sec:mdp}
 
+Nous formulons l'atterrissage comme un processus de décision markovien : à chaque décision, l'agent reçoit une
+observation \(s_t\), choisit une action \(a_t\), et l'environnement lui rend une récompense \(r_t\) et l'état
+suivant. Nous décrivons ici le MDP de l'environnement de Mathis (\cref{sec:environnement}), celui du modèle final.
+La tâche est la même dans les trois environnements, puisqu'elle vient du contrat ; l'observation et la récompense
+d'Hugo et de Quentin sont décrites avec leurs expériences (\cref{sec:experiences}).
+
 \subsection{Observation}
-% Tableau des valeurs (27 en phase 2 : position, vitesse, axes, rotation, barge, pieds, écart au guidage, altitude
-% log, temps, carburant), repère de cap, mise à l'échelle.
-\afaire{tableau de l'observation.}
+\label{sec:observation}
+
+L'observation compte 26 valeurs en phases 0 et 1, 27 en phase~2 et 32 à partir de la phase~3
+(\cref{tab:observation}). Chaque phase ajoute ses valeurs à la fin : un modèle entraîné en phase~2 se rejoue tel
+quel en phase~3 ou~4, en ne lisant que les 27 premières. Le modèle final ne voit donc ni l'inclinaison ni le
+mouvement du pont.
+
+Trois choix rendent cette observation plus facile à apprendre :
+\begin{itemize}
+  \item \textbf{tout est relatif au pont} : la position et la vitesse sont celles du bas des pieds par rapport au
+        centre du pont, qui bouge avec la barge et les vagues ;
+  \item \textbf{les vecteurs sont exprimés dans le repère de cap} de la fusée, c'est-à-dire tournés autour de la
+        verticale pour suivre son axe~\(x\). Une même situation se lit de la même façon, quel que soit le cap de
+        la fusée au départ, et la tuyère agit directement sur les composantes que l'agent voit ;
+  \item \textbf{chaque valeur est ramenée à l'ordre de l'unité}, divisée par une échelle fixe. L'altitude est en
+        plus donnée en échelle logarithmique : les derniers mètres, ceux qui décident de l'atterrissage, y
+        occupent autant de place que les cent premiers.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabularx}{\textwidth}{@{}l r X r@{}}
+    \toprule
+    Groupe & Valeurs & Contenu & Échelle \\
+    \midrule
+    Guidage
+      & 3 & position du bas des pieds par rapport au centre du pont & 100\,m \\
+      & 3 & vitesse de ce point par rapport au pont & 20\,m/s \\
+      & 3 & écart de cette vitesse à la vitesse de référence \(v_\text{ref}\) (\cref{sec:recompense}) & 10\,m/s \\
+      & 1 & altitude, en échelle logarithmique & -- \\
+    \addlinespace
+    Attitude
+      & 6 & axes \(x\) et \(z\) de la fusée & -- \\
+      & 3 & vitesse de rotation, dans le repère de la fusée & 2\,rad/s \\
+    \addlinespace
+    Contexte
+      & 2 & vitesse horizontale de la barge & 3\,m/s \\
+      & 4 & contact de chaque pied avec le pont (0 ou 1) & -- \\
+      & 1 & temps restant, de 1 à 0 & -- \\
+      & 1 & carburant restant, de 1 à 0 \hfill{\color{gris}phase~2} & -- \\
+    \addlinespace
+    Pont
+      & 2 & inclinaison du pont \hfill{\color{gris}phase~3} & 0,05 \\
+      & 1 & vitesse verticale du pont \hfill{\color{gris}phase~3} & 0,5\,m/s \\
+      & 2 & vitesse de rotation du pont \hfill{\color{gris}phase~3} & 0,05\,rad/s \\
+    \bottomrule
+  \end{tabularx}
+  \caption{L'observation, dans l'ordre. Les groupes sont ceux que lit notre réseau (\cref{sec:reseaux}) ; les
+    valeurs du pont s'y rangent avec le contexte.}
+  \label{tab:observation}
+\end{table}
+
+L'observation n'est pas tout l'état : l'agent ne voit ni le vent, ni la houle à venir, ni la vitesse que vise la
+barge. Le problème est donc partiellement observable à partir de la phase~1, et l'agent, sans mémoire, ne peut que
+réagir à ce qu'il mesure. Le temps restant est observé, pour que la fin de l'épisode reste prévisible
+\citep{pardo2018}.
+
+Nous avons essayé une seconde version de l'observation, plus courte et plus proche des capteurs d'un vrai booster
+(accéléromètre, action précédente, état du moteur). Elle apprend nettement moins bien et n'a pas été retenue
+(\cref{sec:exp-mathis}).
 
 \subsection{Actions}
-% 6 actions continues (poussée, tuyère ×2, RCS ×3) ; pourquoi continues alors que le sujet conseille discrètes.
-\afaire{actions et justification.}
+\label{sec:actions}
+
+L'agent commande six valeurs continues dans \([-1, 1]\) (\cref{tab:actions}), trois seulement en phases 0 et 1,
+où les RCS n'existent pas encore. La commande est tenue jusqu'à la décision suivante, et tout est coupé au premier
+contact d'un pied, comme sur un Falcon~9.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabularx}{\textwidth}{@{}l X@{}}
+    \toprule
+    Action & Effet \\
+    \midrule
+    Poussée & Phases 0 et 1 : de 0 à 19\,620\,N. À partir de la phase~2 : moteur éteint sous 0, de 60 à
+              100\,\% de la poussée maximale au-dessus. Avec un seul allumage, une fois le moteur allumé, une
+              commande négative donne la poussée minimale. \\
+    Tuyère (2) & Orientation de la poussée, \(\pm\)10° sur deux axes. \\
+    RCS (3) & Couples purs, sans carburant : \(\pm\)1\,000\,N·m en tangage et en lacet, \(\pm\)100\,N·m en
+              roulis. À partir de la phase~2. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Les actions.}
+  \label{tab:actions}
+\end{table}
+
+Le sujet suggérait des actions discrètes. Nous avons gardé des actions continues : la poussée et l'orientation de
+la tuyère sont des grandeurs continues, et une grille même grossière, de cinq valeurs par commande, donnerait
+\(5^6 = 15\,625\) actions. Les trois algorithmes étudiés traitent nativement les actions continues.
 
 \subsection{Dynamique et aléa}
-% MuJoCo [todorov2012], 10 Hz ; aléa : départ, dérive de la barge (Ornstein-Uhlenbeck), vagues, vent.
-\afaire{transitions.}
+\label{sec:dynamique}
+
+MuJoCo \citep{todorov2012} calcule la dynamique par pas de 2\,ms. L'agent décide toutes les 0,1\,s, soit
+50~pas de simulation par décision, et un vol dure au plus 300~décisions. La masse et l'inertie de la fusée sont
+recalculées à chaque décision d'après le carburant restant, consommé en proportion de la poussée (impulsion
+spécifique de 300\,s).
+
+Quatre sources d'aléa s'ajoutent au fil des phases, toutes tirées à partir de la graine de l'épisode :
+\begin{itemize}
+  \item \textbf{le départ} : altitude, décalage, vitesses, inclinaison et rotation, dans les bornes du contrat
+        (\cref{sec:phases}) ;
+  \item \textbf{la dérive de la barge} : sa vitesse visée suit un processus d'Ornstein-Uhlenbeck (rappel de
+        0,5\,s\(^{-1}\), volatilité de 1\,m/s/\(\sqrt{\text{s}}\), bornée à 3\,m/s), qu'elle rejoint avec une
+        accélération d'au plus 0,5\,m/s², comme un navire ;
+  \item \textbf{les vagues} : le pont monte et descend de \(\pm\)0,5\,m sur une période de 8\,s, et bascule en
+        roulis et en tangage de \(\pm\)2,1°, avec des périodes tirées entre 6 et 10\,s et des phases au hasard ;
+  \item \textbf{le vent} : un vent moyen de 0 à 8\,m/s dans une direction au hasard, plus des rafales
+        d'Ornstein-Uhlenbeck bornées à \(\pm\)3\,m/s. Il pousse la fusée par une traînée
+        \(\tfrac{1}{2}\rho C_d A v^2\) sur son flanc (\(C_d = 1\), \(A = 10\)\,m²).
+\end{itemize}
 
 \subsection{Récompense}
-% r = γΦ(s') − Φ(s) − carburant + R_fin [ng1999] ; bonus si posée ; temps limite = échec [pardo2018].
-% Une seule formule, expliquée en mots.
-\afaire{récompense.}
+\label{sec:recompense}
+
+La récompense d'un pas s'écrit :
+\begin{equation}
+  r_t = \underbrace{\gamma\,\Phi(s_{t+1}) - \Phi(s_t)}_{\text{guidage}}
+        \; - \; \underbrace{c\,\Delta m_t}_{\text{carburant}}
+        \; + \; \underbrace{R_\text{fin}}_{\text{issue du vol}},
+  \label{eq:recompense}
+\end{equation}
+avec \(\gamma = 0{,}998\), \(\Delta m_t\) le carburant brûlé pendant le pas en kg (\(c = 1\)), et
+\(R_\text{fin}\) nul sauf à la dernière décision.
+
+\paragraph{Le guidage.} Le potentiel \(\Phi\) mesure à quel point l'état est bon :
+\begin{equation}
+  \Phi(s) = -\bigl(\lVert v - v_\text{ref}(p) \rVert + 0{,}2\,\lVert p \rVert + 10\,\theta
+            + 5\,\lVert \omega \rVert\bigr) + 2{,}5 \times \text{pieds posés},
+\end{equation}
+où \(p\) et \(v\) sont la position et la vitesse par rapport au pont, \(\theta\) l'inclinaison et \(\omega\) la
+vitesse de rotation. L'agent gagne à chaque pas où il améliore \(\Phi\) et perd quand il la dégrade. Sous cette
+forme, un guidage ne change pas la politique optimale \citep{ng1999} : il rend seulement le signal plus fréquent.
+Nous calculons aussi \(\Phi\) sur le dernier état, au lieu de le fixer à zéro, ce qui ajoute un petit terme sur
+l'état final : finir loin du pont ou penché coûte, même quand l'épisode s'arrête.
+
+Le terme principal est l'écart à une \emph{vitesse de référence} \(v_\text{ref}\), qui dépend de la position
+(\cref{fig:vref}). Horizontalement, elle ramène vers l'axe du pont à \(0{,}3\) fois l'écart, sans dépasser
+6\,m/s. Verticalement, elle descend vite en haut et freine près du pont. Tant que la fusée est hors d'un cône
+centré sur le pont, la descente ralentit, puis s'arrête : sans ce cône, l'agent descendait à pleine vitesse à
+20\,m du pont et finissait à l'eau. Le contrôleur PD suit la même loi.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=0.1cm, y=0.3cm, font=\small]
+    \draw[gris!30] (0,0) grid[xstep=20, ystep=5] (120,15);
+    \draw[->, gris] (0,0) -- (125,0);
+    \draw[->, gris] (0,0) -- (0,17);
+    \node[below] at (60,-1.4) {altitude au-dessus du pont (m)};
+    \node[above right] at (0,17) {vitesse de descente visée (m/s)};
+    \foreach \x in {0,20,...,120} \node[below, gris] at (\x,0) {\footnotesize\x};
+    \foreach \y in {0,5,10,15} \node[left, gris] at (0,\y) {\footnotesize\y};
+    % phases 0 et 1 : proportionnelle à l'altitude, bornée à [0,6 ; 15]
+    \draw[gris, very thick] (0,0.6) -- (2.4,0.6) -- (60,15) -- (120,15);
+    % à partir de la phase 2 : freinage constant de 2,5 m/s², borné à 15
+    \draw[accent, very thick, domain=0:44.93, samples=100] plot (\x, {sqrt(0.36 + 5*\x)}) -- (120,15);
+    % légende, dans le coin libre
+    \draw[accent, very thick] (72,6.2) -- (78,6.2);
+    \node[accent, anchor=west] at (79,6.2) {à partir de la phase 2 : \(\sqrt{0{,}6^2 + 5\,h}\)};
+    \draw[gris, very thick] (72,3.4) -- (78,3.4);
+    \node[gris, anchor=west] at (79,3.4) {phases 0 et 1 : \(0{,}25\,h\)};
+  \end{tikzpicture}
+  \caption{Vitesse de descente de référence sur l'axe du pont, bornée entre 0,6 et 15\,m/s. À partir de la
+    phase~2, le moteur allumé freine d'au moins 1,1\,m/s² et ne peut plus suivre une référence qui ralentit
+    doucement : elle suit alors un freinage constant de 2,5\,m/s².}
+  \label{fig:vref}
+\end{figure}
+
+\paragraph{L'issue du vol.} \(R_\text{fin}\) récompense l'atterrissage et gradue les échecs (\cref{tab:fins}).
+Un atterrissage dur vaut mieux qu'un crash, ce qui indique à l'agent qu'il s'est approché du but. Le temps écoulé
+est un échec comme un autre : sans cela, planer jusqu'à la fin ne coûterait rien.
+
+\paragraph{Les bonus du modèle final.} Le modèle final ajoute trois petits bonus, versés seulement quand la
+fusée se pose, pour que rater ne soit jamais plus rentable : jusqu'à +10 pour un vol court (plein avant 6\,s, nul
+après 14\,s), jusqu'à +10 pour une stabilisation rapide (nul après 3\,s), et jusqu'à +30 au premier contact selon
+sa qualité (sans glissement, aligné sur le pont, doux). Ils restent petits devant les +100 à +150 d'un
+atterrissage : la réussite d'abord, la qualité pour départager.
 
 \subsection{Fins d'épisode}
-\afaire{posée, atterrissage dur, crash, à l'eau, hors zone, temps écoulé.}
+\label{sec:fins}
+
+L'épisode s'arrête à la première des issues du \cref{tab:fins}, toutes fixées par le contrat. Il n'y a pas de
+troncature : le temps limite fait partie de la tâche, et l'agent le voit dans son observation.
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabularx}{\textwidth}{@{}l X r@{}}
+    \toprule
+    Issue & Condition & \(R_\text{fin}\) \\
+    \midrule
+    {\color{bon}\textbf{Posée}} & 4 pieds sur le pont, vitesse par rapport au pont sous 0,2\,m/s et rotation
+      sous 0,1\,rad/s & \(+100\) à \(+150\) \\
+    Atterrissage dur & Vitesse verticale au premier contact au-delà de 2\,m/s & \(-50\) à \(-100\) \\
+    Crash & Le pont touché par autre chose qu'un pied & \(-100\) \\
+    À l'eau & Contact avec la mer, ou sous le niveau du pont en dehors de sa surface & \(-100\) \\
+    Hors zone & Plus de 100\,m du pont à l'horizontale, plus de 200\,m de haut, ou plus de 60° d'inclinaison
+      & \(-100\) \\
+    Temps écoulé & 30\,s de vol, plus 2\,s pour se stabiliser si la fusée a touché & \(-100\) \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Les fins d'épisode. Posée : +100, plus jusqu'à +50 selon la distance au centre du pont.
+    Atterrissage dur : \(-50\) à 2\,m/s, puis \(-10\) par m/s de plus.}
+  \label{tab:fins}
+\end{table}

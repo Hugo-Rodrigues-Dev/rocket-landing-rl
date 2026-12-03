@@ -19,8 +19,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-import wandb  # noqa: E402
-
 ICI = Path(__file__).resolve().parent
 SORTIE = ICI / "generated"
 EXPERIENCES = tomllib.loads((ICI / "experiences.toml").read_text(encoding="utf-8"))
@@ -32,6 +30,8 @@ SUCCES = "contract/success_rate"
 
 def runs_termines() -> list[dict]:
     """Les runs du projet qui sont allés au bout, avec un score au contrat."""
+    import wandb  # seulement ici : le reste du script n'en a pas besoin
+
     runs = []
     for run in wandb.Api(timeout=120).runs(EXPERIENCES["projet"]):
         if run.state == "finished" and SUCCES in run.summary:

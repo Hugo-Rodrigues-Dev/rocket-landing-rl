@@ -9,16 +9,35 @@
  */
 export const MODEL = {
   /** Fichier du modèle (players/mathis/models/). */
-  file: "ppo-separe-phase2",
+  file: "ppo-final-phase2",
   algorithm: "PPO",
   /** Ce qui le distingue, en quelques mots. */
-  feature: "critique séparé",
+  feature: "un seul allumage",
   trainedOn: "phase 2",
-  decisions: "3 millions",
-  /** Contrat : 100 vols par phase, graines 10 000 à 10 099. */
-  contract: { phase2: "100 %", phase3: "98 %", precision2: "0,68 m", precision3: "0,77 m", impact2: "1,2 m/s" },
-  /** Évaluation large, départs jamais vus. */
-  wide: { flights: 500, seeds: "30 000 à 30 499", phase2: "100 %", phase3: "98,6 %", phase3Value: 98.6, precision: "0,7 m" },
-  /** Allumages du moteur par vol. */
-  ignitions: "≈ 14",
+  decisions: "6 millions",
+  /** Contrat : 100 vols par phase, graines 10 000 à 10 099 (sélection sur le PC d'entraînement). */
+  contract: {
+    phase2: "95 %",
+    phase3: "96 %",
+    phase4: "95 %",
+    precision2: "0,94 m",
+    precision3: "1,05 m",
+    precision4: "1,27 m",
+    impact2: "1,3 m/s",
+  },
+  /** Évaluation large, départs jamais vus (graines 30 000 à 30 499), qui a choisi ce modèle parmi 4. */
+  wide: {
+    flights: 500,
+    seeds: "30 000 à 30 499",
+    phase2: "98,8 %",
+    phase3: "99,0 %",
+    phase4: "98,4 %",
+    phase2Value: 98.8,
+    phase3Value: 99.0,
+    precision: "1,0 m",
+  },
+  /** Allumages du moteur par vol : un seul, imposé (il ne coupe plus avant le contact). */
+  ignitions: "1",
+  /** Contre le contrôleur écrit à la main à un seul allumage (phase 2, contrat). */
+  versusController: { flight: "8,2 s de vol contre 9,8 s", fuel: "17,5 kg contre 12,2 kg" },
 } as const;

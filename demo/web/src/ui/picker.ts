@@ -9,7 +9,7 @@ import { outcomeOf } from "./hud";
 export interface LibraryEntry extends FlightIndexEntry {
   /** final, etape2, etape1, hasard */
   pilot: string;
-  /** phase0 … phase3, bonus2, bonus3 */
+  /** phase0 … phase4, bonus2, bonus3 */
   scenario: string;
 }
 
@@ -18,6 +18,7 @@ export const SCENARIOS: Record<string, string> = {
   phase1: "Phase 1 · barge qui dérive",
   phase2: "Phase 2 · carburant limité",
   phase3: "Phase 3 · vagues",
+  phase4: "Phase 4 · vent et rafales",
   bonus2: "Bonus · départ de 200 à 300 m",
   bonus3: "Bonus · 200 à 300 m, avec vagues",
 };

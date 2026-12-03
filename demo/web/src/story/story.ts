@@ -91,7 +91,7 @@ export const CHAPTERS: Chapter[] = [
         { label: "Premier modèle", value: 51 },
         { label: "Carburant compté dans la récompense", value: 84 },
         { label: "Réglages affinés", value: 90 },
-        { label: `Modèle final (${MODEL.feature})`, value: 100 },
+        { label: `Modèle final (${MODEL.feature})`, value: MODEL.wide.phase2Value },
       ],
     },
   },
@@ -113,7 +113,7 @@ export const CHAPTERS: Chapter[] = [
     },
   },
   { kicker: "Phase 3", title: "S'adapter", summary: "Départs décalés et penchés, pont qui bouge : le même modèle corrige" },
-  { kicker: "Limite", title: "Ses rares échecs", summary: "De justesse : la limite de vitesse au contact est stricte" },
+  { kicker: "Limite", title: "Ses rares échecs", summary: "Départ très décalé et bas : le réservoir se vide avant d'avoir rattrapé la barge" },
 ];
 
 const AGENT: Stop = {
@@ -171,9 +171,9 @@ export const BEATS: Beat[] = [
     file: "03-carburant-echec.json",
     chapter: 2,
     pilot: "Modèle de phase 0",
-    why: "Il n'a jamais appris à couper et rallumer le moteur",
+    why: "Il n'a jamais appris un moteur qui ne descend pas sous 60 %",
   },
-  { file: "04-carburant-reussite.json", chapter: 2, pilot: "Modèle final · même départ", why: "Même départ, posée au centre" },
+  { file: "04-carburant-reussite.json", chapter: 2, pilot: "Modèle final · même départ", why: "Même départ, posée en un seul allumage" },
   {
     file: "05-vagues-echec.json",
     chapter: 3,
@@ -200,7 +200,7 @@ export const BEATS: Beat[] = [
     file: "09-limite.json",
     chapter: 5,
     pilot: "Modèle final",
-    why: "Un des 7 échecs sur 500 vols : 0,1 m/s de trop",
+    why: "Un des 5 échecs sur 500 vols : parti à 30 m du centre et 91 m de haut, réservoir vide",
     presentOnly: true,
   },
 ];
@@ -208,11 +208,11 @@ export const BEATS: Beat[] = [
 export const OUTRO: Slide[] = [
   {
     title: "Le modèle final",
-    lines: [`${MODEL.wide.flights} vols par phase, départs jamais vus à l'entraînement`],
+    lines: [`${MODEL.wide.flights} vols par phase, départs jamais vus à l'entraînement · un seul allumage, comme un vrai booster`],
     numbers: [
       { value: MODEL.wide.phase2, label: "posées en phase 2" },
       { value: MODEL.wide.phase3, label: "posées en phase 3, avec les vagues" },
-      { value: MODEL.wide.precision, label: "du centre, en médiane" },
+      { value: MODEL.wide.phase4, label: "posées en phase 4, avec le vent" },
     ],
   },
   {
@@ -293,7 +293,7 @@ export const PRESENTATION: PresentStep[] = [
         head: ["", ""],
         rows: [
           ["Il voit (27 valeurs)", "sa position et sa vitesse par rapport au pont, son inclinaison, sa rotation, ses pieds au contact, son carburant"],
-          ["Il décide (10 fois par seconde)", "la poussée du moteur (coupé, ou 60 à 100 %), l'orientation de la tuyère, les propulseurs d'attitude"],
+          ["Il décide (10 fois par seconde)", "quand allumer le moteur (une seule fois, puis 60 à 100 %), l'orientation de la tuyère, les propulseurs d'attitude"],
           ["Il est récompensé", "quand il se rapproche d'une descente idéale ; à la fin, +100 à +150 s'il se pose, −100 sinon"],
         ],
       },
@@ -319,10 +319,10 @@ export const PRESENTATION: PresentStep[] = [
           ["1", "la barge dérive", "90 %", "100 %"],
           ["2", "carburant limité, pas de vol stationnaire", "85 %", MODEL.wide.phase2],
           ["3", "vagues : le pont monte et penche", "80 %", MODEL.wide.phase3],
-          ["4", "vent et rafales", "75 %", "96 %"],
+          ["4", "vent et rafales", "75 %", MODEL.wide.phase4],
         ],
       },
-      foot: "Phase 4 : relais de deux agents (Quentin). Phases 2 et 3 : le modèle présenté ensuite.",
+      foot: `Phases 2 à 4 : le modèle présenté ensuite, sur ${MODEL.wide.flights} vols jamais vus par phase, en un seul allumage.`,
     },
   },
   { kind: "flight", beat: 1, section: 2 },
@@ -342,6 +342,7 @@ export const PRESENTATION: PresentStep[] = [
           ["Données par mise à jour", "8 × 1 024", "8 simulations en parallèle, soit ~8 000 décisions avant de corriger"],
           ["Curriculum", "2 m → 120 m", "on commence par des départs bas ; on monte quand 80 % des vols réussissent"],
           ["Critique séparé", "2 réseaux", "celui qui décide et celui qui juge n'apprennent plus l'un contre l'autre"],
+          ["Un seul allumage", "imposé", "allumé, le moteur ne coupe plus : l'agent doit choisir le bon moment, comme un Falcon 9"],
         ],
       },
     },
@@ -358,6 +359,7 @@ export const PRESENTATION: PresentStep[] = [
           ["Compter le carburant dans la récompense", "phase 2 : 51 % → 84 %"],
           ["Séparer le critique de l'acteur", "phase 2 : 90 % → 99,5 %"],
           ["Ne pas réentraîner avec les vagues", "réentraîner faisait oublier ; le modèle de phase 2 tient seul"],
+          ["Choisir sur des vols jamais vus", "4 entraînements (92 % en moyenne au contrat) : on garde le meilleur sur 1 500 vols jamais vus, 98,7 %"],
         ],
       },
     },
@@ -370,7 +372,7 @@ export const PRESENTATION: PresentStep[] = [
       table: {
         head: ["Approche", "Résultat au contrat"],
         rows: [
-          ["PPO, critique séparé (Mathis)", `phases 0 à 3 · phase 3 : ${MODEL.wide.phase3}`],
+          ["PPO, critique séparé, un seul allumage (Mathis)", `phases 0 à 4 · phase 4 : ${MODEL.contract.phase4}`],
           ["PPO, relais de deux agents (Quentin) : un pour l'approche, un pour les 2 derniers mètres", "phases 0 à 4 · phase 4 : 96 %"],
           ["PPO direct (Hugo)", "phase 0 : 98 % · phase 1 : 87 %"],
           ["SAC direct (Hugo)", "phase 0 : 95 %, avec 7 fois plus de données que PPO"],
@@ -395,14 +397,15 @@ export const PRESENTATION: PresentStep[] = [
       section: 4,
       title: "Notre modèle final",
       table: {
-        head: ["", "Phase 2", "Phase 3"],
+        head: ["", "Phase 2", "Phase 3", "Phase 4"],
         rows: [
-          [`Réussite sur ${MODEL.wide.flights} vols jamais vus`, MODEL.wide.phase2, MODEL.wide.phase3],
-          ["Distance au centre (médiane)", MODEL.contract.precision2, MODEL.contract.precision3],
-          ["Contrôleur écrit à la main, à titre de comparaison", "100 % · 2,65 m", "100 % · 2,19 m"],
+          [`Réussite sur ${MODEL.wide.flights} vols jamais vus`, MODEL.wide.phase2, MODEL.wide.phase3, MODEL.wide.phase4],
+          ["Réussite au contrat (100 vols)", MODEL.contract.phase2, MODEL.contract.phase3, MODEL.contract.phase4],
+          ["Distance au centre (médiane)", MODEL.contract.precision2, MODEL.contract.precision3, MODEL.contract.precision4],
+          ["Contrôleur écrit à la main, à titre de comparaison", "100 % · 2,65 m", "100 % · 2,19 m", "97 %"],
         ],
       },
-      foot: "Aussi fiable que notre meilleur contrôleur écrit à la main, et 3 à 4 fois plus précis.",
+      foot: `Un seul allumage, comme le contrôleur : presque aussi fiable, 2 à 3 fois plus précis, plus rapide (${MODEL.versusController.flight}) et plus économe (${MODEL.versusController.fuel} de carburant restant).`,
     },
   },
 
@@ -414,9 +417,9 @@ export const PRESENTATION: PresentStep[] = [
       section: 5,
       title: "Ce qu'il reste à faire",
       bullets: [
-        `Notre agent rallume le moteur ${MODEL.ignitions} fois par vol ; un vrai booster n'allume qu'une fois : nous entraînons cette version`,
-        "La phase 4 (vent) : validée par le relais de Quentin, pas encore par ce modèle",
-        "Ses rares échecs se jouent à un cheveu : 2,1 m/s au contact pour une limite de 2",
+        "Ses rares échecs : départs très décalés et bas ; rattraper 30 m avec le seul moteur vide le réservoir",
+        "Le plafond : 92 % en moyenne d'un entraînement à l'autre ; le modèle final est le meilleur de 4, choisi sur des vols jamais vus",
+        "Partir de plus haut demanderait la traînée de l'air : sans elle, la chute libre n'a pas de vitesse limite",
       ],
     },
   },

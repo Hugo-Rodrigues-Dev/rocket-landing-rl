@@ -24,7 +24,7 @@ cd demo/web && npm install && npm run dev
 ```
 
 Les modèles et les vols sont déjà dans `web/public/` :
-- `flights/library/` : la bibliothèque de l'explorateur, 128 vols (16 Mo) : scénario × pilote × graine (ci-dessous) ;
+- `flights/library/` : la bibliothèque de l'explorateur, 158 vols : scénario × pilote × graine (ci-dessous) ;
 - `flights/story/` : les huit vols de l'histoire racontée par la démo et la présentation.
 
 ### Trois modes
@@ -56,11 +56,11 @@ la fusée autour de son pied puis explosion si elle touche penchée de plus de 8
 | Point de départ | `01-hasard` : commandes au hasard, phase 2, graine 10 003 | arrêt « l'agent » ; la fusée tombe à la mer |
 | Phase 0 | `02-barge-fixe` : `ppo-grouped-phase0`, phase 0, graine 10 002 | premier atterrissage (sur le premier drop) ; arrêt « réussite » |
 | Phase 2 | `03-carburant-echec` : `ppo-grouped-phase0` en phase 2 (`--set rcs_phase=4`), graine 10 008 | le modèle de phase 0 touche à 7,9 m/s : explosion |
-| | `04-carburant-reussite` : `ppo-separe-phase2`, même départ | posée à 0,2 m du centre ; graphique d'évolution |
+| | `04-carburant-reussite` : `ppo-final-phase2`, même départ | posée en un seul allumage ; graphique d'évolution |
 | Phase 3 | `05-vagues-echec` : `ppo-grouped-phase2` en phase 3, graine 10 001 | arrêt « la barge bouge » ; réservoir vide, 2,3 m/s : bascule puis explosion |
-| | `06-vagues-reussite` : `ppo-separe-phase2`, même départ | posée ; graphique d'évolution |
-| S'adapter | `07-adaptation-decalage` (graine 10 032 : 29 m du centre, penchée de 10°), `08-adaptation-derive` (10 037 : 30 m) : `ppo-separe-phase2`, phase 3 | sur le second drop, puis 16 mesures plus tard |
-| Limite (présentation) | `09-limite` : `ppo-separe-phase2`, phase 3, graine 10 028 | un des rares échecs : 2,09 m/s au contact |
+| | `06-vagues-reussite` : `ppo-final-phase2`, même départ | posée ; graphique d'évolution |
+| S'adapter | `07-adaptation-decalage` (graine 10 032 : 29 m du centre, penchée de 10°), `08-adaptation-derive` (10 037 : 30 m) : `ppo-final-phase2`, phase 3 | sur le second drop, puis 16 mesures plus tard |
+| Limite (présentation) | `09-limite` : `ppo-final-phase2`, phase 3, graine 10 054 | un des rares échecs : départ à 30 m du centre et 91 m de haut, réservoir vide, à l'eau |
 
 Les chiffres des panneaux viennent du code (`players/mathis/src/rocket_mathis` : `config.py`, `observation.py`,
 `reward.py`, `scene.xml`) et du journal (`players/mathis/README.md`). Deux écarts avec `CONTRACT.md`, à connaître :
@@ -73,7 +73,7 @@ modèle non publié (82 % dans un journal plus ancien).
 
 | Pilote | Modèle | Scénarios | Graines |
 |---|---|---|---|
-| `final` | `ppo-separe-phase2` | phases 2 et 3 ; bonus 200–300 m (100 kg), phases 2 et 3 | 10 000–10 009 ; bonus 10 000–10 005 |
+| `final` | `ppo-final-phase0` (phases 0 et 1), `ppo-final-phase2` (phases 2 à 4 et bonus, un seul allumage) | phases 0 à 4 ; bonus 200–300 m (100 kg), phases 2 et 3 | 10 000–10 009 ; bonus 10 000–10 005 |
 | `etape2` | `ppo-grouped-phase2` | phases 2 et 3 | 10 000–10 005 |
 | `etape1` | `ppo-grouped-phase0` | phases 0 à 3 (`--set rcs_phase=4` en phases 2 et 3) | 10 000–10 005 |
 | `hasard` | commandes au hasard | phases 0 à 3 | 10 000–10 003 |
@@ -89,7 +89,7 @@ ensuite, plan large après un échec. Sans musique, le même déroulé se joue s
 
 ```
 # bibliothèque de l'explorateur : une commande par pilote et par scénario (depuis la racine du dépôt), par exemple
-uv run python demo/export/export_flights.py players/mathis/models/ppo-separe-phase2.zip --phase 3 \
+uv run python demo/export/export_flights.py players/mathis/models/ppo-final-phase2.zip --phase 3 --set single_burn=true \
     --seeds 10000 10001 10002 10003 10004 10005 10006 10007 10008 10009 --out demo/web/public/flights/library/final --name phase3
 # puis fusionner les index.json de chaque pilote en flights/library/index.json (champs `pilot` et `scenario` en plus)
 
@@ -98,8 +98,8 @@ uv run python demo/export/export_flights.py random --phase 2 --seeds 10003 --out
 uv run python demo/export/export_flights.py players/mathis/models/ppo-grouped-phase0.zip --phase 2 \
     --set rcs_phase=4 --seeds 10008 --out /tmp/story --name echec
 # bonus : départs de 200 à 300 m, 100 kg de carburant
-uv run python demo/export/export_flights.py players/mathis/models/ppo-separe-phase2.zip --phase 2 \
-    --set start.altitude=200,300 end.max_altitude=400 end.max_time=45 fuel.mass=100 \
+uv run python demo/export/export_flights.py players/mathis/models/ppo-final-phase2.zip --phase 2 \
+    --set single_burn=true start.altitude=200,300 end.max_altitude=400 end.max_time=45 fuel.mass=100 \
     --seeds 10002 --out /tmp/story --name haut
 
 # modèles 3D (testé avec Blender 5.2 ; ~1 min, ~4 min avec les aperçus Cycles)
@@ -205,7 +205,7 @@ Colonnes : `t`, pose de la fusée `x y z qw qx qy qz`, pose de la barge `bx by b
 Le moteur est coupé au premier contact (comme le Falcon 9).
 
 ```
-uv run python demo/export/export_flights.py players/mathis/models/ppo-separe-phase2.zip --phase 2 \
+uv run python demo/export/export_flights.py players/mathis/models/ppo-final-phase2.zip --phase 2 --set single_burn=true \
     --seeds 10000 10001 10002 --out demo/web/public/flights
 ```
 

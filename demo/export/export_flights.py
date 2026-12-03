@@ -21,7 +21,7 @@ import rocket_mathis.env.landing_env as landing_env
 from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.env.config import add_config_args, config_from_args
 from rocket_mathis.evaluation.evaluate import EVAL_SEEDS
-from rocket_mathis.evaluation.policies import make_policy
+from rocket_mathis.evaluation.policies import make_policy, policy_config
 from rocket_mathis.sim.engine import GIMBAL_MAX, T_MAX
 
 SUBSTEPS_PER_SAMPLE = 5  # 5 × 2 ms = 100 Hz
@@ -114,7 +114,7 @@ def main():
     parser.add_argument("--name", default=None, help="préfixe des fichiers (défaut : phase<N>)")
     args = parser.parse_args()
 
-    config = config_from_args(args)
+    config = policy_config(args.policy, config_from_args(args))  # un modèle garde son observation
     env = RocketLandingEnv(config)
     args.out.mkdir(parents=True, exist_ok=True)
     prefix = args.name or f"phase{config.phase}"

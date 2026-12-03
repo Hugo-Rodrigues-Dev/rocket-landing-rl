@@ -336,6 +336,26 @@ export const PRESENTATION: PresentStep[] = [
     kind: "panel",
     panel: {
       section: 3,
+      title: "Nos trois approches",
+      table: {
+        head: ["Approche", "Résultat au contrat"],
+        rows: [
+          ["PPO, critique séparé, un seul allumage (Mathis)", `phases 0 à 4 · phase 4 : ${MODEL.contract.phase4}`],
+          ["PPO, relais de deux agents (Quentin) : un pour l'approche, un pour les 2 derniers mètres", "phases 0 à 4 · phase 4 : 96 %"],
+          ["PPO direct (Hugo)", "phase 0 : 98 % · phase 1 : 87 %"],
+          ["SAC direct (Hugo)", "phase 0 : 95 %, avec 7 fois plus de données que PPO"],
+          ["SAC qui corrige un pilote automatique (Quentin)", "phase 4 : 97 % ; le pilote seul fait déjà 98 %"],
+          ["TD3 · TQC (Hugo)", "phase 0 : 40 % · 0 %"],
+        ],
+      },
+      foot: "Seul, PPO apprend plus vite et plus sûrement que SAC, TD3 et TQC. Résultats de la dernière version de chaque branche.",
+    },
+  },
+
+  {
+    kind: "panel",
+    panel: {
+      section: 3,
       title: "Notre méthode : PPO",
       lead: `Entraîné en ${MODEL.trainedOn} seulement, sur ${MODEL.decisions} de décisions.`,
       table: {
@@ -378,26 +398,6 @@ export const PRESENTATION: PresentStep[] = [
       },
     },
   },
-  {
-    kind: "panel",
-    panel: {
-      section: 3,
-      title: "Nos trois approches",
-      table: {
-        head: ["Approche", "Résultat au contrat"],
-        rows: [
-          ["PPO, critique séparé, un seul allumage (Mathis)", `phases 0 à 4 · phase 4 : ${MODEL.contract.phase4}`],
-          ["PPO, relais de deux agents (Quentin) : un pour l'approche, un pour les 2 derniers mètres", "phases 0 à 4 · phase 4 : 96 %"],
-          ["PPO direct (Hugo)", "phase 0 : 98 % · phase 1 : 87 %"],
-          ["SAC direct (Hugo)", "phase 0 : 95 %, avec 7 fois plus de données que PPO"],
-          ["SAC qui corrige un pilote automatique (Quentin)", "phase 4 : 97 % ; le pilote seul fait déjà 98 %"],
-          ["TD3 · TQC (Hugo)", "phase 0 : 40 % · 0 %"],
-        ],
-      },
-      foot: "Seul, PPO apprend plus vite et plus sûrement que SAC, TD3 et TQC. Résultats de la dernière version de chaque branche.",
-    },
-  },
-
   // 5 · résultats
   { kind: "flight", beat: 2, section: 4 },
   { kind: "flight", beat: 3, section: 4 },

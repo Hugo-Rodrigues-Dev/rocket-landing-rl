@@ -4,6 +4,20 @@ Environnement et agents de Mathis. Voir le [contrat](../../CONTRACT.md) pour le 
 
 ## Où j'en suis
 
+**Modèles finaux** (étape 16, un seul allumage dès la phase 2, comme un Falcon 9 ; choisis sur 500 vols jamais vus par phase, puis 100 vols du contrat) :
+
+| Phase | Validée | Réussite au contrat | Sur 500 vols jamais vus | Précision | Contact | Stabilisation | Carburant restant | Modèle |
+|---|---|---|---|---|---|---|---|---|
+| 0 | ✅ (95 %) | **100 %** | 100 % | 0,29 m | −1,09 m/s | 0,10 s | — | [`ppo-final-phase0.zip`](models/ppo-final-phase0.zip) |
+| 1 | ✅ (90 %) | **100 %** | 100 % | 0,69 m | −1,07 m/s | 0,26 s | — | le même, jamais entraîné sur la barge mobile |
+| 2 | ✅ (85 %) | **95 %** | 98,8 % | 0,94 m | −1,30 m/s | 0,38 s | 17,5 kg | [`ppo-final-phase2.zip`](models/ppo-final-phase2.zip), 1 allumage |
+| 3 | ✅ (80 %) | **96 %** | 99,0 % | 1,05 m | −1,21 m/s | 0,89 s | 17,6 kg | le même, sans avoir vu les vagues |
+| 4 | ✅ (75 %) | **95 %** | 98,4 % | 1,27 m | −1,39 m/s | 0,92 s | 17,6 kg | le même, sans avoir vu ni vagues ni vent |
+
+Se rejouent avec `--set single_burn=true` (phases 2 à 4) ; l'observation (v1) est choisie d'après le modèle.
+
+**Modèles précédents**, toujours exécutables (le modèle de démo rallume en moyenne 14 fois par vol) :
+
 | Phase | Validée | Taux de réussite | Précision (médiane) | Vitesse au contact | Algorithme |
 |---|---|---|---|---|---|
 | 0 | ✅ (seuil 95 %) | 100 % | 0,22 m | −0,77 m/s | PPO + notre réseau `grouped`, 1,5 M pas ([modèle](models/ppo-grouped-phase0.zip)) |
@@ -47,7 +61,7 @@ Référence à battre, le contrôleur PD écrit à la main (graines d'évaluatio
 | 13 | Ce qui fait apprendre PPO : critique séparé, réseau large, retours normalisés | ✅ PPO à 97-100 % en phase 2 depuis zéro, 95-99 % en phase 3 sans réentraînement |
 | 14 | Un seul allumage (moteur qui ne coupe plus) et bonus d'efficacité : vol court, stabilisation rapide | ✅ PPO à 91 % ± 2 % en phase 2, un allumage, plus rapide et plus économe que le PD |
 | 15 | Phase 4 : vent et rafales ; toucher doux, guidage d'un suicide burn | ✅ phase 4 validée sans réentraînement : 98 % (rallume), 95 % avec un seul allumage |
-| 16 | Observation v2 repensée (allumage, accéléromètre, action précédente), versions d'observation, exploration gSDE | 🔄 campagne `observation` |
+| 16 | Observation v2 et exploration testées (non retenues) ; finale de 6 M de pas, modèles finaux choisis par des règles fixées à l'avance | ✅ un seul allumage : 95 à 96 % au contrat en phases 2 à 4, ~99 % sur 500 vols jamais vus |
 
 ## Journal visuel
 
@@ -755,4 +769,30 @@ Les 80 vols de référence des modèles PPO restent identiques au bit près. 153
 
 **Exploration** (`--sde`) : gSDE ([Raffin et al. 2022](https://proceedings.mlr.press/v164/raffin22a.html)), un bruit d'exploration qui dépend de l'état et ne change que tous les 4 pas, réglages de rl-baselines3-zoo pour le contrôle continu. Avec un seul allumage, une action bruitée qui allume le moteur trop tôt est irréversible ; un bruit lissé dans le temps devrait moins le faire.
 
-**Campagne `observation`** (configuration de `vent/calme` : un seul allumage, bonus, toucher doux ; phase 2, 4 graines, à comparer à ses 92 % ± 4 % avec la v1) : `v2`, `v2-sde`, `v2-poussee` (bruit réduit sur la seule poussée, écart-type 0,2).
+**Campagne `observation`** (configuration de `vent/calme` : un seul allumage, bonus, toucher doux ; phase 2, 3 M de pas, 4 graines) :
+
+| Candidat | Graines (contrat, phase 2) | Moyenne |
+|---|---|---|
+| **v1** (`vent/calme`) | 91, 91, 97, 89 % | **92 %** |
+| v2 | 77, 69, 65, 61 % | 68 % |
+| v2 + bruit réduit sur la poussée | 82, 86, 72, 77 % | 79 % |
+| v2 + gSDE | 61, 34, 19, 32 % | 37 % |
+
+- **La v2 fait nettement moins bien que la v1** (68 % contre 92 %). Plusieurs changements à la fois : on ne peut pas dire lequel coûte. Suspect principal : l'écart à la vitesse de référence, retiré. Le guidage de la récompense (Φ) se calcule justement sur cet écart ; sans lui, le critique doit recalculer seul la vitesse de référence (cône d'approche compris) pour estimer la valeur. « Redondant » pour la politique ne l'est pas pour l'apprentissage. Prochaine étape : la v2 avec cet écart remis, puis retirer un changement à la fois.
+- **gSDE fait beaucoup moins bien** (37 %) : avec ses réglages de rl-baselines3-zoo, l'exploration est trop faible au départ (écart-type ~0,14) pour découvrir l'atterrissage. Non retenu.
+- **Moins de bruit sur la poussée aide** (+ 11 points sur la v2) : un allumage bruité au mauvais moment est bien irréversible. À essayer avec la v1.
+- La règle fixée à l'avance a retenu **la v1**. Le code garde la v2 (observation par défaut des nouveaux entraînements, et option `--sde`) pour la suite ; la finale l'a écartée d'elle-même.
+
+**Finale** (`finale-v1`, chaîne de nuit sur le PC, `scripts/windows/finale.ps1`) : la v1, 6 M de pas en phase 2 (4 graines), plus 2 modèles de phase 0 (1,5 M de pas).
+
+| Phase 2, 6 M de pas | Graine 0 | Graine 1 | Graine 2 | Graine 3 | Moyenne |
+|---|---|---|---|---|---|
+| Contrat, phase 2 | 86 % | 93 % | 95 % | 93 % | 92 % ± 4 % (3 M de pas : 92 % ± 4 %) |
+| 500 vols jamais vus, phases 2 / 3 / 4 | 93 / 90 / 91 % | 94 / 92 / 91 % | **99 / 99 / 98 %** | 95 / 95 / 92 % | |
+
+- **Doubler l'entraînement ne change pas la moyenne** (92 % dans les deux cas) : à 3 M de pas, l'apprentissage avait déjà plafonné. L'écart vient des graines.
+- **La graine 2 est nettement au-dessus**, et c'est le modèle final : 98,7 % en moyenne sur 1 500 vols jamais vus, contre 95,9 % pour le meilleur modèle précédent à un seul allumage (`ppo-un-allumage.zip` : 98,0 / 94,4 / 95,4 %), surtout en phases 3 et 4. Il se stabilise deux fois plus vite au contact (0,38 s contre 0,55 s en phase 2).
+- Au contrat : 95 / 96 / 95 % en phases 2, 3 et 4, un seul allumage, 17,5 kg de carburant restant. Rejoué sur le Mac, la phase 4 donne 96 % (un vol d'écart avec le PC : arrondis de calcul entre machines).
+- Phase 0 : les deux graines font 100 % sur 500 vols jamais vus en phases 0 et 1.
+
+Les règles de choix sont dans [`selection.py`](src/rocket_mathis/experiments/selection.py), testées, et écrites avant de voir les résultats : la configuration (meilleure moyenne ; à moins de 2 points, la plus régulière ; puis la plus simple), puis le modèle (meilleure réussite sur 500 vols jamais vus par phase). Le contrat ne sert qu'au score final.

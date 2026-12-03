@@ -14,6 +14,8 @@
   --display: "DIN Condensed", "DIN Alternate", "D-DIN", "Barlow Condensed", "Roboto Condensed", "Arial Narrow",
     sans-serif;
   --digits: "DIN Alternate", "D-DIN", "Barlow", "Roboto Condensed", "Arial Narrow", sans-serif;
+  /* voile sombre sur la scène : une seule teinte, dégradés adoucis (plusieurs paliers, sans bord visible) */
+  --veil: 4, 8, 14;
   --body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
   font-family: var(--body);
   color: var(--text);
@@ -74,14 +76,28 @@ body {
 
 .shade-top {
   top: 0;
-  height: 150px;
-  background: linear-gradient(rgba(2, 5, 9, 0.55), rgba(2, 5, 9, 0));
+  height: 190px;
+  background: linear-gradient(
+    rgba(var(--veil), 0.55) 0%,
+    rgba(var(--veil), 0.46) 22%,
+    rgba(var(--veil), 0.32) 45%,
+    rgba(var(--veil), 0.18) 66%,
+    rgba(var(--veil), 0.07) 84%,
+    rgba(var(--veil), 0) 100%
+  );
 }
 
 .shade-bottom {
   bottom: 0;
-  height: 260px;
-  background: linear-gradient(rgba(2, 5, 9, 0), rgba(2, 5, 9, 0.72));
+  height: 320px;
+  background: linear-gradient(
+    rgba(var(--veil), 0) 0%,
+    rgba(var(--veil), 0.08) 18%,
+    rgba(var(--veil), 0.22) 38%,
+    rgba(var(--veil), 0.4) 58%,
+    rgba(var(--veil), 0.58) 78%,
+    rgba(var(--veil), 0.72) 100%
+  );
 }
 
 /* ---------------------------------------------------------------------------------------- mission (haut gauche) */
@@ -1083,7 +1099,7 @@ body:not(.show-mode) .show-only {
   flex-direction: column;
   justify-content: center;
   gap: 18px;
-  background: linear-gradient(90deg, rgba(4, 8, 14, 0.86) 0%, rgba(4, 8, 14, 0.78) 70%, rgba(4, 8, 14, 0));
+  isolation: isolate;
   opacity: 0;
   transform: translateX(-16px);
   transition:
@@ -1091,9 +1107,35 @@ body:not(.show-mode) .show-only {
     transform 0.5s;
 }
 
+/* le voile déborde à droite du texte et s'éteint doucement : le texte reste sur la partie sombre */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 -40% 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--veil), 0.86) 0%,
+    rgba(var(--veil), 0.84) 55%,
+    rgba(var(--veil), 0.79) 62%,
+    rgba(var(--veil), 0.7) 68%,
+    rgba(var(--veil), 0.57) 74%,
+    rgba(var(--veil), 0.42) 80%,
+    rgba(var(--veil), 0.27) 86%,
+    rgba(var(--veil), 0.15) 91%,
+    rgba(var(--veil), 0.06) 95.5%,
+    rgba(var(--veil), 0.015) 98.5%,
+    rgba(var(--veil), 0) 100%
+  );
+}
+
 .panel.wide {
   width: min(1180px, 84vw);
-  background: linear-gradient(90deg, rgba(4, 8, 14, 0.9) 0%, rgba(4, 8, 14, 0.82) 80%, rgba(4, 8, 14, 0));
+}
+
+.panel.wide::before {
+  inset: 0 -22% 0 0;
 }
 
 .panel.visible {

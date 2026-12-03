@@ -6,4 +6,4 @@ Chaque campagne pose une question ; chaque ligne est une configuration, résumé
 Les campagnes écartées (essais de démarrage, versions abandonnées de l'environnement, doublons) sont listées avec
 leur raison dans \fichier{report/scripts/experiences.toml}.
 
-\IfFileExists{generated/annexe-experiences.tex}{\input{generated/annexe-experiences}}{\afaire{make annexe}}
+\IfFileExists{generated/annexe-experiences.tex}{\input{generated/annexe-experiences}}{\afaire{uv run report/rapport.py annexe}}

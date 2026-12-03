@@ -5,13 +5,21 @@ graphiques interactifs restent sur W&B, l'article raconte et analyse.
 
 ## Compiler
 
+Une seule commande, la même sous Windows, macOS et Linux (pas besoin de make) :
+
 ```
-make            # → build/rapport.pdf
+uv run report/rapport.py              # → report/build/rapport.pdf
 ```
 
-Il faut [tectonic](https://tectonic-typesetting.github.io) (`brew install tectonic` : un seul exécutable, il
-télécharge lui-même les paquets LaTeX au premier passage), ou à défaut une distribution TeX avec `latexmk` et
-XeLaTeX. Sur Overleaf : importer le dossier `report/`, compilateur XeLaTeX.
+Il faut [tectonic](https://tectonic-typesetting.github.io) : un seul exécutable, qui télécharge lui-même les
+paquets LaTeX au premier passage.
+
+- Windows : `scoop install tectonic`, ou l'archive Windows des
+  [versions publiées](https://github.com/tectonic-typesetting/tectonic/releases), à décompresser dans un dossier du
+  `PATH` ;
+- macOS : `brew install tectonic`.
+
+Sans rien installer : importer le dossier `report/` sur Overleaf, compilateur XeLaTeX.
 
 ## Organisation
 
@@ -24,14 +32,15 @@ XeLaTeX. Sur Overleaf : importer le dossier `report/`, compilateur XeLaTeX.
 | `references.bib` | bibliographie (natbib, BibTeX) |
 | `figures/` | images faites à la main : rendus de la démo, bandes d'images des vols |
 | `generated/` | ce que produisent les scripts (versionné : le PDF se compile sans W&B) |
-| `scripts/` | données W&B → annexe A et figures |
+| `rapport.py` | le point d'entrée : compiler, régénérer les données |
+| `scripts/` | données W&B → annexe A et figures (appelés par `rapport.py`) |
 
 ## Les données
 
 ```
-make donnees    # télécharge les runs W&B, régénère l'annexe A et les figures
-make annexe     # annexe A seule, depuis generated/runs.json
-make figures    # figures seules, depuis generated/runs.json
+uv run report/rapport.py donnees    # télécharge les runs W&B, régénère l'annexe A et les figures
+uv run report/rapport.py annexe     # annexe A seule, depuis generated/runs.json (sans W&B)
+uv run report/rapport.py figures    # figures seules, idem
 ```
 
 - `scripts/telecharger.py` : tous les runs du projet W&B de l'équipe → `generated/runs.json` (nom, groupe, état,
@@ -50,7 +59,7 @@ make figures    # figures seules, depuis generated/runs.json
 - Sa section d'expériences (`sections/05?-prenom.tex`) suit le même plan pour les trois : approche et hypothèse,
   mise en place, protocole, résultats, analyse, limites.
 - Ses campagnes : des blocs `[[campagne]]` dans `scripts/experiences.toml` avec son groupe W&B, puis
-  `make annexe`.
+  `uv run report/rapport.py annexe`.
 - Les points à compléter sont marqués `\afaire{…}` (en orange dans le PDF) ; les commentaires `%` disent ce qui est
   attendu.
 - Les GIF ne s'animent pas dans un PDF : une bande de 4 ou 5 images du vol avec `\bande{préfixe}{n}{légende}{url}`,

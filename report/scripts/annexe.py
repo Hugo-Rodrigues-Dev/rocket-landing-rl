@@ -1,12 +1,6 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = []
-# ///
 """Annexe A : les campagnes retenues (experiences.toml), une ligne par configuration, résumée sur ses graines.
 
-    uv run scripts/annexe.py      → generated/annexe-experiences.tex
-
-Lit generated/runs.json (voir telecharger.py) : pas d'accès à W&B nécessaire.
+Écrit generated/annexe-experiences.tex depuis generated/runs.json : pas d'accès à W&B nécessaire.
 """
 
 from commun import GENERE, campagnes, ecartees, latex, moyenne
@@ -25,7 +19,7 @@ Configuration & Phase & Graines & Réussite & Précision & Allumages & Carburant
 LIGNE = r"\multicolumn{{8}}{{@{{}}p{{\textwidth}}@{{}}}}{{{}}}"
 
 
-def main() -> None:
+def generer() -> None:
     lignes = [ENTETE]
     total = 0
     for c in campagnes():
@@ -63,7 +57,3 @@ def main() -> None:
         encoding="utf-8",
     )
     print(f"{total} runs retenus → {sortie.name}")
-
-
-if __name__ == "__main__":
-    main()

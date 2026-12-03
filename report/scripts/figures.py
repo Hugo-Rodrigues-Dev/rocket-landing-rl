@@ -1,16 +1,8 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = ["matplotlib>=3.8", "numpy>=1.26"]
-# ///
 """Les figures du rapport, depuis generated/runs.json : même style partout, en PDF vectoriel.
-
-    uv run scripts/figures.py            → toutes les figures dans generated/
-    uv run scripts/figures.py reseaux    → une seule
 
 Ajouter une figure : une fonction décorée par @figure("nom"), qui dessine sur la figure reçue.
 """
 
-import sys
 from collections.abc import Callable
 
 import matplotlib
@@ -57,7 +49,9 @@ def figure(nom: str, hauteur: float = 2.6):
 def _produire(nom: str, dessin: Callable, hauteur: float) -> None:
     fig, ax = plt.subplots(figsize=(LARGEUR, hauteur))
     dessin(fig, ax)
-    fig.savefig(GENERE / f"fig-{nom}.pdf")
+    fig.savefig(
+        GENERE / f"fig-{nom}.pdf", metadata={"CreationDate": None}
+    )  # sans date : rien ne change si les données ne changent pas
     plt.close(fig)
     print(f"fig-{nom}.pdf")
 
@@ -88,11 +82,7 @@ def reseaux(fig, ax) -> None:
     ax.set_xlabel("réussite au contrat, phase 2 (%), une barre par configuration, un point par graine")
 
 
-def main() -> None:
-    noms = sys.argv[1:] or list(FIGURES)
-    for nom in noms:
+def generer(noms: list[str] | None = None) -> None:
+    """Toutes les figures, ou seulement celles nommées."""
+    for nom in noms or FIGURES:
         FIGURES[nom]()
-
-
-if __name__ == "__main__":
-    main()

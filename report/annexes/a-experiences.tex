@@ -1,9 +1,8 @@
 \section{Expériences retenues}
 \label{ann:experiences}
-% Généré par scripts/annexe.py à partir de scripts/experiences.toml (campagnes retenues, question, réponse)
-% et des runs W&B. Ne pas modifier generated/annexe-experiences.tex à la main.
+% generated/annexe-experiences.tex : généré par donnees.py à partir de experiences.toml et des runs W&B.
 Chaque campagne pose une question ; chaque ligne est une configuration, résumée sur ses graines (moyenne ± écart-type).
 Les campagnes écartées (essais de démarrage, versions abandonnées de l'environnement, doublons) sont listées avec
-leur raison dans \fichier{report/scripts/experiences.toml}.
+leur raison dans \fichier{report/experiences.toml}.
 
-\IfFileExists{generated/annexe-experiences.tex}{\input{generated/annexe-experiences}}{\afaire{uv run report/rapport.py annexe}}
+\IfFileExists{generated/annexe-experiences.tex}{\input{generated/annexe-experiences}}{\afaire{uv run report/donnees.py}}

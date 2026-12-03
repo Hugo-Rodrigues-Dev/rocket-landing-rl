@@ -88,52 +88,81 @@ Proposition à ajuster entre nous : chacun parle d'un seul bloc, sans aller-reto
 
 **8. Notre méthode : PPO** (30 s, → ×1)
 
-- PPO, entraîné en phase 2 seulement. Deux choix qui comptent : un horizon long (γ = 0,998, environ 50 s), et un
-  curriculum qui commence par des départs bas.
-- Une contrainte réaliste : un seul allumage, comme un Falcon 9. Une fois allumé, le moteur ne coupe plus : l'agent
-  doit choisir le bon moment.
+> « On a gardé PPO, entraîné uniquement en phase 2, sur 6 millions de décisions. »
+
+- γ = 0,998 : l'agent regarde environ 50 s devant lui, donc l'atterrissage compte dès le départ.
+- Curriculum : il commence à 2 m du pont, et on recule le départ dès qu'il réussit 80 % des vols.
+- Un seul allumage : une fois allumé, le moteur ne coupe plus, comme sur un Falcon 9. Il doit choisir le bon moment.
 
 **9. Notre réseau** (30 s, → ×1)
 
-- Un encodeur par type de mesure (guidage, attitude, contexte), normalisé, puis une fusion : mètres, radians et
-  kilos ne se mélangent qu'après.
-- L'acteur et le critique ont chacun leur encodeur : en phase 2, de 90 % à 99,5 %. Un réseau deux fois plus large
-  n'apporte rien.
+> « Chaque type de mesure passe dans son propre encodeur. Les mètres, les radians et les kilos ne se mélangent
+> qu'après. »
+
+- Ce qui a payé : un encodeur pour l'acteur, un autre pour le critique. Phase 2 : de 90 % à 99,5 %.
+- Un réseau deux fois plus large n'apporte rien, et l'entraînement est 40 % plus lent.
 
 **10. Ce qui a vraiment compté** (30 s, → ×1)
 
-- Les changements qui ont fait les grands sauts, mesurés à chaque fois sur plusieurs entraînements.
-- Insister sur la dernière ligne : d'un entraînement à l'autre, le hasard pèse beaucoup (92 % en moyenne). On en
-  fait quatre et on garde le meilleur, choisi sur 1 500 vols qui n'ont servi ni à entraîner ni à évaluer.
+> « Voilà les cinq changements qui ont fait les vrais sauts. »
 
-**11 à 15. Les vols** (1 min 10, → ×2 par vol ; ×3 pour le vol 13)
+- Lire les chiffres, pas les phrases.
+- Appuyer sur la dernière ligne : deux entraînements identiques ne donnent pas le même agent. On en lance 4 (92 %
+  en moyenne), et on garde le meilleur, choisi sur 1 500 vols qui n'ont servi ni à l'entraînement ni au score.
 
-- 11 · Le modèle de phase 0 avec du carburant limité : il touche trop vite. 12 · Le modèle final, même départ :
-  posée, un seul allumage.
-- 13 · Arrêt « La barge bouge » : le pont monte, descend, penche, et la fusée ne voit pas la houle à venir. Un
-  ancien modèle échoue. 14 · Le modèle final, même départ : posée. Il n'a jamais été entraîné avec des vagues.
-- 15 · Le départ le plus difficile du contrat, 29 m à côté et penché de 10° : posée.
+**11 à 15. Les vols** (1 min 10, → ×2 par vol, ×3 pour le 13)
+
+| Vol | À l'écran | À dire |
+| --- | --- | --- |
+| 11 | modèle de phase 0, carburant limité | « Ce modèle n'a jamais connu un moteur qui ne descend pas sous 60 %. Il touche à 8 m/s : trop brutal. » |
+| 12 | modèle final, même départ | « Même départ : posée, en un seul allumage. » |
+| 13 | arrêt « La barge bouge », puis un ancien modèle | « Le pont monte, descend et penche, et la fusée ne voit pas la vague suivante. Cet ancien modèle vide son réservoir juste avant de toucher. » |
+| 14 | modèle final, même départ | « Le modèle final n'a jamais vu de vagues à l'entraînement. Il se pose. » |
+| 15 | départ le plus difficile | « 29 m à côté de la barge, penchée de 10° : le départ le plus dur des 100 vols de test. Posée. » |
 
 **16. Notre modèle final** (25 s, → ×1)
 
-- 98 à 99 % sur 500 vols jamais vus en phases 2, 3 et 4, 95 à 96 % au contrat.
-- Face à notre contrôleur écrit à la main : presque aussi fiable, 2 à 3 fois plus précis, plus rapide et plus
-  économe en carburant.
+> « Sur 500 vols jamais vus par phase, il se pose à 98,8 %, 99 % et 98,4 %. Sur les 100 vols du contrat, 95 à
+> 96 %. »
+
+- Face à notre contrôleur écrit à la main, lui aussi à un seul allumage : un peu moins fiable (lui fait 100 %),
+  mais 2 à 3 fois plus précis, plus rapide (8,2 s de vol contre 9,8 s) et plus économe (17,5 kg de carburant
+  restant contre 12,2 kg).
 
 **17. Ce qu'il reste à faire** (20 s, → ×1)
 
-- Les échecs restants : départs très décalés et bas, le réservoir se vide pendant le rattrapage.
-- Pour partir de plus haut, il faudrait la traînée de l'air.
+- Ses échecs : des départs très décalés et bas. Seul le moteur déplace la fusée sur le côté, et rattraper 30 m
+  vide le réservoir.
+- Le hasard de l'entraînement : 92 % en moyenne ; notre modèle est le meilleur de 4.
+- Pour partir de plus haut, il faudrait ajouter la traînée de l'air.
 
 **18 et 19. Bilan, merci** (10 s, → ×2)
 
+> « Merci. Vous avez des questions ? »
+
+## À savoir (Mathis)
+
+- **La fusée** : 10 m, 1 000 kg à vide et 50 kg de carburant. Moteur coupé, ou de 60 à 100 % de 19 620 N (deux fois
+  son poids à vide). Tuyère ±10°, propulseurs d'attitude. 10 décisions par seconde, 30 s au plus par vol.
+- **Ce qu'elle voit** : 27 valeurs en phase 2, exprimées dans son propre repère. **Ce qu'elle fait** : 6 actions
+  continues (poussée, tuyère sur deux axes, trois propulseurs).
+- **La récompense** : r = γΦ(s') − Φ(s) − carburant brûlé + R_fin. Φ mesure l'écart à une vitesse de descente de
+  référence. Cette forme ne change pas la meilleure politique (Ng et al., 1999). À la fin : +100 à +150 si elle se
+  pose (plus près du centre, plus de points), de −50 à −100 pour un atterrissage dur, −100 pour les autres échecs,
+  temps écoulé compris.
+- **PPO** : γ = 0,998, écrêtage 0,2, 8 simulations × 1 024 pas par mise à jour, critique séparé, retours
+  normalisés. 3 à 6 millions de décisions, 40 à 80 min par entraînement sur le PC (CPU).
+- **Évaluation** : le contrat, ce sont 100 vols fixes (graines 10 000 à 10 099), politique sans hasard. Les « vols
+  jamais vus » : 500 par phase (graines 30 000 à 30 499), utilisés pour choisir le modèle.
+
 ## Questions probables
 
-| Question                                                  | Réponse courte                                                                                                                                                                                                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pourquoi PPO plutôt que SAC ?                            | Sur nos essais, SAC demandait 7 fois plus de données pour 95 % en phase 0, TD3 et TQC n'apprenaient pas. PPO, avec 8 simulations en parallèle, est stable et rapide sur ce problème.                                                                       |
-| Pourquoi ne pas l'entraîner avec les vagues et le vent ? | Nous l'avons fait : réentraîner un modèle de phase 2 avec les vagues lui faisait oublier ce qu'il savait (de 71 % à environ 40 %), et l'entraîner directement dans le vent donne 72 %. Appris au calme, il encaisse les perturbations : 98 % en phase 4. |
-| Vos résultats sont-ils significatifs ?                   | Chaque configuration est entraînée sur 4 graines (8 pour la dernière), et le modèle final est choisi sur 1 500 vols jamais vus. Le contrat (100 vols, graines réservées) ne sert qu'au score final.                                                     |
-| Qu'est-ce qui n'a pas marché ?                           | Une observation repensée (68 % contre 92 %) : trop de changements à la fois. L'exploration gSDE (37 %). Un réseau plus large (aucun gain). Un guidage de « suicide burn » qui s'effondrait dès que le pont bouge.                                       |
-| Pourquoi un seul allumage ?                               | C'est ce que fait un vrai booster. Une pénalité par allumage aurait été un compromis à régler ; la contrainte force l'agent à choisir le bon moment. Il vole plus vite et garde plus de carburant que notre contrôleur.                               |
-| Combien de temps d'entraînement ?                        | 3 à 6 M de décisions, 40 à 80 min par entraînement sur un PC (8 simulations en parallèle, CPU).                                                                                                                                                          |
+| Question | Réponse courte |
+| --- | --- |
+| Pourquoi PPO plutôt que SAC ou TD3 ? | Sur nos essais, SAC demandait 7 fois plus de données pour atteindre 95 % en phase 0, et TD3 finissait par planer jusqu'à la fin du temps. PPO, avec 8 simulations en parallèle, apprend vite et de façon stable. |
+| Pourquoi des actions continues, alors que le sujet conseille des actions discrètes ? | La poussée et l'orientation de la tuyère sont continues par nature. Découper 6 commandes en niveaux ferait exploser le nombre d'actions possibles. |
+| Pourquoi ne pas l'entraîner avec les vagues et le vent ? | On l'a fait. Réentraîner le modèle de phase 2 avec les vagues lui faisait oublier ce qu'il savait (de 71 % à environ 40 %). Entraîné dans le vent : 72 %. Appris au calme, il encaisse : 95 % au contrat en phase 4. |
+| Pourquoi le critique séparé aide-t-il autant ? | Les erreurs du critique se comptent en centaines. Quand l'acteur et le critique partagent leur encodeur, ces erreurs abîment aussi ce que voit l'acteur. |
+| Vos résultats sont-ils fiables ? | Chaque configuration est entraînée 4 fois (8 pour la dernière), et le modèle final est choisi sur 1 500 vols jamais vus. Les 100 vols du contrat ne servent qu'au score final. |
+| Qu'est-ce qui n'a pas marché ? | Une observation repensée (68 % contre 92 %), l'exploration gSDE (37 %), un réseau plus large (aucun gain), et un guidage qui laissait tomber la fusée plus longtemps avant de freiner : il s'effondrait dès que le pont bougeait. |
+| Pourquoi un seul allumage ? | C'est ce que fait un vrai booster. Une pénalité par allumage aurait été un compromis à régler ; la contrainte oblige l'agent à choisir le bon moment. Il vole plus vite et garde plus de carburant que notre contrôleur. |

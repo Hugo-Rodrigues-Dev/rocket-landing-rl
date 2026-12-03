@@ -1,21 +1,244 @@
-\subsection{Hugo : PPO, SAC et TD3 directs}
+\subsection{Hugo : comparaison de PPO, SAC, TD3, TQC et TRPO en commande directe}
 \label{sec:exp-hugo}
 \auteur{Hugo}
 
 \subsubsection{Approche et hypothèse}
-\afaire{}
+J'ai comparé plusieurs algorithmes capables de commander directement
+la poussée et les deux axes de tuyère. PPO, SAC et TD3 proviennent de
+Stable-Baselines3, TQC et TRPO de son extension \texttt{sb3-contrib}. Chaque agent apprend
+ses commandes par interaction avec mon simulateur. J'ai utilisé un curriculum qui
+commence près du pont, puis augmente progressivement l'altitude et le décalage
+horizontal jusqu'aux départs complets du contrat.
+
+PPO utilise des trajectoires récentes et limite les changements de probabilité
+des actions pendant l'optimisation. SAC réutilise une
+mémoire de transitions et encourage l'exploration par l'entropie. TD3 combine une
+politique déterministe, deux critiques et des mises à jour retardées. TQC est une
+variante distributionnelle proche de SAC, qui tronque les estimations de valeur
+les plus élevées pour limiter leur surestimation. J'ai aussi comparé TRPO à PPO
+sur barge mobile, pour tester une autre manière de limiter les changements de
+la politique \citep{schulman2015,schulman2017,haarnoja2018,fujimoto2018,kuznetsov2020}.
 
 \subsubsection{Mise en place}
-\afaire{algorithme, réseau, hyperparamètres et leurs bornes.}
+La comparaison principale porte sur la \phase{0}, avec une barge fixe et des
+actions continues. Le réseau est un MLP de deux couches cachées de 64 neurones.
+Le vecteur d'entrée comporte 15 mesures encodées dans le repère de la fusée.
+Les décisions sont prises à 20~Hz, avec $\gamma=0{,}995$ et des mini-lots de 128.
+Pour explorer, PPO, TRPO, SAC et TQC tirent leurs actions selon une politique
+probabiliste. TD3 ajoute du bruit à sa commande déterministe. Au fil des
+reprises, j'ai cherché à conserver une exploration suffisante pour apprendre
+sans déstabiliser les commandes déjà acquises.
+J'ai réduit les taux d'apprentissage au fil des reprises lorsque les progrès
+devenaient instables. Les réglages des candidats retenus sont les suivants.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{l X}
+\toprule
+Algorithme & Réglages principaux \\
+\midrule
+PPO & Taux $10^{-4}$ en phase 0, $3\times10^{-5}$ en phase 1,
+collecte de 1\,024 décisions, 8 passes d'optimisation. \\
+TRPO & Taux $10^{-5}$, collecte de 1\,024 décisions, cible KL $0{,}001$,
+10 mises à jour du critique. Initialisation depuis un PPO entraîné. \\
+SAC & Taux du critique $3\times10^{-5}$, taux de l'acteur $3\times10^{-7}$,
+retours sur 8 décisions lors de la reprise. \\
+TD3 & Taux du critique $10^{-5}$, taux de l'acteur $10^{-6}$,
+bruit d'exploration gaussien ajouté aux actions. \\
+TQC & Taux $3\times10^{-5}$ lors de la reprise courte,
+coefficient d'entropie fixé à $0{,}03$. \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
 \subsubsection{Protocole}
-\afaire{graines, budget, conditions (version du contrat).}
+J'ai classé les sauvegardes sur des départs de développement distincts des
+100 graines officielles, 10\,000 à 10\,099. Le test final utilise l'action moyenne
+de la politique. J'ai testé plusieurs graines et reprises, avec des budgets
+inégaux adaptés aux progrès observés. J'ai poursuivi PPO et SAC jusqu'à la
+validation de la phase 0, puis comparé PPO et TRPO en phase 1. Le tableau
+présente les candidats retenus et les compteurs de décisions de leurs évaluations.
 
 \subsubsection{Résultats}
-\afaire{tableaux et figures.}
+\begin{center}
+\small
+\begin{tabular}{l c r r r}
+\toprule
+Algorithme & Phase & Décisions & Poses / 100 & Écart médian (m) \\
+\midrule
+PPO & 0 & 1\,146\,880 & 98 & 1,55 \\
+SAC & 0 & 8\,445\,952 & 95 & 2,47 \\
+TD3 & 0 & 2\,228\,224 & 40 & 4,19 \\
+TQC & 0 & 24\,576 & 0 & --- \\
+\midrule
+PPO & 1 & 11\,845\,632 & 87 & 2,05 \\
+TRPO & 1 & 5\,611\,520 & 78 & 3,04 \\
+\midrule
+PPO & 3 & 1\,214\,464 & 21 & 2,89 \\
+PPO & 4 & 1\,169\,408 & 20 & 3,01 \\
+\bottomrule
+\end{tabular}
+\end{center}
+L'écart au centre est calculé sur les poses réussies. Le seuil de validation de
+la \phase{0} est de 95\,\%, celui de la \phase{1} de 90\,\%.
+Le compteur TRPO exclut l'apprentissage du PPO source.
+Pour les phases 3 et 4, ces compteurs incluent surtout l'apprentissage des phases
+précédentes. Les candidats présentés ajoutent respectivement seulement
+65\,536 et 16\,384 décisions dans leur phase. Les huit checkpoints rejoués avec
+pieds amortis donnent 14 à 21 poses en phase 3 et 17 à 20 en phase 4.
+Le tableau retient le meilleur score observé par phase, sur des modèles distincts.
+Les seuils correspondants sont de 80 et 75 poses.
+TQC a été essayé jusqu'à 32\,768 décisions au total,
+avec un checkpoint retenu à 24\,576 décisions. Les configurations, historiques
+et rapports par vol sont conservés dans les runs locaux et les résultats
+importés dans le
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/reports/Hugo-R-sultats-des-agents-en-commande-directe--VmlldzoxODM5NTkxMw}{rapport W\&B de mes agents directs}.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.1cm,y=0.62cm,font=\small]
+  \node[anchor=west,font=\bfseries] at (0,5.3) {Phase 0 : barge fixe};
+  \foreach \x in {0,50,100} {
+    \draw[gris!25] (\x,0.2) -- (\x,4.6);
+    \node[below] at (\x,0.2) {\x};
+  }
+  \foreach \label/\score/\y in {PPO/98/4,SAC/95/3,TD3/40/2,TQC/0/1} {
+    \node[anchor=east] at (-3,\y) {\label};
+    \fill[accent!65] (0,\y-0.18) rectangle (\score,\y+0.18);
+    \node[anchor=west] at (\score+1,\y) {\score};
+  }
+  \draw[dashed,gris] (95,0.4) -- (95,4.6);
+  \node[anchor=west,font=\bfseries] at (0,-1.0) {Phases 1, 3 et 4};
+  \foreach \x in {0,50,100} {
+    \draw[gris!25] (\x,-5.6) -- (\x,-1.5);
+    \node[below] at (\x,-5.6) {\x};
+  }
+  \foreach \label/\score/\y in {PPO (P1)/87/-1.8,TRPO (P1)/78/-2.8,PPO (P3)/21/-3.8,PPO (P4)/20/-4.8} {
+    \node[anchor=east] at (-3,\y) {\label};
+    \fill[accent!65] (0,\y-0.18) rectangle (\score,\y+0.18);
+    \node[anchor=west] at (\score+1,\y) {\score};
+  }
+  \draw[dashed,gris] (90,-3.1) -- (90,-1.5);
+  \draw[dashed,gris] (80,-4.1) -- (80,-3.5);
+  \draw[dashed,gris] (75,-5.1) -- (75,-4.5);
+  \node[below] at (50,-6.2) {Poses sur 100 départs};
+\end{tikzpicture}
+\caption{Candidats directs par phase. Les pointillés marquent les seuils de
+validation de chaque phase (P1, P3 et P4 désignent les phases 1, 3 et 4).
+Les budgets diffèrent, voir le tableau. Données issues des rapports locaux.
+Les dernières évaluations des phases 3 et 4 sont conservées dans les runs locaux.}
+\label{fig:hugo-algorithmes}
+\end{figure}
 
 \subsubsection{Analyse}
-\afaire{}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig-hugo-progression.pdf}
+\caption{Reprises de mes agents directs, évaluées sur 20 départs complets de
+développement à chaque contrôle. Les traits verticaux marquent les checkpoints
+évalués dans le tableau, les lignes horizontales les seuils de leur phase.
+Chaque panneau a sa propre échelle de décisions cumulées. SAC commence ici
+après 5 millions de décisions déjà apprises. TRPO reprend des poids PPO dont
+l'apprentissage préalable est absent de son compteur. Les courbes montrent une
+reprise par candidat, sans moyenne entre graines ni lissage. PPO phase 0 ne
+comporte que 15 contrôles complets, indiqués par des points reliés. Pour ce PPO,
+l'orange montre la progression jusqu'au modèle retenu et le gris les contrôles
+ultérieurs. Le 100\,\% de développement correspond à 20 vols, contre 98/100
+au test officiel.}
+\label{fig:hugo-progression}
+\end{figure}
+
+La figure~\ref{fig:hugo-progression} montre les progrès et les régressions sur
+vols complets. PPO phase 0 atteint 20/20 à 1\,146\,880 décisions, puis retombe
+à 0/20 aux contrôles de 1\,261\,568 et 1\,392\,640 décisions. Au premier de ces
+deux checkpoints, les 20 épisodes du lot de curriculum finissent aussi au temps
+limite. La régression est donc présente dans les journaux. Les contrôles complets
+espacés donnent toutefois une courbe anguleuse et ne permettent pas de dater
+précisément la chute entre deux mesures. La reprise atteint ensuite 18/20, puis
+13/20. J'ai conservé le checkpoint à 20/20, qui donne 98/100 au test officiel.
+Continuer l'entraînement modifie les poids, même après une bonne évaluation.
+La sauvegarde retenue conserve donc un comportement que les mises à jour
+suivantes peuvent dégrader. Les temps limites indiquent que la politique
+n'achève plus la pose. Une attente prolongée près du pont est une explication
+possible, mais ces journaux ne suffisent pas à établir le comportement exact
+ni la cause des mises à jour défavorables. Les reprises SAC en phase 0 et
+PPO/TRPO en phase 1 oscillent également.
+
+\textbf{PPO et SAC.} Les deux atteignent le seuil demandé. Le candidat SAC
+consomme environ 7,4 fois plus de décisions que le candidat PPO. J'ai fortement réduit
+le taux de l'acteur SAC pour limiter les changements de commande pendant que
+les critiques continuaient à apprendre. Les retours sur plusieurs décisions
+propageaient la récompense sur une durée plus longue. Malgré des régressions
+intermédiaires, SAC finit par atteindre 95 poses. Ces essais m'ont conduit à
+privilégier PPO pour poursuivre les phases avancées.
+
+\textbf{TD3 et TQC.} TD3 atteint 40 poses, mais termine 57 vols hors zone.
+Ralentir les mises à jour de son acteur n'a donc pas suffi à rendre les départs
+complets fiables. TQC donnait des résultats encourageants sur des départs proches
+du pont, mais son candidat complet termine 96 vols hors zone et 4 à l'eau, sans
+contact avec le pont. J'ai arrêté cette piste tôt pour concentrer le temps
+d'entraînement sur PPO et SAC. Son budget court laisse ouverte la possibilité
+d'un apprentissage avec d'autres réglages.
+
+\paragraph{PPO et TRPO sur barge mobile.}
+J'ai également entraîné TRPO en parallèle de PPO en \phase{1}.
+TRPO cherche à améliorer la politique en imposant une limite à son changement,
+mesuré par la divergence KL. PPO poursuit le même objectif de prudence avec une
+fonction d'optimisation plus simple \citep{schulman2015,schulman2017}.
+Pour le premier essai TRPO, j'ai copié les poids d'un PPO déjà entraîné, puis
+utilisé un nouvel optimiseur avec une cible KL de $0{,}001$.
+Les reprises retenues utilisent un taux de $10^{-5}$ pour TRPO et
+$3\times10^{-5}$ pour PPO, avec $\gamma=0{,}995$, une collecte de
+1\,024 décisions et 20\,\% de départs proches du pont mobile.
+
+\begin{center}
+\small
+\begin{tabular}{l r r r r}
+\toprule
+Phase 1 & Poses / 100 & Écart (m) & Hors zone & Temps écoulé \\
+\midrule
+PPO & 87 & 2,05 & 5 & 7 \\
+TRPO & 78 & 3,04 & 9 & 10 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Les deux candidats touchent le pont sur les 100 vols. Leur difficulté est donc
+surtout de terminer la pose. PPO obtient ici neuf poses supplémentaires et une
+meilleure précision. Les compteurs des évaluations sont de 11,85 millions de
+décisions pour PPO et 5,61 millions pour TRPO. Le compteur TRPO repart à zéro
+lors de l'initialisation depuis PPO, ce qui exclut l'apprentissage préalable du
+modèle source. Cette comparaison ne permet donc pas d'isoler l'effet de
+l'optimiseur. J'ai conservé PPO comme piste principale.
+
+\textbf{Transfert de PPO.} J'ai ensuite testé les vagues et le vent.
+Au rejeu avec 50~kg de carburant et pieds amortis, le meilleur score observé
+par phase est de 21/100 en \phase{3} et 20/100 en \phase{4}.
+Mes reprises ciblant les départs bas et le freinage n'améliorent pas ces scores
+sur vols complets. Sur les huit checkpoints de transfert évalués, le réservoir
+est vide lors de 433 des 495 impacts durs. La gestion du carburant pendant
+l'approche reste donc une limite majeure.
+
+J'ai consacré très peu de temps au transfert vers ces deux phases, avec des
+campagnes de 16\,384 puis 65\,536 décisions par phase et par graine.
+Les reprises supplémentaires près du pont ont également été courtes.
+Ce budget limité peut contribuer aux résultats, mais les essais ne permettent
+pas d'affirmer qu'un entraînement plus long aurait suffi.
+
+Avec davantage de temps, j'aurais entraîné le PPO sur des états réellement
+rencontrés pendant la descente, en conservant la vitesse, le décalage et le
+carburant restant du vol. Les départs bas utilisés jusque-là étaient plus faciles
+que certaines approches réelles. J'aurais aussi poursuivi l'apprentissage sur
+plusieurs graines, en mélangeant ces états terminaux et des vols complets, puis
+comparé systématiquement le coût du carburant et les pénalités de vitesse.
+L'objectif aurait été de préserver assez de carburant pour le freinage final.
+Je n'ai pas eu le temps de mener et de valider cette campagne.
 
 \subsubsection{Limites}
-\afaire{}
+Ces résultats comparent des candidats et des démarches d'optimisation avec des
+budgets différents. Ils soutiennent mon choix de poursuivre avec PPO,
+sans établir un classement général des algorithmes. Les variations
+simultanées de récompense, de curriculum et de taux d'apprentissage empêchent
+d'attribuer chaque gain à un seul réglage. TQC constitue une exploration courte.
+Enfin, les scores de transfert ont été mesurés avec les pieds amortis, alors que
+les checkpoints correspondants avaient été entraînés avec les pieds rigides.

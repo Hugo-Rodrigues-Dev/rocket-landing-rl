@@ -88,7 +88,7 @@ const AGENT: Stop = {
   hold: 9,
   shot: "agent",
   title: "L'agent",
-  line: "10 décisions par seconde, à partir de 27 mesures",
+  line: "6 actions continues · 10 décisions par seconde",
   labels: [
     { at: "top", to: "bodyBottom", text: "10 m", side: "left" },
     { at: "rcs", text: "Propulseurs d'attitude", side: "right" },
@@ -239,13 +239,13 @@ export const PRESENTATION: PresentStep[] = [
     panel: {
       section: 0,
       title: "Notre problème",
-      lead: "Poser une fusée sur une barge en mer, sans lui programmer de trajectoire : elle apprend seule, en simulation.",
+      lead: "Un agent apprend à se poser sur une barge en mer · MuJoCo + Gymnasium.",
       table: {
         head: ["", ""],
         rows: [
           ["La fusée", "10 m, 1 000 kg à vide, un moteur orientable, 4 jambes"],
-          ["Le départ", "entre 80 et 120 m de haut, jusqu'à 30 m de côté, déjà en chute"],
-          ["Réussir", "4 pieds sur le pont, moins de 2 m/s au contact, puis immobile"],
+          ["Le départ", "80–120 m de haut · jusqu'à 30 m de côté · déjà en chute"],
+          ["La pose", "4 pieds sur le pont · vitesse relative < 0,2 m/s · rotation < 0,1 rad/s"],
         ],
       },
     },
@@ -269,7 +269,7 @@ export const PRESENTATION: PresentStep[] = [
       formulas: [
         {
           math: REWARD,
-          note: "Φ mesure l'écart à la descente idéale (bonne vitesse, droite, sans tourner) : l'agent est payé à chaque progrès, pas seulement à la fin",
+          note: "rₜ : récompense · γ : poids du futur · Φ(sₜ₊₁) : qualité de l'état suivant · Φ(sₜ) : qualité de l'état actuel · carburant brûlé : pénalité · Rfin : réussite ou échec final",
         },
       ],
     },

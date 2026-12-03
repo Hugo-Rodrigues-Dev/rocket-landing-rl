@@ -2,9 +2,9 @@
  * L'histoire racontée par la démo et par la présentation : ce qu'on dit, dans quel ordre, avec quels vols, quels
  * arrêts sur image et quels chiffres.
  *
- * - démo (show/show.ts) : les vols et quelques arrêts, sur la musique, peu de texte ;
  * - présentation (show/presentation.ts) : la soutenance, en sections numérotées ; des panneaux (MDP, méthode,
- *   résultats) entre les vols ; l'orateur avance tout à la main.
+ *   résultats) entre les vols ; l'orateur avance tout à la main ;
+ * - teaser (show/teaser.ts) : il reprend les mêmes vols, en plans courts, sans rien expliquer.
  *
  * Les vols sont de vrais vols rejoués (web/public/flights/story/, voir le README). Les chiffres viennent du code
  * (players/mathis/src/rocket_mathis : config.py, observation.py, reward.py, scene.xml), du journal du projet
@@ -47,7 +47,7 @@ export type ShotName = "agent" | "legs" | "barge";
 export interface Stop {
   /** Instant du vol, en s depuis son départ (0 : on commence sur le gros plan), ou « contact ». */
   at: number | "contact";
-  /** Durée de l'arrêt en démo (s), approche et retour compris ; en présentation, il attend l'orateur. */
+  /** Durée de l'arrêt (s), approche et retour compris ; en présentation, l'image attend l'orateur au milieu. */
   hold: number;
   shot: ShotName;
   title: string;
@@ -63,19 +63,8 @@ export interface Beat {
   pilot: string;
   /** Sous le verdict : ce que le vol montre. */
   why: string;
-  /** Démo : le contact tombe sur un drop du morceau (`drop`), `bars` mesures plus tard. */
-  anchor?: { drop: number; bars?: number };
   stops?: Stop[];
-  /** Présentation seulement. */
-  presentOnly?: boolean;
 }
-
-export const INTRO: Slide[] = [
-  {
-    title: "Atterrissage autonome",
-    lines: ["Une intelligence artificielle apprend seule, par essais et erreurs, à poser une fusée sur une barge en mer"],
-  },
-];
 
 export const CHAPTERS: Chapter[] = [
   { kicker: "Point de départ", title: "Elle ne sait rien", summary: "Avant tout apprentissage, ses commandes sont tirées au hasard" },
@@ -165,7 +154,6 @@ export const BEATS: Beat[] = [
     chapter: 1,
     pilot: "Modèle de phase 0",
     why: "Premier atterrissage appris seul",
-    anchor: { drop: 0 },
     stops: [SUCCESS],
   },
   {
@@ -188,21 +176,18 @@ export const BEATS: Beat[] = [
     chapter: 4,
     pilot: "Modèle final · départ à 29 m du centre, penché de 10°",
     why: "Le départ le plus difficile du contrat",
-    anchor: { drop: 1 },
   },
   {
     file: "08-adaptation-derive.json",
     chapter: 4,
     pilot: "Modèle final · départ à 30 m du centre",
     why: "Il rejoint la barge qui dérive",
-    anchor: { drop: 1, bars: 16 },
   },
   {
     file: "09-limite.json",
     chapter: 5,
     pilot: "Modèle final",
     why: "Un des 5 échecs sur 500 vols : parti à 30 m du centre et 91 m de haut, réservoir vide",
-    presentOnly: true,
   },
 ];
 

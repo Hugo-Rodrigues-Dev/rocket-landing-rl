@@ -34,6 +34,7 @@ export const MODEL = {
     phase4: "98,4 %",
     phase2Value: 98.8,
     phase3Value: 99.0,
+    phase4Value: 98.4,
     precision: "1,0 m",
   },
   /** Allumages du moteur par vol : un seul, imposé (il ne coupe plus avant le contact). */

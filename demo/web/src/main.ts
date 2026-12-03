@@ -3,8 +3,8 @@
  * modélisées dans Blender (demo/blender). La physique n'est pas recalculée ici : on affiche ce qu'elle a produit.
  *
  * Trois modes, une seule horloge (Playback) :
- * - démo (par défaut) : l'histoire du projet (story/story.ts) jouée sur la musique (show/show.ts), sans couper ;
- * - présentation : la même histoire, étape par étape, l'orateur avance (show/presentation.ts) ;
+ * - démo (par défaut) : un teaser de 45 s, monté sur un extrait de la musique (show/teaser.ts) ;
+ * - présentation : l'histoire du projet (story/story.ts), étape par étape, l'orateur avance (show/presentation.ts) ;
  * - explorateur : un vol à la fois, avec la barre de lecture, les vitesses, les caméras et l'enchaînement.
  *
  * `?record` : export vidéo image par image (record.ts, piloté par demo/export/record_video.py).
@@ -33,13 +33,15 @@ import { ModelLoader } from "./scene/models";
 import { Recorder } from "./record";
 import { Renderer } from "./scene/renderer";
 import { Trajectory } from "./scene/trajectory";
-import { Presentation, type PresentFrame } from "./show/presentation";
-import { ShowProgram, type Segment, type StoryFrame } from "./show/show";
+import { Presentation } from "./show/presentation";
+import type { Segment } from "./show/show";
+import { Teaser } from "./show/teaser";
 import { BEATS, type ShotName, type Stop } from "./story/story";
 import { Annotations, type Anchors } from "./ui/annotations";
 import { Controls, type MissionEvent, type ViewMode } from "./ui/controls";
 import { Hud, outcomeOf } from "./ui/hud";
 import { Picker, PILOTS, SCENARIOS, type LibraryEntry } from "./ui/picker";
+import { TeaserOverlay } from "./ui/teaser";
 import { fetchJson } from "./util/fetchJson";
 
 const BASE = import.meta.env.BASE_URL;
@@ -95,7 +97,7 @@ async function main(): Promise<void> {
   // Liens directs : ?t=48&pause (démo), ?mode=presentation&etape=5,
   // ?mode=explorer&graine=10001&phase=3&t=11.5&camera=pont&pause (phase facultative)
   const params = new URLSearchParams(location.search);
-  // export vidéo : piste son calculée hors ligne, aussi longue que le morceau (le spectacle ne le dépasse pas)
+  // export vidéo : piste son calculée hors ligne, aussi longue que le morceau (le teaser n'en prend qu'un extrait)
   const recorder = params.has("record")
     ? new Recorder(
         Number(params.get("fps") ?? 60),
@@ -113,15 +115,16 @@ async function main(): Promise<void> {
     Music.load(sound.ctx, sound.musicBus, BASE),
     Promise.all(BEATS.map((b) => Flight.load(`${BASE}flights/story/${b.file}`, geometry))),
   ]);
-  const program = new ShowProgram(storyFlights, music?.analysis ?? null);
+  const teaser = new Teaser(storyFlights, music?.analysis ?? null);
   const presentation = new Presentation(storyFlights);
-  if (import.meta.env.DEV) Object.assign(window, { demoProgram: program }); // pour régler le déroulé à la console
+  if (import.meta.env.DEV) Object.assign(window, { teaser }); // pour régler le montage à la console
   const unlock = () => sound.start();
   window.addEventListener("pointerdown", unlock);
   window.addEventListener("keydown", unlock);
 
   const hud = new Hud(ui);
   const annotations = new Annotations(ui);
+  const teaserOverlay = new TeaserOverlay(ui);
   const anchors: Anchors = {
     top: new Vector3(),
     body: new Vector3(),
@@ -247,15 +250,8 @@ async function main(): Promise<void> {
 
   const startShow = () => {
     segmentShown = null;
-    playback.reset(0, program.duration);
-    controls.setTimeline(
-      [
-        ...program.segments.filter((s) => s.firstOfChapter).map((s) => ({ t: s.start, label: s.chapter.kicker.replace("Point de départ", "Départ") })),
-        { t: program.outroStart, label: "Bilan" },
-      ],
-      0,
-      program.duration,
-    );
+    playback.reset(0, teaser.duration);
+    controls.setTimeline([], 0, teaser.duration);
     endedFor = 0;
   };
 
@@ -290,10 +286,11 @@ async function main(): Promise<void> {
     hud.showPanel(null);
     annotations.show(null);
     hud.showChart(null);
+    teaserOverlay.clear();
   };
 
   const picker = new Picker(hud.mission, entries, (entry) => (loadingFlight = loadExploreFlight(entry)));
-  let closeGate: (() => void) | null = null; // l'écran « Lancer la démo », tant qu'il attend
+  let closeGate: (() => void) | null = null; // l'écran « Lancer le teaser », tant qu'il attend
   const controls = new Controls(ui, playback, {
     onCamera: (m) => cameras.setMode(m),
     onFlightStep: (step) => mode === "explore" && picker.step(step),
@@ -367,7 +364,7 @@ async function main(): Promise<void> {
     playback.playing = false;
     const gate = document.createElement("div");
     gate.className = "start-gate";
-    gate.innerHTML = `<button class="start-button"><span class="start-icon"></span>Lancer la démo<small>avec le son</small></button>`;
+    gate.innerHTML = `<button class="start-button"><span class="start-icon"></span>Lancer le teaser<small>avec le son</small></button>`;
     ui.before(gate); // sous l'interface : le sélecteur de mode reste cliquable
     document.body.classList.add("gated");
     const start = (e: Event) => {
@@ -424,55 +421,68 @@ async function main(): Promise<void> {
     let t = playback.time;
     let shown = true; // fusée dans la scène (non : ouverture de la démo, barge seule)
     let musicTime = 0;
+    let musicVolume = 1;
     let stop: Stop | null = null; // arrêt sur image en cours
     let stopTime = 0; // s depuis le début de l'arrêt
-    if (mode !== "explore") {
-      const frame: StoryFrame | PresentFrame =
-        mode === "show" ? program.frame(playback.time) : presentation.frame(stepIndex, playback.time);
+    /** Démo et présentation : le vol montré change → nouveau vol, la scène se recale. */
+    const showSegment = (segment: Segment) => {
+      if (segment === segmentShown) return;
+      segmentShown = segment;
+      useFlight(segment.flight);
+      hud.setStoryFlight(segment);
+      snap = true;
+    };
+    const setCamera = (m: CameraMode) => {
+      if (m === cameras.mode) return;
+      cameras.setMode(m); // coupe franche, sur la mesure
+      cameras.cut();
+    };
+    // teaser : image en 2,39:1 entre deux bandes noires (style.css, .letterbox) ; les cadrages en tiennent compte
+    cameras.letterbox = mode === "show" ? Math.min(1, window.innerWidth / 2.39 / window.innerHeight) : 1;
+    cameras.zoom = 1;
+    cameras.cinematic = mode === "show";
+    renderer.setCinematic(mode === "show", cameras.letterbox);
+    if (mode === "show") {
+      const frame = teaser.frame(playback.time);
+      showSegment(frame.segment);
+      shown = frame.rocket;
+      t = frame.t;
+      setCamera(frame.camera);
+      cameras.zoom = frame.zoom;
+      teaserOverlay.show(frame.captions, frame.flash, frame.bars);
+      musicTime = frame.music;
+      musicVolume = frame.volume;
+      renderer.setFade(frame.black);
+    } else if (mode === "present") {
+      const frame = presentation.frame(stepIndex, playback.time);
       stop = frame.stop;
       stopTime = stop ? frame.stopProgress * stop.hold : 0;
-      // présentation : un arrêt sur image attend l'orateur, caméra arrivée et étiquettes affichées
-      const pause = mode === "present" ? presentation.pauses(stepIndex)[pauseIndex] : undefined;
+      // un arrêt sur image attend l'orateur, caméra arrivée et étiquettes affichées
+      const pause = presentation.pauses(stepIndex)[pauseIndex];
       if (pause && !waiting && playback.time >= pause.at) {
         waiting = true;
         playback.playing = false;
       }
-      // présentation : nouveau plan (autre vol, fusée qui apparaît ou disparaît) → fondu depuis le noir
+      // nouveau plan (autre vol, fusée qui apparaît ou disparaît) → fondu depuis le noir
       const key = `${frame.segment.beat.file}:${frame.rocket}`;
-      if (mode === "present" && key !== sceneKey) sceneFade = 1;
+      if (key !== sceneKey) sceneFade = 1;
       sceneKey = key;
       const segment = frame.segment;
-      if (segment !== segmentShown) {
-        segmentShown = segment;
-        useFlight(segment.flight);
-        hud.setStoryFlight(segment);
-        snap = true;
-      }
-      // pas de fusée (ouverture) ou carton plein écran : la télémétrie s'efface
-      const panel = mode === "present" ? (frame as PresentFrame).panel : null;
-      document.body.classList.toggle("intro-mode", !frame.rocket || frame.card !== null || panel !== null);
+      showSegment(segment);
+      // pas de fusée, carton plein écran ou panneau : la télémétrie s'efface
+      document.body.classList.toggle("intro-mode", !frame.rocket || frame.card !== null || frame.panel !== null);
       shown = frame.rocket;
       t = frame.t;
-      if (frame.camera !== cameras.mode) {
-        cameras.setMode(frame.camera); // coupe franche, sur la mesure
-        cameras.cut();
-      }
+      setCamera(frame.camera);
       const chapter = segment.chapter;
       hud.showCard(frame.card);
       hud.showChapterTitle(frame.chapterTitle ? chapter : null);
-      hud.showPanel(panel);
-      if (mode === "present") hud.setSection((frame as PresentFrame).section);
+      hud.showPanel(frame.panel);
+      hud.setSection(frame.section);
       hud.showChart(frame.chart && chapter.chart ? chapter.chart : null);
       hud.showOutcome(frame.verdict);
-      if (mode === "show") {
-        musicTime = playback.time;
-        const fadeIn = 1 - MathUtils.smoothstep(playback.time, 0, 1.5);
-        const fadeOut = MathUtils.smoothstep(playback.time, program.duration - 3, program.duration);
-        renderer.setFade(Math.max(fadeIn, fadeOut));
-      } else {
-        renderer.setFade(sceneFade * sceneFade);
-        sceneFade = Math.max(0, sceneFade - dt / 0.5);
-      }
+      renderer.setFade(sceneFade * sceneFade);
+      sceneFade = Math.max(0, sceneFade - dt / 0.5);
     } else {
       hud.showOutcome(playback.finished);
       renderer.setFade(0);
@@ -556,7 +566,7 @@ async function main(): Promise<void> {
     lastFlight = flight;
     lastFlightTime = t;
     // la musique n'accompagne que la démo
-    music?.update(musicTime, mode === "show" && playing, exhaust.flame.shown, jumped);
+    music?.update(musicTime, mode === "show" && playing, exhaust.flame.shown, jumped, musicVolume);
 
     environment.update(dt, targets.deck, cameras.camera.position, barge, exhaust.flame.light);
     bargeLights.update(booster.visible ? state.altitude : Infinity);
@@ -579,7 +589,7 @@ async function main(): Promise<void> {
     document.body.classList.add("record-mode");
     const api = {
       fps: recorder.fps,
-      duration: program.duration,
+      duration: teaser.duration,
       step: () => recorder.step((dt, time) => frame(dt, dt, time)),
       finish: (seconds: number, fadeOut: number) => recorder.finish(seconds, fadeOut),
       chunk: (start: number, length: number) => recorder.chunk(start, length),

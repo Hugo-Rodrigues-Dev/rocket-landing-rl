@@ -1,14 +1,16 @@
 /**
  * Les caméras : poursuite cinématique, caméra posée sur le pont, caméra libre (souris) ; et pour le mode démo,
  * un téléobjectif depuis la mer (la fusée tout en haut, minuscule, qui grandit) et une orbite lente autour de la
- * fusée posée (ou de la barge, sans fusée), un plan large pour les échecs. Les arrêts pédagogiques ajoutent par-dessus
+ * fusée posée (ou de la barge, sans fusée), un plan large pour les échecs ; pour le teaser, une contre-plongée depuis
+ * le bord du pont et un travelling latéral à hauteur de la fusée. Toutes filment du même côté
+ * (depuis le sud-ouest de la barge) : on peut couper de l'une à l'autre sans que la scène se retourne. Les arrêts pédagogiques ajoutent par-dessus
  * un cadrage serré (`focus`), atteint et quitté en douceur.
  * Coordonnées de Three.js (y vers le haut) ; `toWorld` convertit depuis la physique.
  */
 import { MathUtils, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-export type CameraMode = "chase" | "deck" | "free" | "tele" | "orbit" | "wide";
+export type CameraMode = "chase" | "deck" | "free" | "tele" | "orbit" | "wide" | "low" | "track";
 
 /** Un cadrage fixe : position, point visé, focale (Three.js). */
 export interface Shot {
@@ -48,6 +50,15 @@ export class CameraRig {
   private orbitAngle = 3.9;
   private lastRocket = new Vector3();
   private initialized = false;
+  /**
+   * Part de la hauteur de l'image réellement visible (bandes noires du teaser : < 1). Chaque cadrage est calculé pour
+   * l'image entière ; la focale s'élargit d'autant, pour que ce qu'il cadre tienne entre les bandes.
+   */
+  letterbox = 1;
+  /** Rapprochement (1 : cadrage normal) : la focale se resserre d'autant, la caméra ne bouge pas. */
+  zoom = 1;
+  /** Teaser : caméra à l'épaule (petits mouvements lents, à la mesure de la focale) et horizon penché par plan. */
+  cinematic = false;
 
   constructor(dom: HTMLElement) {
     this.controls = new OrbitControls(this.camera, dom);
@@ -82,6 +93,8 @@ export class CameraRig {
     else if (this.mode === "tele") this.tele(t, k);
     else if (this.mode === "orbit") this.orbit(t, k, dt);
     else if (this.mode === "wide") this.wide(t, k);
+    else if (this.mode === "low") this.low(t, k);
+    else if (this.mode === "track") this.track(t, k);
     else {
       if (first) {
         // caméra libre dès l'ouverture : on part du cadrage de la poursuite
@@ -92,6 +105,7 @@ export class CameraRig {
       this.free(t);
     }
     this.lastRocket.copy(t.rocket);
+    if (this.cinematic && this.mode !== "free") this.handheld();
 
     this.shake *= Math.exp(-dt * 3);
     if (this.shake > 0.002 && this.mode !== "free") {
@@ -142,10 +156,11 @@ export class CameraRig {
   private tele(t: CameraTargets, k: number): void {
     _offset.set(-105, 3.5, -92);
     this.camera.position.copy(t.deck).add(_offset);
-    this.lookAt.lerp(_target.copy(t.rocket).lerp(t.deck, 0.1), k);
+    // visée serrée sur la fusée (elle va vite à cette focale), un peu vers la barge
+    this.lookAt.lerp(_target.copy(t.rocket).lerp(t.deck, 0.1), Math.min(1, 3 * k));
     this.camera.lookAt(this.lookAt);
     const distance = this.camera.position.distanceTo(t.rocket);
-    this.setFov(MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(16 / distance)), 6, 40), k);
+    this.setFov(MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(19 / distance)), 7, 40), k);
   }
 
   /** Orbite lente (un tour en ~70 s) autour du bas de la fusée, ou du pont sans fusée. */
@@ -172,6 +187,46 @@ export class CameraRig {
     this.camera.lookAt(this.lookAt);
     const distance = this.camera.position.distanceTo(this.lookAt);
     this.setFov(MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(26 / distance)), 12, 50), k);
+  }
+
+  /**
+   * Contre-plongée : posée au ras du pont, au milieu d'un bord, grand angle vers le haut. Caméra immersive : la fusée,
+   * petite dans le ciel, plonge sur nous, flamme en avant, puis se pose (ou explose, plein cadre) devant la caméra ; la
+   * focale s'ouvre pour garder la fusée et le pont.
+   */
+  private low(t: CameraTargets, k: number): void {
+    _offset.set(-5.5, 0.7, -7.2).applyQuaternion(t.bargeQuaternion);
+    this.camera.position.copy(t.deck).add(_offset);
+    this.lookAt.lerp(_target.copy(t.rocket).lerp(t.deck, 0.3), k);
+    this.camera.lookAt(this.lookAt);
+    const gap = t.rocket.distanceTo(t.deck);
+    const distance = this.camera.position.distanceTo(this.lookAt);
+    this.setFov(MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan((0.7 * gap + 8) / distance)), 40, 80), k);
+  }
+
+  /**
+   * Travelling : à 26 m sur le côté, un peu sous la fusée (on la regarde d'en bas), comme un avion qui l'accompagne en
+   * tournant lentement autour d'elle ; il la suit avec un peu de retard (le mouvement se sent) et reste hors de l'eau.
+   */
+  private track(t: CameraTargets, k: number): void {
+    const azimuth = MathUtils.degToRad(222 + 14 * Math.sin(this.clock * 0.22));
+    _desired.set(t.rocket.x + 26 * Math.cos(azimuth), Math.max(2.5, t.rocket.y - 6), t.rocket.z + 26 * Math.sin(azimuth));
+    this.camera.position.lerp(_desired, k);
+    this.lookAt.lerp(t.rocket, Math.min(1, 3 * k));
+    this.camera.lookAt(this.lookAt);
+    this.setFov(36, k);
+  }
+
+  /**
+   * À l'épaule : la visée bouge un peu, lentement (somme de sinus, sans hasard : l'export vidéo rend la même chose),
+   * d'autant moins que la focale est longue ; la contre-plongée et le travelling penchent l'horizon.
+   */
+  private handheld(): void {
+    const [amount, roll] = HANDHELD[this.mode] ?? [0.002, 0];
+    const s = this.clock;
+    this.camera.rotateY(amount * (0.6 * Math.sin(s * 0.9) + 0.3 * Math.sin(s * 2.3 + 1) + 0.1 * Math.sin(s * 5.1 + 2)));
+    this.camera.rotateX(amount * (0.5 * Math.sin(s * 1.1 + 0.5) + 0.25 * Math.sin(s * 2.9 + 2) + 0.08 * Math.sin(s * 6.3)));
+    this.camera.rotateZ(roll + amount * 0.5 * Math.sin(s * 0.7 + 3));
   }
 
   /**
@@ -202,8 +257,10 @@ export class CameraRig {
 
   private setFov(fov: number, k: number): void {
     this.fov += (fov - this.fov) * k;
-    if (Math.abs(this.camera.fov - this.fov) > 1e-3) {
-      this.camera.fov = this.fov;
+    const half = Math.tan(MathUtils.degToRad(this.fov / 2)) / (this.letterbox * this.zoom);
+    const shown = MathUtils.radToDeg(2 * Math.atan(half));
+    if (Math.abs(this.camera.fov - shown) > 1e-3) {
+      this.camera.fov = shown;
       this.camera.updateProjectionMatrix();
     }
   }
@@ -215,3 +272,11 @@ const _delta = new Vector3();
 const _from = new Vector3();
 const _dir = new Vector3();
 const _aim = new Vector3();
+const _desired = new Vector3();
+/** Caméra à l'épaule, par cadrage : amplitude de la visée (rad) et horizon penché (rad). */
+const HANDHELD: Partial<Record<CameraMode, [number, number]>> = {
+  tele: [0.0012, 0],
+  low: [0.006, -0.07],
+  track: [0.004, 0.035],
+  chase: [0.0025, 0],
+};

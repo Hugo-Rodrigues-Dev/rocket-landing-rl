@@ -1,6 +1,6 @@
 /**
- * La musique de la démo (et d'elle seule : la présentation et l'explorateur sont muets). Le spectacle (show/show.ts)
- * place les atterrissages sur les moments forts du morceau ; ici, on se contente de le jouer à la bonne position.
+ * La musique de la démo (et d'elle seule : la présentation et l'explorateur sont muets). Le teaser (show/teaser.ts)
+ * en joue un extrait et cale ses coupes sur les mesures ; ici, on se contente de le jouer à la bonne position.
  *
  * Fichiers (facultatifs) : audio/music.mp3 et audio/music.json (tempo, temps, drops ; écrit par
  * demo/export/analyze_music.py). S'ils manquent, la démo tourne sans musique.
@@ -74,13 +74,14 @@ export class Music {
 
   /**
    * `target` : position voulue dans le morceau (s) ; `playing` : la démo joue (vitesse normale) ; `engine` 0 … 1 :
-   * la musique s'efface un peu sous le rugissement du moteur ; `jumped` : saut (barre de lecture, changement de mode).
+   * la musique s'efface un peu sous le rugissement du moteur ; `jumped` : saut (barre de lecture, changement de mode) ;
+   * `volume` 0 … 1 : entrée et sortie de l'extrait.
    */
-  update(target: number, playing: boolean, engine: number, jumped: boolean): void {
+  update(target: number, playing: boolean, engine: number, jumped: boolean, volume = 1): void {
     const audible = this.enabled && playing && live(this.ctx) && target >= 0 && target < this.buffer.duration;
     if (!audible) this.stop();
     else if (!this.voice || jumped || Math.abs(this.position() - target) > RESYNC) this.play(target);
-    this.gain.gain.setTargetAtTime(LEVEL * (1 - 0.3 * engine), this.ctx.currentTime, 0.1);
+    this.gain.gain.setTargetAtTime(LEVEL * volume * (1 - 0.3 * engine), this.ctx.currentTime, 0.05);
   }
 
   /** Vrai pendant que le morceau joue : le vol avance alors sur l'horloge audio. */

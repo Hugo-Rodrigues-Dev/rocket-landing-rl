@@ -31,7 +31,7 @@ Les modèles et les vols sont déjà dans `web/public/` :
 
 | Mode | Pour quoi | Comment |
 |---|---|---|
-| **Démo** (par défaut) | une vidéo, une projection | l'histoire sur la musique (la seule à en avoir), peu de texte, quelques arrêts sur image |
+| **Teaser** (par défaut) | ouvrir la soutenance, une vidéo | ~45 s sur un extrait de la musique (la seule à en avoir) : échecs, silence, atterrissage sur le drop, chiffre, titre ; format cinéma, sans télémétrie |
 | **Présentation** (`?mode=presentation&etape=N`) | la soutenance ([déroulé, répartition et notes](SOUTENANCE.md)) | 19 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec le schéma du réseau et SAC/TD3/TQC, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Comme les animations d'une diapositive, chaque appui sur → espace Entrée Page suivante (télécommande) fait une seule chose : quitter l'arrêt affiché, sinon aller au prochain arrêt ou au résultat du vol, sinon passer à l'étape suivante. Maj + → passe directement à l'étape suivante, ← Page précédente revient à la précédente, R rejoue l'étape ; fondu depuis le noir à chaque saut |
 | **Explorateur** (`?mode=explorer&scenario=phase3&pilote=final&graine=10001`) | inspecter n'importe quel vol | scénario, pilote et départ au choix ; barre de lecture, vitesses, caméras, trajectoire (T) |
 
@@ -81,10 +81,15 @@ modèle non publié (82 % dans un journal plus ancien).
 
 Les modèles entraînés en phase 2 ne se rejouent pas en phases 0 et 1 (27 observations attendues, 26 fournies).
 
-En démo (`web/src/show/show.ts`), les vols ancrés (`anchor`) touchent le pont sur un drop du morceau ou N mesures
-après ; les autres se répartissent entre eux, chaque contact sur un temps. Caméra calée sur les mesures du contact :
-téléobjectif depuis la mer quand la fusée est haute, poursuite, caméra du pont autour du contact, orbite lente
-ensuite, plan large après un échec. Sans musique, le même déroulé se joue sur un rythme fixe.
+Le teaser (`web/src/show/teaser.ts`) s'écrit en mesures autour du drop (la première mesure dont l'énergie double) :
+deux échecs sur la partie énergique, une phrase sur le noir du break, un départ difficile qui touche le pont sur le
+drop, deux réussites, le chiffre et le titre. Un plan, un angle, toujours du même côté : travelling à hauteur de la
+fusée, contre-plongée immersive depuis le pont (l'échec qui explose plein cadre, l'atterrissage sur le drop, où
+l'éclair couvre la coupe), téléobjectif depuis la mer pour la grande descente et le final, poursuite. La focale s'élargit pour que la fusée
+tienne entre les bandes noires ; caméra à l'épaule (mouvements lents, à la mesure de la focale), horizon penché en
+contre-plongée et en travelling, étalonnage poussé (contraste, halo, grain, vignettage calé sur l'image visible). Transitions : coupes sur la mesure dans le chaos, noir sur le break, passages au noir
+brefs dans le montage ; au final la caméra s'approche, l'image s'éteint sous le titre. Chaque texte a son entrée
+animée et dure ce qu'il faut pour le lire. Sans musique, même montage à 129 bpm.
 
 ## Régénérer
 
@@ -147,7 +152,7 @@ uv run python demo/export/analyze_music.py demo/web/public/audio/music.mp3   # �
 Le visualiseur (`web/src/audio/music.ts`) cale le **drop sur le contact** de la fusée avec le pont : la descente se
 fait sur la montée, le morceau explose au contact. Le morceau est décodé en mémoire et joué sur l'horloge audio, à
 l'échantillon près, et c'est lui qui fait avancer l'image pendant qu'il joue : image et musique ne dérivent pas.
-En mode démo, la position dans le morceau est l'heure du spectacle ; en mode explorateur, il suit la lecture (pause,
+En mode teaser, la position dans le morceau suit le montage ; en mode explorateur, il suit la lecture (pause,
 sauts), se tait aux vitesses autres que ×1 et alterne les drops d'un vol à l'autre. L'image suit le morceau : bandes cinéma qui se referment pendant les deux mesures
 avant le drop, éclair et secousse au drop, puis pulsation discrète de l'image et du HUD sur les temps.
 
@@ -263,7 +268,7 @@ npm run build    # vérifie les types puis produit dist/, statique, servable dep
 | Dossier `src/` | Rôle |
 |---|---|
 | `story/` | l'histoire : textes, vols, graphiques, verdicts en clair |
-| `show/` | démo (placement des vols sur la musique, découpage de caméra) et présentation (étapes) |
+| `show/` | teaser (montage sur la musique) et présentation (étapes, arrêts sur image, découpage de caméra) |
 | `flight/` | lecture des vols (interpolation à 100 Hz), horloge de lecture |
 | `rig/` | `rig.json`, animation des jambes (charnière, vérin télescopique, pied) et du moteur orientable |
 | `scene/` | rendu (HDR, MSAA, halo), ciel, mer et soleil, chargement des modèles, projecteurs de la barge, caméras |

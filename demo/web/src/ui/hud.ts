@@ -263,6 +263,11 @@ export class Hud {
         }
         parts.push(box);
       }
+      if (panel.diagram) {
+        const box = el("div", "panel-diagram");
+        box.innerHTML = panel.diagram; // SVG écrit dans network.ts (contenu fixe, pas de saisie)
+        parts.push(box);
+      }
       if (panel.bullets) {
         const list = el("ul", "panel-bullets");
         for (const b of panel.bullets) el("li", "", list, b);
@@ -272,6 +277,7 @@ export class Hud {
       this.panel.replaceChildren(...parts);
     }
     this.panel.classList.toggle("visible", panel !== null);
+    this.panel.classList.toggle("wide", !!panel?.diagram); // un schéma a besoin de largeur
   }
 
   /** Présentation : la section en cours, en haut (−1 : aucune). */

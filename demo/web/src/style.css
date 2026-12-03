@@ -1091,6 +1091,11 @@ body:not(.show-mode) .show-only {
     transform 0.5s;
 }
 
+.panel.wide {
+  width: min(1180px, 84vw);
+  background: linear-gradient(90deg, rgba(4, 8, 14, 0.9) 0%, rgba(4, 8, 14, 0.82) 80%, rgba(4, 8, 14, 0));
+}
+
 .panel.visible {
   opacity: 1;
   transform: none;
@@ -1228,4 +1233,52 @@ body:not(.story-mode) .mission-sub {
   font-family: var(--body);
   font-size: 14px;
   color: var(--muted);
+}
+
+/* schéma du réseau (story/network.ts) */
+.panel-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  text-shadow: none;
+}
+
+.nn-box {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: var(--hair);
+}
+
+.nn-box.accent {
+  stroke: var(--accent);
+}
+
+.nn-group {
+  fill: none;
+  stroke: var(--faint);
+  stroke-dasharray: 4 4;
+}
+
+.nn-title {
+  fill: var(--text);
+  font: 600 13px var(--body);
+}
+
+.nn-sub {
+  fill: var(--muted);
+  font: 11.5px var(--body);
+}
+
+.nn-label {
+  fill: var(--muted);
+  font: 12px var(--body);
+}
+
+.nn-arrow {
+  fill: none;
+  stroke: var(--hair);
+  marker-end: url(#nn-arrow);
+}
+
+.nn-head {
+  fill: var(--hair);
 }

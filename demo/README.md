@@ -32,7 +32,7 @@ Les modèles et les vols sont déjà dans `web/public/` :
 | Mode | Pour quoi | Comment |
 |---|---|---|
 | **Démo** (par défaut) | une vidéo, une projection | l'histoire sur la musique (la seule à en avoir), peu de texte, quelques arrêts sur image |
-| **Présentation** (`?mode=presentation&etape=N`) | la soutenance | 24 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec SAC/TD3/TQC, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Rien n'avance seul : → espace Entrée Page suivante (télécommande) pour avancer ou quitter un arrêt, ← Page précédente pour reculer, R pour rejouer l'étape ; fondu depuis le noir à chaque changement de plan |
+| **Présentation** (`?mode=presentation&etape=N`) | la soutenance | 19 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec le schéma du réseau et SAC/TD3/TQC, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Rien n'avance seul : → espace Entrée Page suivante (télécommande) pour avancer ou quitter un arrêt, ← Page précédente pour reculer, R pour rejouer l'étape ; fondu depuis le noir à chaque changement de plan |
 | **Explorateur** (`?mode=explorer&scenario=phase3&pilote=final&graine=10001`) | inspecter n'importe quel vol | scénario, pilote et départ au choix ; barre de lecture, vitesses, caméras, trajectoire (T) |
 
 Touche D : passe d'un mode au suivant. Tout le contenu est écrit une seule fois, dans `web/src/story/story.ts`.

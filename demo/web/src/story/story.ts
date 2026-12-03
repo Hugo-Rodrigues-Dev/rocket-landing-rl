@@ -15,6 +15,7 @@ import type { FlightResult } from "../flight/flight";
 import type { Label } from "../ui/annotations";
 import { math, mi, mn, mo, paren, row, sub, text } from "./math";
 import { MODEL } from "./model";
+import { NETWORK_DIAGRAM } from "./network";
 
 /** Un carton plein écran : titre, lignes, et éventuellement de grands chiffres. */
 export interface Slide {
@@ -234,6 +235,8 @@ export interface Panel {
   table?: { head: string[]; rows: string[][]; numeric?: boolean };
   /** Formules (MathML, voir math.ts), chacune avec une légende facultative. */
   formulas?: { math: string; note?: string }[];
+  /** Schéma (SVG fixe, voir network.ts). */
+  diagram?: string;
   bullets?: string[];
   foot?: string;
 }
@@ -346,6 +349,16 @@ export const PRESENTATION: PresentStep[] = [
           ["Un seul allumage", "imposé", "le moteur ne coupe plus : choisir le bon moment"],
         ],
       },
+    },
+  },
+  {
+    kind: "panel",
+    panel: {
+      section: 3,
+      title: "Notre réseau",
+      lead: "Un encodeur par type de mesure, normalisé, puis une fusion : mètres, radians et kilos ne se mélangent qu'après.",
+      diagram: NETWORK_DIAGRAM,
+      foot: "Acteur et critique séparés : la phase 2 passe de 90 % à 99,5 %. Un réseau deux fois plus large n'apporte rien.",
     },
   },
   {

@@ -12,7 +12,6 @@ import torch
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import BaseCallback
 
-import wandb
 from rocket_quentin.common.env import ACTION_SIZES, OBSERVATION_SIZES
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS
 from rocket_quentin.residual.phase0 import DEVELOPMENT_SEEDS, ResidualPhase0
@@ -109,6 +108,8 @@ def save_report(path: Path, report: dict) -> None:
 
 
 def train(args) -> dict:
+    import wandb
+
     args.out.mkdir(parents=True)
     settings = {
         "gamma": 0.995,

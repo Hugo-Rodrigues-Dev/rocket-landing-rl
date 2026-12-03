@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 
-import wandb
 from rocket_common.tracking import PROJECT, has_netrc_key, wandb_host, wandb_mode
 
 TEAM = "quentin-bouchot-cpe-lyon-formation-continue"
@@ -42,6 +41,8 @@ def log_training_checkpoint(run, *paths: Path) -> None:
     """Publie les fichiers nécessaires pour rejouer le modèle depuis son run."""
     if run.disabled:
         return
+    import wandb
+
     artifact = wandb.Artifact(f"quentin-checkpoint-{run.id}", type="model")
     for path in paths:
         artifact.add_file(str(path), name=path.name)
@@ -71,6 +72,8 @@ def track_evaluation(
     mode = configure_wandb(mode)
     if mode == "disabled":
         return
+    import wandb
+
     tags = [algorithm, "evaluation"]
     phases = config.get("phases", [config.get("phase")])
     tags.extend(f"phase{phase}" for phase in phases if phase is not None)

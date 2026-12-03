@@ -5,12 +5,30 @@
     <worldbody>
         <geom name="mer" type="plane" size="0 0 0.1" material="ocean" contype="2" conaffinity="1"/>
         <include file="rocket.xml"/>
-        <!-- Le joint libre de la fusée précède les deux glissières attendues par Mathis. -->
-        <body name="barge">
+        <!-- Barge horizontale en phases 0 et 1. Les trois axes de houle sont verrouillés ci-dessous. -->
+        <body name="barge" gravcomp="1">
             <joint name="barge_x" type="slide" axis="1 0 0"/>
             <joint name="barge_y" type="slide" axis="0 1 0"/>
+            <joint name="barge_z" type="slide" axis="0 0 1"/>
+            <joint name="barge_roulis" type="hinge" axis="1 0 0" pos="0 0 1"/>
+            <joint name="barge_tangage" type="hinge" axis="0 1 0" pos="0 0 1"/>
+            <site name="cible" pos="0 0 1" size="0.05"/>
             <geom name="pont" type="box" pos="0 0 0.5" size="7.5 7.5 0.5" mass="1000000"
                   rgba="0.32 0.36 0.39 1" contype="4" conaffinity="1"/>
         </body>
     </worldbody>
+
+    <equality>
+        <joint joint1="barge_z"/>
+        <joint joint1="barge_roulis"/>
+        <joint joint1="barge_tangage"/>
+    </equality>
+
+    <actuator>
+        <motor name="barge_x" joint="barge_x"/>
+        <motor name="barge_y" joint="barge_y"/>
+        <motor name="barge_z" joint="barge_z"/>
+        <motor name="barge_roulis" joint="barge_roulis"/>
+        <motor name="barge_tangage" joint="barge_tangage"/>
+    </actuator>
 </mujoco>

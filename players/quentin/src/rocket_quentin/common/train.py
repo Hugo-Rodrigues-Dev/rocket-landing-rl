@@ -10,7 +10,6 @@ import torch
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNormalize
 
-import wandb
 from rocket_quentin.common.env import CURRICULUM_POWER, EASY_START, OBSERVATION_SIZES, RocketLandingEnv
 from rocket_quentin.common.evaluation import (
     COMPARISON_SEEDS,
@@ -158,6 +157,8 @@ class FixedLevelCallback(BaseCallback):
 
 
 def train(algorithm, settings: dict) -> None:
+    import wandb
+
     name = algorithm.__name__.lower()
     parser = ArgumentParser(description=f"Entraîne {name.upper()} à difficulté fixe ou par paliers.")
     parser.add_argument("--phase", type=int, choices=range(len(OBSERVATION_SIZES)), default=0)

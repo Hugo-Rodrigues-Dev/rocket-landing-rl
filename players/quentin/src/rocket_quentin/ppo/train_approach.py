@@ -11,7 +11,6 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
-import wandb
 from rocket_quentin.common.evaluation import COMPARISON_SEEDS, CONTRACT_SEEDS, evaluate_policy
 from rocket_quentin.ppo.approach_env import BAND_WIDTH, CONTROL_INTERVAL_S, GAMMA, ApproachEnv
 from rocket_quentin.tracking import (
@@ -104,6 +103,8 @@ def make_env():
 
 
 def train(args):
+    import wandb
+
     args.out.mkdir(parents=True)
     policy_kwargs = {**SETTINGS["policy_kwargs"], "log_std_init": args.initial_log_std}
     settings = {**SETTINGS, "policy_kwargs": policy_kwargs}

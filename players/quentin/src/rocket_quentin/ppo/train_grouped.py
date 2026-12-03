@@ -79,7 +79,16 @@ def train(args):
         eval_env = DummyVecEnv([make_env])
         eval_env.seed(args.seed + 1000)
 
-        model = make_model("ppo", train_env, config.reward.gamma, args.seed, "grouped", 0.005, "cpu")
+        model = make_model(
+            "ppo",
+            train_env,
+            config.reward.gamma,
+            args.seed,
+            "grouped",
+            0.005,
+            "cpu",
+            observation=config.observation,
+        )
         model.set_logger(
             Logger(
                 folder=None,

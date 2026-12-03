@@ -1,0 +1,42 @@
+% Rapport du projet IA & RL (CPE Lyon, 5A) : atterrissage autonome d'une fusée sur une barge.
+% Compilation : make (voir README.md).
+\documentclass[11pt]{article}
+\input{preamble}
+\input{macros}
+
+\title{\textbf{Atterrissage autonome d'une fusée sur une barge en mer}\\[4pt]
+  \large Apprentissage par renforcement dans un simulateur MuJoCo}
+\author{Hugo Rodrigues \quad Quentin Bouchot \quad Mathis Lambert\\[4pt]
+  \small CPE Lyon, 5\textsuperscript{e} année, IA \& RL \quad \afaire{adresses CPE}}
+\date{Décembre 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\input{sections/00-resume}
+\setcounter{tocdepth}{2}
+\tableofcontents
+\clearpage
+
+\input{sections/01-introduction}
+\input{sections/02-probleme}
+\input{sections/03-mdp}
+\input{sections/04-methodes}
+\input{sections/05-experiences}
+\input{sections/06-mise-en-commun}
+\input{sections/07-solution}
+\input{sections/08-limites}
+\input{sections/09-conclusion}
+
+\clearpage
+\nocite{*} % provisoire : toutes les références s'affichent tant que le texte ne les cite pas encore
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+\input{annexes/a-experiences}
+\input{annexes/b-reglages}
+\input{annexes/c-reproductibilite}
+\input{annexes/d-figures}
+\end{document}

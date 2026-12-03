@@ -1,0 +1,7667 @@
+[
+ {
+  "nom": "Hugo · P0 PPO · 98/100",
+  "groupe": "hugo",
+  "etat": "finished",
+  "reglages": {
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "Hugo · P0 SAC · 95/100",
+  "groupe": "hugo",
+  "etat": "finished",
+  "reglages": {
+   "seed": 3
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "Hugo · P0 TD3 · 40/100",
+  "groupe": "hugo",
+  "etat": "finished",
+  "reglages": {
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "Hugo · P0 TQC · 0/100",
+  "groupe": "hugo",
+  "etat": "finished",
+  "reglages": {
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "Hugo · P1 PPO · 87/100",
+  "groupe": "hugo",
+  "etat": "finished",
+  "reglages": {
+   "seed": 4
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "Hugo · P1 TRPO · 78/100",
+  "groupe": "hugo",
+  "etat": "finished",
+  "reglages": {
+   "seed": 4
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "Hugo · P2 PPO · 63/100",
+  "groupe": "hugo",
+  "etat": "finished",
+  "reglages": {
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "ablation-combinee-large-normalise-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 14.863436391969941,
+   "contract/ignitions_mean": 16.536082474226806,
+   "contract/impact_speed_mean": -0.9659602594357508,
+   "contract/impact_tilt_mean_deg": 2.4761036257173554,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 97,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.4546186825996408,
+   "contract/return_mean": 137.6938056368857,
+   "contract/success_rate": 0.97,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 51.77635334730148
+  }
+ },
+ {
+  "nom": "ablation-combinee-large-normalise-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.476767676767677,
+   "contract/fuel_remaining_mean_kg": 13.813315603666737,
+   "contract/ignitions_mean": 16.373737373737374,
+   "contract/impact_speed_mean": -1.1656364132690806,
+   "contract/impact_tilt_mean_deg": 1.9913377349474768,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 99,
+   "contract/precision_median_m": 1.2266854367271907,
+   "contract/return_mean": 143.7752442178222,
+   "contract/settle_time_mean_s": 0.8535353535353537,
+   "contract/success_rate": 0.99,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 57.5146488904953
+  }
+ },
+ {
+  "nom": "ablation-combinee-large-normalise-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.482105263157894,
+   "contract/fuel_remaining_mean_kg": 13.952939512067202,
+   "contract/ignitions_mean": 15.094736842105263,
+   "contract/impact_speed_mean": -1.195844172534804,
+   "contract/impact_tilt_mean_deg": 3.642814519844019,
+   "contract/outcome_hard_landing": 5,
+   "contract/outcome_landed": 95,
+   "contract/precision_median_m": 1.4026462597276448,
+   "contract/return_mean": 133.94620598866845,
+   "contract/settle_time_mean_s": 1.0663157894736845,
+   "contract/success_rate": 0.95,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 54.760248851776126
+  }
+ },
+ {
+  "nom": "ablation-combinee-large-normalise-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.822448979591837,
+   "contract/fuel_remaining_mean_kg": 15.778626782496445,
+   "contract/ignitions_mean": 17.755102040816325,
+   "contract/impact_speed_mean": -1.035442870976304,
+   "contract/impact_tilt_mean_deg": 2.9039129345429857,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 98,
+   "contract/precision_median_m": 1.1497149470156875,
+   "contract/return_mean": 143.79284001723693,
+   "contract/settle_time_mean_s": 1.3714285714285714,
+   "contract/success_rate": 0.98,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 46.650671152273816
+  }
+ },
+ {
+  "nom": "ablation-combinee-large-separe-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 17.744208628983216,
+   "contract/ignitions_mean": 10.448979591836734,
+   "contract/impact_speed_mean": -1.013273995183811,
+   "contract/impact_tilt_mean_deg": 2.6404024326259985,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 98,
+   "contract/outcome_timeout": 1,
+   "contract/precision_median_m": 1.4824987682443327,
+   "contract/return_mean": 143.00971144953837,
+   "contract/success_rate": 0.98,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 60.64874568382899
+  }
+ },
+ {
+  "nom": "ablation-combinee-large-separe-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.320618556701032,
+   "contract/fuel_remaining_mean_kg": 17.907758558984654,
+   "contract/ignitions_mean": 7.175257731958763,
+   "contract/impact_speed_mean": -1.0506120368191696,
+   "contract/impact_tilt_mean_deg": 3.053119078592472,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 97,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/precision_median_m": 1.495113121701754,
+   "contract/return_mean": 140.8277544671275,
+   "contract/settle_time_mean_s": 1.9793814432989696,
+   "contract/success_rate": 0.97,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 65.98119155168533
+  }
+ },
+ {
+  "nom": "ablation-combinee-large-separe-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.871,
+   "contract/fuel_remaining_mean_kg": 15.980192699103618,
+   "contract/ignitions_mean": 14.51,
+   "contract/impact_speed_mean": -0.9762261463458246,
+   "contract/impact_tilt_mean_deg": 1.872265312359288,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 1.2556438200481221,
+   "contract/return_mean": 147.49449805563455,
+   "contract/settle_time_mean_s": 1.077,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 57.260944588979086
+  }
+ },
+ {
+  "nom": "ablation-combinee-large-separe-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.147,
+   "contract/fuel_remaining_mean_kg": 14.884271757935853,
+   "contract/ignitions_mean": 16.31,
+   "contract/impact_speed_mean": -0.9658354977990105,
+   "contract/impact_tilt_mean_deg": 1.7400014704947906,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 1.2064899350295186,
+   "contract/return_mean": 146.2909193029028,
+   "contract/settle_time_mean_s": 1.0350000000000004,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 51.459775233268736
+  }
+ },
+ {
+  "nom": "ablation-combinee-separe-normalise-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 15.343428472542247,
+   "contract/ignitions_mean": 17.31958762886598,
+   "contract/impact_speed_mean": -1.0143898173625367,
+   "contract/impact_tilt_mean_deg": 2.194133464865047,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 97,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.708920252255315,
+   "contract/return_mean": 137.09326659346095,
+   "contract/success_rate": 0.97,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 38.78273427883784
+  }
+ },
+ {
+  "nom": "ablation-combinee-separe-normalise-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 14.501249696613348,
+   "contract/ignitions_mean": 19.816326530612244,
+   "contract/impact_speed_mean": -0.944016382284844,
+   "contract/impact_tilt_mean_deg": 1.7645329114687218,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 98,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.5112111152473022,
+   "contract/return_mean": 139.2005071704031,
+   "contract/success_rate": 0.98,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 37.77592836618423
+  }
+ },
+ {
+  "nom": "ablation-combinee-separe-normalise-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 10.040404040404042,
+   "contract/fuel_remaining_mean_kg": 12.184865093275777,
+   "contract/ignitions_mean": 12.303030303030303,
+   "contract/impact_speed_mean": -1.0797182737392124,
+   "contract/impact_tilt_mean_deg": 1.8462924139380241,
+   "contract/outcome_landed": 99,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/precision_median_m": 1.298216923286244,
+   "contract/return_mean": 139.83221796711354,
+   "contract/settle_time_mean_s": 0.907070707070707,
+   "contract/success_rate": 0.99,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 36.35100988547007
+  }
+ },
+ {
+  "nom": "ablation-combinee-separe-normalise-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.39387755102041,
+   "contract/fuel_remaining_mean_kg": 13.98482565457207,
+   "contract/ignitions_mean": 16.367346938775512,
+   "contract/impact_speed_mean": -1.1131564980701192,
+   "contract/impact_tilt_mean_deg": 1.7682198171397687,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 98,
+   "contract/precision_median_m": 0.8763269843279546,
+   "contract/return_mean": 143.66622908014196,
+   "contract/settle_time_mean_s": 0.5357142857142857,
+   "contract/success_rate": 0.98,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 38.479434219996136
+  }
+ },
+ {
+  "nom": "combinee-large-separe-normalise-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 13.330245221045894,
+   "contract/ignitions_mean": 23.846938775510203,
+   "contract/impact_speed_mean": -1.1077774521895833,
+   "contract/impact_tilt_mean_deg": 2.162600909068436,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 98,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/precision_median_m": 1.5696875094408065,
+   "contract/return_mean": 137.5489375064654,
+   "contract/success_rate": 0.98,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 59.36827437877655
+  }
+ },
+ {
+  "nom": "combinee-large-separe-normalise-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 13.815888408389915,
+   "contract/ignitions_mean": 21.65625,
+   "contract/impact_speed_mean": -0.9839824914099158,
+   "contract/impact_tilt_mean_deg": 2.4724788456644675,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 96,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.4834732926994243,
+   "contract/return_mean": 133.42066484133807,
+   "contract/success_rate": 0.96,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 59.695481689771015
+  }
+ },
+ {
+  "nom": "combinee-large-separe-normalise-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 12.872752131772875,
+   "contract/ignitions_mean": 23.04040404040404,
+   "contract/impact_speed_mean": -1.0082715491404932,
+   "contract/impact_tilt_mean_deg": 3.659717309198431,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 99,
+   "contract/precision_median_m": 2.0857808356758243,
+   "contract/return_mean": 136.7359080655068,
+   "contract/success_rate": 0.99,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 59.774237378438315
+  }
+ },
+ {
+  "nom": "combinee-large-separe-normalise-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 7.418126034398199,
+   "contract/ignitions_mean": 35.275510204081634,
+   "contract/impact_speed_mean": -0.957137834977274,
+   "contract/impact_tilt_mean_deg": 1.8269332329261303,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 98,
+   "contract/precision_median_m": 1.111293055648582,
+   "contract/return_mean": 136.54659152257008,
+   "contract/success_rate": 0.98,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 59.38077635765076
+  }
+ },
+ {
+  "nom": "concepts-critique-separe-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 16.110765492431,
+   "contract/ignitions_mean": 8.464646464646465,
+   "contract/impact_speed_mean": -1.2131976810680687,
+   "contract/impact_tilt_mean_deg": 2.0649931589987127,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 99,
+   "contract/precision_median_m": 0.8388893998027872,
+   "contract/return_mean": 148.58183322883005,
+   "contract/success_rate": 0.99,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 38.258291788895924
+  }
+ },
+ {
+  "nom": "concepts-critique-separe-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 13.759097454537699,
+   "contract/ignitions_mean": 13.39,
+   "contract/impact_speed_mean": -1.0773349276177122,
+   "contract/impact_tilt_mean_deg": 1.26601347437997,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 0.6821538566319365,
+   "contract/return_mean": 148.9934062328538,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 38.121792272726694
+  }
+ },
+ {
+  "nom": "concepts-critique-separe-s2",
+  "groupe": "mathis",
+  "etat": "crashed",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "time/total_timesteps": 1949696
+  }
+ },
+ {
+  "nom": "concepts-hysteresis-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": false,
+   "overrides": [
+    "engine_hysteresis=0.2"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.375678341684688,
+   "contract/ignitions_mean": 2.891304347826087,
+   "contract/impact_speed_mean": -1.128521002887403,
+   "contract/impact_tilt_mean_deg": 4.446147692466342,
+   "contract/outcome_hard_landing": 7,
+   "contract/outcome_landed": 92,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/precision_median_m": 2.338720808703243,
+   "contract/return_mean": 115.50360716000581,
+   "contract/success_rate": 0.92,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 37.614080329736076
+  }
+ },
+ {
+  "nom": "concepts-hysteresis-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": false,
+   "overrides": [
+    "engine_hysteresis=0.2"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 8.18310939213416,
+   "contract/ignitions_mean": 3.7974683544303796,
+   "contract/impact_speed_mean": -1.3729086061395308,
+   "contract/impact_tilt_mean_deg": 5.061142082497656,
+   "contract/outcome_hard_landing": 17,
+   "contract/outcome_landed": 79,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 2.4898575450911116,
+   "contract/return_mean": 85.36470171978354,
+   "contract/success_rate": 0.79,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 34.86988331874212
+  }
+ },
+ {
+  "nom": "concepts-hysteresis-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": false,
+   "overrides": [
+    "engine_hysteresis=0.2"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 6.777592212622428,
+   "contract/ignitions_mean": 3.6867469879518073,
+   "contract/impact_speed_mean": -1.3699396655608391,
+   "contract/impact_tilt_mean_deg": 3.828568808294136,
+   "contract/outcome_hard_landing": 16,
+   "contract/outcome_landed": 83,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.275777134184956,
+   "contract/return_mean": 95.62625391359494,
+   "contract/success_rate": 0.83,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 31.40834662516912
+  }
+ },
+ {
+  "nom": "concepts-obs-freinage-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": false,
+   "overrides": [
+    "obs_braking=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.06501005770228,
+   "contract/ignitions_mean": 9.075268817204302,
+   "contract/impact_speed_mean": -1.103521873631686,
+   "contract/impact_tilt_mean_deg": 3.2693375320619573,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 93,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 2.544273296674599,
+   "contract/return_mean": 117.81231083864655,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 38.00785532792409
+  }
+ },
+ {
+  "nom": "concepts-obs-freinage-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": false,
+   "overrides": [
+    "obs_braking=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.233506646236005,
+   "contract/ignitions_mean": 9.282352941176471,
+   "contract/impact_speed_mean": -1.0378238597338243,
+   "contract/impact_tilt_mean_deg": 4.173525122029425,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 11,
+   "contract/outcome_landed": 85,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 1.9700233429989045,
+   "contract/return_mean": 100.63714646779916,
+   "contract/success_rate": 0.85,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 34.762628360589346
+  }
+ },
+ {
+  "nom": "concepts-obs-freinage-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": false,
+   "overrides": [
+    "obs_braking=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 6.045987744767808,
+   "contract/ignitions_mean": 11.736263736263735,
+   "contract/impact_speed_mean": -1.1148651766190256,
+   "contract/impact_tilt_mean_deg": 4.608709648473743,
+   "contract/outcome_hard_landing": 9,
+   "contract/outcome_landed": 91,
+   "contract/precision_median_m": 1.6944515036997907,
+   "contract/return_mean": 116.35197190847009,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 37.643113521734875
+  }
+ },
+ {
+  "nom": "concepts-obs-freinage-s3",
+  "groupe": "mathis",
+  "etat": "crashed",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": false,
+   "overrides": [
+    "obs_braking=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "time/total_timesteps": 909312
+  }
+ },
+ {
+  "nom": "concepts-reseau-large-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 12.513329103063555,
+   "contract/ignitions_mean": 10.26,
+   "contract/impact_speed_mean": -0.7519784893928165,
+   "contract/impact_tilt_mean_deg": 4.883153584449171,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 2.2189153186529404,
+   "contract/return_mean": 137.15993476360646,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 54.34049661159516
+  }
+ },
+ {
+  "nom": "concepts-reseau-large-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 14.198265661823825,
+   "contract/ignitions_mean": 5.383838383838384,
+   "contract/impact_speed_mean": -0.7508279463897665,
+   "contract/impact_tilt_mean_deg": 2.5984892235716863,
+   "contract/outcome_landed": 99,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.7687650818400802,
+   "contract/return_mean": 139.3507644652669,
+   "contract/success_rate": 0.99,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 54.77890717983246
+  }
+ },
+ {
+  "nom": "concepts-reseau-large-s2",
+  "groupe": "mathis",
+  "etat": "crashed",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-large",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": false,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "time/total_timesteps": 1475000
+  }
+ },
+ {
+  "nom": "concepts-retours-normalises-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 15.532232197663363,
+   "contract/ignitions_mean": 10.360824742268042,
+   "contract/impact_speed_mean": -1.096942050789094,
+   "contract/impact_tilt_mean_deg": 3.638033259930347,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 97,
+   "contract/precision_median_m": 1.0273065796883485,
+   "contract/return_mean": 141.6404749266256,
+   "contract/success_rate": 0.97,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 33.73376332521438
+  }
+ },
+ {
+  "nom": "concepts-retours-normalises-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 15.901998277819672,
+   "contract/ignitions_mean": 9.454545454545455,
+   "contract/impact_speed_mean": -1.1012379454051497,
+   "contract/impact_tilt_mean_deg": 2.9707691804428986,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 99,
+   "contract/precision_median_m": 1.447676664563414,
+   "contract/return_mean": 143.3784061113905,
+   "contract/success_rate": 0.99,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 38.800720934073134
+  }
+ },
+ {
+  "nom": "concepts-retours-normalises-s2",
+  "groupe": "mathis",
+  "etat": "crashed",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "time/total_timesteps": 1138688
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.952127659574467,
+   "contract/fuel_remaining_mean_kg": 15.216270152556215,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -0.9004100204736747,
+   "contract/impact_tilt_mean_deg": 1.653341022103337,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 94,
+   "contract/outcome_out_of_bounds": 2,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 1.0520827231850782,
+   "contract/return_mean": 153.26594801117577,
+   "contract/settle_time_mean_s": 0.3446808510638299,
+   "contract/success_rate": 0.94,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 39.410439654191336
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.02111111111111,
+   "contract/fuel_remaining_mean_kg": 15.332948320177552,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.067192915963375,
+   "contract/impact_tilt_mean_deg": 1.3117739633874124,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 90,
+   "contract/outcome_water": 7,
+   "contract/precision_median_m": 0.9714174190033591,
+   "contract/return_mean": 143.38343271454664,
+   "contract/settle_time_mean_s": 0.34222222222222226,
+   "contract/success_rate": 0.9,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.70806218385697
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.591304347826087,
+   "contract/fuel_remaining_mean_kg": 16.65432359255633,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2075309850936753,
+   "contract/impact_tilt_mean_deg": 1.2850351938405224,
+   "contract/outcome_crash": 1,
+   "contract/outcome_landed": 92,
+   "contract/outcome_water": 7,
+   "contract/precision_median_m": 0.9792214262872228,
+   "contract/return_mean": 148.41520478630665,
+   "contract/settle_time_mean_s": 0.27608695652173937,
+   "contract/success_rate": 0.92,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.77424435218175
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.72391304347826,
+   "contract/fuel_remaining_mean_kg": 16.366712535177314,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2914997174341314,
+   "contract/impact_tilt_mean_deg": 2.20298750336933,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 92,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 1.643100214340531,
+   "contract/return_mean": 140.0138405681424,
+   "contract/settle_time_mean_s": 0.6880434782608696,
+   "contract/success_rate": 0.92,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 47.41461263100306
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s4",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 4,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.134065934065935,
+   "contract/fuel_remaining_mean_kg": 18.455436466318375,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.4479727698943228,
+   "contract/impact_tilt_mean_deg": 2.290249328928846,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 4,
+   "contract/outcome_landed": 91,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.5479287361726677,
+   "contract/return_mean": 139.48915187093226,
+   "contract/settle_time_mean_s": 1.3263736263736263,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.36881233453751
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s5",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 5,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.621276595744684,
+   "contract/fuel_remaining_mean_kg": 13.132476209710843,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -0.874404442844837,
+   "contract/impact_tilt_mean_deg": 1.4364613404732898,
+   "contract/outcome_landed": 94,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 5,
+   "contract/precision_median_m": 1.0033230893295109,
+   "contract/return_mean": 149.45280268484166,
+   "contract/settle_time_mean_s": 0.4042553191489364,
+   "contract/success_rate": 0.94,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.23114529450734
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s6",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 6,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.750537634408602,
+   "contract/fuel_remaining_mean_kg": 16.235010392905856,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.3917498186069763,
+   "contract/impact_tilt_mean_deg": 1.434256029959428,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 93,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 1.323485052241563,
+   "contract/return_mean": 146.16576032576074,
+   "contract/settle_time_mean_s": 0.4010752688172043,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.69983324209849
+  }
+ },
+ {
+  "nom": "derniere-v1-poussee-s7",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 7,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.064044943820226,
+   "contract/fuel_remaining_mean_kg": 15.23944300113255,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2517575771386116,
+   "contract/impact_tilt_mean_deg": 1.2208035759453468,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 89,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 6,
+   "contract/precision_median_m": 1.2102385425985371,
+   "contract/return_mean": 136.8312558289812,
+   "contract/settle_time_mean_s": 0.36292134831460676,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 36.78633068402608
+  }
+ },
+ {
+  "nom": "essai-cone-ppo",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 1500000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -0.392138876487981,
+   "contract/impact_tilt_mean_deg": 1.8599291380193121,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 0.6384417911986048,
+   "contract/return_mean": 186.56302800661086,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "essai-cone-td3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "td3",
+   "steps": 150000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_out_of_bounds": 61,
+   "contract/outcome_timeout": 37,
+   "contract/outcome_water": 2,
+   "contract/return_mean": -100.16503883663414,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "essai-cone5-td3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "td3",
+   "steps": 150000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_timeout": 100,
+   "contract/return_mean": -77.52667288457849,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "essai-grouped-ppo",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 1500000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -0.7729814828101627,
+   "contract/impact_tilt_mean_deg": 0.38422981215004903,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 0.22157298153510896,
+   "contract/return_mean": 189.55896500109367,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "essai-td3-graine1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "td3",
+   "steps": 150000,
+   "seed": 1,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -0.31188818412258096,
+   "contract/impact_tilt_mean_deg": 2.1297260638194193,
+   "contract/outcome_crash": 10,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_timeout": 62,
+   "contract/outcome_water": 24,
+   "contract/return_mean": -80.22153301001904,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "essai-td3-sans-cap",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "td3",
+   "steps": 150000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -6.196640887629795,
+   "contract/impact_tilt_mean_deg": 7.627315866195735,
+   "contract/outcome_crash": 29,
+   "contract/outcome_hard_landing": 14,
+   "contract/outcome_landed": 1,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 55,
+   "contract/precision_median_m": 3.2419215309324287,
+   "contract/return_mean": -87.40281813620493,
+   "contract/success_rate": 0.01,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "essai-v5-ppo",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 1500000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -1.1455242472474636,
+   "contract/impact_tilt_mean_deg": 1.3398092244975452,
+   "contract/outcome_out_of_bounds": 85,
+   "contract/outcome_timeout": 1,
+   "contract/outcome_water": 14,
+   "contract/return_mean": -69.76429604007498,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "essai-v5-sac",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 150000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -13.472902671070381,
+   "contract/impact_tilt_mean_deg": 45.19329344439621,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_out_of_bounds": 97,
+   "contract/outcome_water": 2,
+   "contract/return_mean": -85.23947894482544,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "essai-v5-td3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "td3",
+   "steps": 150000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -17.630249252835103,
+   "contract/impact_tilt_mean_deg": 38.40595889124607,
+   "contract/outcome_crash": 13,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_out_of_bounds": 70,
+   "contract/outcome_water": 16,
+   "contract/return_mean": -84.04480665869549,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "essai-v6-ppo",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 1500000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -1.249088194926429,
+   "contract/impact_tilt_mean_deg": 5.699136790643,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 1,
+   "contract/outcome_out_of_bounds": 36,
+   "contract/outcome_water": 62,
+   "contract/precision_median_m": 5.894606118329285,
+   "contract/return_mean": -101.07579431436358,
+   "contract/success_rate": 0.01,
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "essai-v6-sac",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 150000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -20.385460157714416,
+   "contract/impact_tilt_mean_deg": 26.106946571329214,
+   "contract/outcome_crash": 45,
+   "contract/outcome_hard_landing": 4,
+   "contract/outcome_out_of_bounds": 7,
+   "contract/outcome_timeout": 15,
+   "contract/outcome_water": 29,
+   "contract/return_mean": -99.57403479040133,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "essai-v6-td3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "td3",
+   "steps": 150000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -12.714701884444354,
+   "contract/impact_tilt_mean_deg": 16.479982357785705,
+   "contract/outcome_crash": 27,
+   "contract/outcome_hard_landing": 4,
+   "contract/outcome_out_of_bounds": 58,
+   "contract/outcome_water": 11,
+   "contract/return_mean": -106.37489941460761,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 150000
+  }
+ },
+ {
+  "nom": "finale-v1-phase0-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 1500000,
+   "seed": 0,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "observation=v1"
+   ],
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.787,
+   "contract/impact_speed_mean": -1.090029808658031,
+   "contract/impact_tilt_mean_deg": 0.7265841019557439,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 0.28839771452438107,
+   "contract/return_mean": 189.15624006320095,
+   "contract/settle_time_mean_s": 0.10200000000000001,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 1507328,
+   "train/minutes": 20.80420878728231
+  }
+ },
+ {
+  "nom": "finale-v1-phase0-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 1500000,
+   "seed": 1,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "observation=v1"
+   ],
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 10.437999999999999,
+   "contract/impact_speed_mean": -0.9528272086529703,
+   "contract/impact_tilt_mean_deg": 0.5080134915971444,
+   "contract/outcome_landed": 100,
+   "contract/precision_median_m": 0.2395870438350289,
+   "contract/return_mean": 189.3816592307715,
+   "contract/settle_time_mean_s": 0.09800000000000014,
+   "contract/success_rate": 1,
+   "time/total_timesteps": 1507328,
+   "train/minutes": 20.117363246281943
+  }
+ },
+ {
+  "nom": "finale-v1-phase2-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 6000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.293023255813955,
+   "contract/fuel_remaining_mean_kg": 17.646974146148278,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.351618065336384,
+   "contract/impact_tilt_mean_deg": 2.372566380667786,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 86,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 7,
+   "contract/precision_median_m": 1.2291004161336816,
+   "contract/return_mean": 127.38680092326994,
+   "contract/settle_time_mean_s": 0.7360465116279072,
+   "contract/success_rate": 0.86,
+   "time/total_timesteps": 6004736,
+   "train/minutes": 86.64467754761378
+  }
+ },
+ {
+  "nom": "finale-v1-phase2-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 6000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.767741935483873,
+   "contract/fuel_remaining_mean_kg": 15.795564066186047,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.3945579905644,
+   "contract/impact_tilt_mean_deg": 1.7081592846678149,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 93,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 0.940597788411109,
+   "contract/return_mean": 148.4972888707879,
+   "contract/settle_time_mean_s": 0.5946236559139786,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 6004736,
+   "train/minutes": 80.0438881913821
+  }
+ },
+ {
+  "nom": "finale-v1-phase2-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 6000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.24,
+   "contract/fuel_remaining_mean_kg": 17.512486304516443,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2990456048598618,
+   "contract/impact_tilt_mean_deg": 1.7993643281845544,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 95,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 0.9393040991646804,
+   "contract/return_mean": 158.20996797925963,
+   "contract/settle_time_mean_s": 0.3831578947368423,
+   "contract/success_rate": 0.95,
+   "time/total_timesteps": 6004736,
+   "train/minutes": 80.72872251669565
+  }
+ },
+ {
+  "nom": "finale-v1-phase2-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 6000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.426881720430107,
+   "contract/fuel_remaining_mean_kg": 17.0350162525502,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.6853015647920995,
+   "contract/impact_tilt_mean_deg": 1.9054517764306091,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 93,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.3866330388040118,
+   "contract/return_mean": 146.20611357312055,
+   "contract/settle_time_mean_s": 0.7924731182795702,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 6004736,
+   "train/minutes": 82.45755673249563
+  }
+ },
+ {
+  "nom": "jambes-phase2-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 14.178023464592645,
+   "contract/ignitions_mean": 5.297872340425532,
+   "contract/impact_speed_mean": -1.01213563155357,
+   "contract/impact_tilt_mean_deg": 5.577073184238494,
+   "contract/outcome_hard_landing": 4,
+   "contract/outcome_landed": 94,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.2917036533145403,
+   "contract/return_mean": 126.08840741446414,
+   "contract/success_rate": 0.94,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 31.37349340120951
+  }
+ },
+ {
+  "nom": "jambes-phase2-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.119167043410517,
+   "contract/ignitions_mean": 7.645161290322581,
+   "contract/impact_speed_mean": -1.0841088350949653,
+   "contract/impact_tilt_mean_deg": 4.296996416700176,
+   "contract/outcome_hard_landing": 4,
+   "contract/outcome_landed": 93,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 1.9890216881880276,
+   "contract/return_mean": 120.16038808742489,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 40.27017933527629
+  }
+ },
+ {
+  "nom": "jambes-phase2-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.982358719517789,
+   "contract/ignitions_mean": 9.976744186046512,
+   "contract/impact_speed_mean": -1.1772133967920226,
+   "contract/impact_tilt_mean_deg": 5.680463415560715,
+   "contract/outcome_hard_landing": 9,
+   "contract/outcome_landed": 86,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.240394951523524,
+   "contract/return_mean": 102.52902845568693,
+   "contract/success_rate": 0.86,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 34.65207196076711
+  }
+ },
+ {
+  "nom": "jambes-phase2-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "overrides": [],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.215538747362928,
+   "contract/ignitions_mean": 6.655172413793103,
+   "contract/impact_speed_mean": -1.2452946514270984,
+   "contract/impact_tilt_mean_deg": 4.375913736587762,
+   "contract/outcome_hard_landing": 11,
+   "contract/outcome_landed": 87,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_timeout": 1,
+   "contract/precision_median_m": 1.929858639791309,
+   "contract/return_mean": 107.65029587665954,
+   "contract/success_rate": 0.87,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 33.37994100252787
+  }
+ },
+ {
+  "nom": "jambes-phase3-transfert-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "overrides": [],
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.022432976715068,
+   "contract/ignitions_mean": 14,
+   "contract/impact_speed_mean": -0.9492184950109377,
+   "contract/impact_tilt_mean_deg": 4.611989908713202,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 91,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/precision_median_m": 1.7081129683326184,
+   "contract/return_mean": 112.65785848443484,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 40.28007571697235
+  }
+ },
+ {
+  "nom": "jambes-phase3-transfert-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "overrides": [],
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.022432976715068,
+   "contract/ignitions_mean": 14,
+   "contract/impact_speed_mean": -0.9492184950109377,
+   "contract/impact_tilt_mean_deg": 4.611989908713202,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 91,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/precision_median_m": 1.7081129683326184,
+   "contract/return_mean": 112.65785848443484,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.676255917549135
+  }
+ },
+ {
+  "nom": "jambes-phase3-transfert-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "overrides": [],
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.022432976715068,
+   "contract/ignitions_mean": 14,
+   "contract/impact_speed_mean": -0.9492184950109377,
+   "contract/impact_tilt_mean_deg": 4.611989908713202,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 91,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/precision_median_m": 1.7081129683326184,
+   "contract/return_mean": 112.65785848443484,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 35.0617856502533
+  }
+ },
+ {
+  "nom": "jambes-phase3-transfert-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "overrides": [],
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.432562791138774,
+   "contract/ignitions_mean": 13.912087912087912,
+   "contract/impact_speed_mean": -0.9056705525809421,
+   "contract/impact_tilt_mean_deg": 2.998364441351849,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 91,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.33565433831443,
+   "contract/return_mean": 110.62377291753025,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 33.475739284356436
+  }
+ },
+ {
+  "nom": "mathis-phase0-ppo-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_out_of_bounds": 75,
+   "contract/outcome_timeout": 25,
+   "contract/return_mean": 21.269254770386166,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 3006464
+  }
+ },
+ {
+  "nom": "mathis-phase0-ppo-v2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 300000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_out_of_bounds": 99,
+   "contract/outcome_timeout": 1,
+   "contract/return_mean": 25.180521605333595,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 303104
+  }
+ },
+ {
+  "nom": "mathis-phase0-ppo-v3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 300000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_out_of_bounds": 93,
+   "contract/outcome_timeout": 4,
+   "contract/outcome_water": 3,
+   "contract/return_mean": -43.54418975675493,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 303104
+  }
+ },
+ {
+  "nom": "mathis-phase0-sac-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 500000,
+   "seed": 0,
+   "phase": 0
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -0.5509862525257122,
+   "contract/impact_tilt_mean_deg": 4.14567962361462,
+   "contract/outcome_crash": 1,
+   "contract/outcome_out_of_bounds": 32,
+   "contract/outcome_timeout": 60,
+   "contract/outcome_water": 7,
+   "contract/return_mean": 67.79831923091474,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 500000
+  }
+ },
+ {
+  "nom": "observation-v2-poussee-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.942682926829267,
+   "contract/fuel_remaining_mean_kg": 15.050749262878504,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.3696886938084518,
+   "contract/impact_tilt_mean_deg": 2.7546621308042853,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 7,
+   "contract/outcome_landed": 82,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 7,
+   "contract/precision_median_m": 2.3280665748412734,
+   "contract/return_mean": 106.6111250180572,
+   "contract/settle_time_mean_s": 1.1987804878048782,
+   "contract/success_rate": 0.82,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.731972654660545
+  }
+ },
+ {
+  "nom": "observation-v2-poussee-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.189534883720931,
+   "contract/fuel_remaining_mean_kg": 14.351517576735136,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.5480446279755213,
+   "contract/impact_tilt_mean_deg": 3.2010444054479907,
+   "contract/outcome_hard_landing": 8,
+   "contract/outcome_landed": 86,
+   "contract/outcome_out_of_bounds": 2,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 2.0938044663968474,
+   "contract/return_mean": 117.94435653885205,
+   "contract/settle_time_mean_s": 1.1790697674418604,
+   "contract/success_rate": 0.86,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 40.528812154134116
+  }
+ },
+ {
+  "nom": "observation-v2-poussee-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.274999999999999,
+   "contract/fuel_remaining_mean_kg": 14.06883947862964,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -2.8660672022810205,
+   "contract/impact_tilt_mean_deg": 3.356009287374595,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 13,
+   "contract/outcome_landed": 72,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 11,
+   "contract/precision_median_m": 2.3436312101331715,
+   "contract/return_mean": 74.99954847429231,
+   "contract/settle_time_mean_s": 1.2361111111111112,
+   "contract/success_rate": 0.72,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.106740140914916
+  }
+ },
+ {
+  "nom": "observation-v2-poussee-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.738961038961039,
+   "contract/fuel_remaining_mean_kg": 15.971423640776685,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.5033565130128819,
+   "contract/impact_tilt_mean_deg": 2.897604861577781,
+   "contract/outcome_hard_landing": 12,
+   "contract/outcome_landed": 77,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 8,
+   "contract/precision_median_m": 1.674792903046062,
+   "contract/return_mean": 100.3962617239915,
+   "contract/settle_time_mean_s": 1.3571428571428572,
+   "contract/success_rate": 0.77,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.69297535816828
+  }
+ },
+ {
+  "nom": "observation-v2-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.723376623376623,
+   "contract/fuel_remaining_mean_kg": 15.876538517955435,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.4142347267765332,
+   "contract/impact_tilt_mean_deg": 4.344462761741343,
+   "contract/outcome_hard_landing": 10,
+   "contract/outcome_landed": 77,
+   "contract/outcome_out_of_bounds": 9,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 2.1165740232082157,
+   "contract/return_mean": 93.79364490556787,
+   "contract/settle_time_mean_s": 1.572727272727273,
+   "contract/success_rate": 0.77,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.99886826674143
+  }
+ },
+ {
+  "nom": "observation-v2-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.611594202898555,
+   "contract/fuel_remaining_mean_kg": 16.42765698030369,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.572392252469579,
+   "contract/impact_tilt_mean_deg": 4.990226662169698,
+   "contract/outcome_hard_landing": 7,
+   "contract/outcome_landed": 69,
+   "contract/outcome_out_of_bounds": 9,
+   "contract/outcome_water": 15,
+   "contract/precision_median_m": 2.5398659225049216,
+   "contract/return_mean": 69.31282443053193,
+   "contract/settle_time_mean_s": 1.749275362318841,
+   "contract/success_rate": 0.69,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 41.33679650624593
+  }
+ },
+ {
+  "nom": "observation-v2-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.564615384615385,
+   "contract/fuel_remaining_mean_kg": 16.585995427278984,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -2.3529879561918348,
+   "contract/impact_tilt_mean_deg": 5.366200575207871,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 16,
+   "contract/outcome_landed": 65,
+   "contract/outcome_out_of_bounds": 5,
+   "contract/outcome_water": 11,
+   "contract/precision_median_m": 2.5526642102940396,
+   "contract/return_mean": 59.01141460502399,
+   "contract/settle_time_mean_s": 1.3046153846153847,
+   "contract/success_rate": 0.65,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.72030438979467
+  }
+ },
+ {
+  "nom": "observation-v2-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "sde": false,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.150819672131151,
+   "contract/fuel_remaining_mean_kg": 14.482104411311102,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.515405956852525,
+   "contract/impact_tilt_mean_deg": 3.9973904311992636,
+   "contract/outcome_hard_landing": 10,
+   "contract/outcome_landed": 61,
+   "contract/outcome_out_of_bounds": 9,
+   "contract/outcome_water": 20,
+   "contract/precision_median_m": 2.3713226603490005,
+   "contract/return_mean": 49.77368693762771,
+   "contract/settle_time_mean_s": 1.791803278688525,
+   "contract/success_rate": 0.61,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.05193142493566
+  }
+ },
+ {
+  "nom": "observation-v2-sde-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "sde": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.455737704918032,
+   "contract/fuel_remaining_mean_kg": 12.466411778547338,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.402420885798267,
+   "contract/impact_tilt_mean_deg": 6.469138497405786,
+   "contract/outcome_hard_landing": 9,
+   "contract/outcome_landed": 61,
+   "contract/outcome_out_of_bounds": 7,
+   "contract/outcome_water": 23,
+   "contract/precision_median_m": 3.5208730949462534,
+   "contract/return_mean": 41.39508624438033,
+   "contract/settle_time_mean_s": 2.7081967213114755,
+   "contract/success_rate": 0.61,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 45.21579318841298
+  }
+ },
+ {
+  "nom": "observation-v2-sde-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "sde": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.676470588235293,
+   "contract/fuel_remaining_mean_kg": 15.881183950841164,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.8249390460318302,
+   "contract/impact_tilt_mean_deg": 7.5225070275750285,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 30,
+   "contract/outcome_landed": 34,
+   "contract/outcome_out_of_bounds": 11,
+   "contract/outcome_water": 24,
+   "contract/precision_median_m": 3.245976318711614,
+   "contract/return_mean": -13.506002535290794,
+   "contract/settle_time_mean_s": 2.994117647058824,
+   "contract/success_rate": 0.34,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.16913069089254
+  }
+ },
+ {
+  "nom": "observation-v2-sde-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "sde": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.905263157894737,
+   "contract/fuel_remaining_mean_kg": 15.122849214116233,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -2.164320016448962,
+   "contract/impact_tilt_mean_deg": 6.3819566684972635,
+   "contract/outcome_crash": 4,
+   "contract/outcome_hard_landing": 23,
+   "contract/outcome_landed": 19,
+   "contract/outcome_out_of_bounds": 20,
+   "contract/outcome_water": 34,
+   "contract/precision_median_m": 4.2509408807910045,
+   "contract/return_mean": -63.01344372319043,
+   "contract/settle_time_mean_s": 3.115789473684211,
+   "contract/success_rate": 0.19,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.165865929921466
+  }
+ },
+ {
+  "nom": "observation-v2-sde-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "sde": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.890625,
+   "contract/fuel_remaining_mean_kg": 11.317229042479635,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -2.2921165078969112,
+   "contract/impact_tilt_mean_deg": 11.407529851639937,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 20,
+   "contract/outcome_landed": 32,
+   "contract/outcome_out_of_bounds": 11,
+   "contract/outcome_water": 35,
+   "contract/precision_median_m": 3.1836766508550047,
+   "contract/return_mean": -34.35785991669063,
+   "contract/settle_time_mean_s": 3.296875,
+   "contract/success_rate": 0.32,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 49.36113716761271
+  }
+ },
+ {
+  "nom": "phase2-carburant-0-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.988611358738448,
+   "contract/ignitions_mean": 8.864197530864198,
+   "contract/impact_speed_mean": -1.2398961047563521,
+   "contract/impact_tilt_mean_deg": 4.692106635273091,
+   "contract/outcome_hard_landing": 12,
+   "contract/outcome_landed": 81,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_timeout": 1,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 1.872150379471055,
+   "contract/return_mean": 133.89083192952376,
+   "contract/success_rate": 0.81,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.963156958421074
+  }
+ },
+ {
+  "nom": "phase2-carburant-0.5-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 8.779237252663615,
+   "contract/ignitions_mean": 9.581395348837209,
+   "contract/impact_speed_mean": -1.0254813565468965,
+   "contract/impact_tilt_mean_deg": 5.169146908544666,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 86,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 1.9887847895836988,
+   "contract/return_mean": 121.65131874413572,
+   "contract/success_rate": 0.86,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 44.7864430864652
+  }
+ },
+ {
+  "nom": "phase2-carburant-1-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 3.844366423140021,
+   "contract/ignitions_mean": 14.1875,
+   "contract/impact_speed_mean": -0.899280740031288,
+   "contract/impact_tilt_mean_deg": 4.765137993378879,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 96,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/precision_median_m": 1.9302506404076705,
+   "contract/return_mean": 123.46096850239881,
+   "contract/success_rate": 0.96,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.844273857275645
+  }
+ },
+ {
+  "nom": "phase2-carburant-2-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 12.434039014472086,
+   "contract/ignitions_mean": 6.658536585365853,
+   "contract/impact_speed_mean": -1.4965510320662534,
+   "contract/impact_tilt_mean_deg": 5.499511247902058,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 9,
+   "contract/outcome_landed": 82,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 2.4282708784156966,
+   "contract/return_mean": 53.002348364279726,
+   "contract/success_rate": 0.82,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 44.88685305515925
+  }
+ },
+ {
+  "nom": "phase2-essai0.02-carburant-0-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 60000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_crash": 22,
+   "contract/outcome_out_of_bounds": 69,
+   "contract/outcome_water": 9,
+   "contract/return_mean": -121.11938511928592,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 65536,
+   "train/minutes": 0.5472371300061544
+  }
+ },
+ {
+  "nom": "phase2-essai0.02-carburant-0.5-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 60000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_crash": 4,
+   "contract/outcome_out_of_bounds": 93,
+   "contract/outcome_water": 3,
+   "contract/return_mean": -144.46191374702735,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 65536,
+   "train/minutes": 0.5582044800122579
+  }
+ },
+ {
+  "nom": "phase2-essai0.02-carburant-1-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 60000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/outcome_crash": 6,
+   "contract/outcome_out_of_bounds": 87,
+   "contract/outcome_water": 7,
+   "contract/return_mean": -149.00802380315545,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 65536,
+   "train/minutes": 0.5397171537081401
+  }
+ },
+ {
+  "nom": "phase2-essai0.02-carburant-2-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 60000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/impact_speed_mean": -11.164473538935933,
+   "contract/impact_tilt_mean_deg": 53.96191933412408,
+   "contract/outcome_crash": 5,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_out_of_bounds": 66,
+   "contract/outcome_water": 28,
+   "contract/return_mean": -158.8748181672855,
+   "contract/success_rate": 0,
+   "time/total_timesteps": 65536,
+   "train/minutes": 0.911160425345103
+  }
+ },
+ {
+  "nom": "phase2-freinage-ppo-grouped-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 17.032752503561603,
+   "contract/impact_speed_mean": -5.034115038819939,
+   "contract/impact_tilt_mean_deg": 5.943978243580103,
+   "contract/outcome_crash": 13,
+   "contract/outcome_hard_landing": 27,
+   "contract/outcome_landed": 49,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_timeout": 1,
+   "contract/outcome_water": 6,
+   "contract/precision_median_m": 2.6537357657629936,
+   "contract/return_mean": 51.72756679298398,
+   "contract/success_rate": 0.49,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 48.74700785080592
+  }
+ },
+ {
+  "nom": "phase2-graines-carburant-1-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 7.424316200136493,
+   "contract/ignitions_mean": 9.774193548387096,
+   "contract/impact_speed_mean": -1.085953232490949,
+   "contract/impact_tilt_mean_deg": 4.592544169072919,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 93,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.065294316332105,
+   "contract/return_mean": 116.17275627074129,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 29.617863070964813
+  }
+ },
+ {
+  "nom": "phase2-graines-carburant-1-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.701223517209415,
+   "contract/ignitions_mean": 7.325301204819277,
+   "contract/impact_speed_mean": -1.7434361597620167,
+   "contract/impact_tilt_mean_deg": 5.884698247418842,
+   "contract/outcome_hard_landing": 17,
+   "contract/outcome_landed": 83,
+   "contract/precision_median_m": 2.129382563306648,
+   "contract/return_mean": 95.89943270903899,
+   "contract/success_rate": 0.83,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 28.472773476441702
+  }
+ },
+ {
+  "nom": "phase2-graines-carburant-1-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.3932776883260365,
+   "contract/ignitions_mean": 13,
+   "contract/impact_speed_mean": -1.1301781992163218,
+   "contract/impact_tilt_mean_deg": 4.696673244956665,
+   "contract/outcome_hard_landing": 7,
+   "contract/outcome_landed": 88,
+   "contract/outcome_water": 5,
+   "contract/precision_median_m": 2.584327034014131,
+   "contract/return_mean": 100.9089670188748,
+   "contract/success_rate": 0.88,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 28.279806327819824
+  }
+ },
+ {
+  "nom": "phase2-graines-carburant-1-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 8.54261049553766,
+   "contract/ignitions_mean": 9.58904109589041,
+   "contract/impact_speed_mean": -1.2679114622981196,
+   "contract/impact_tilt_mean_deg": 6.7731207540267295,
+   "contract/outcome_hard_landing": 11,
+   "contract/outcome_landed": 73,
+   "contract/outcome_out_of_bounds": 11,
+   "contract/outcome_timeout": 1,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 2.298073909409853,
+   "contract/return_mean": 69.4908404284634,
+   "contract/success_rate": 0.73,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 28.030752631028495
+  }
+ },
+ {
+  "nom": "phase2-ppo-grouped-s0",
+  "groupe": "mathis",
+  "etat": "failed",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "time/total_timesteps": 1351680
+  }
+ },
+ {
+  "nom": "phase2-rcs-50kg-ppo-grouped-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 35.44684786927345,
+   "contract/ignitions_mean": 9.024390243902438,
+   "contract/impact_speed_mean": -1.2901207011487186,
+   "contract/impact_tilt_mean_deg": 3.8230879328167204,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 82,
+   "contract/outcome_out_of_bounds": 2,
+   "contract/outcome_timeout": 2,
+   "contract/outcome_water": 8,
+   "contract/precision_median_m": 2.0501059668184,
+   "contract/return_mean": 131.00860961365527,
+   "contract/success_rate": 0.82,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 65.45279366970063
+  }
+ },
+ {
+  "nom": "phase3-base-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.058055809925081,
+   "contract/ignitions_mean": 7.5,
+   "contract/impact_speed_mean": -2.939588410874329,
+   "contract/impact_tilt_mean_deg": 6.390549541998953,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 13,
+   "contract/outcome_landed": 2,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 81,
+   "contract/precision_median_m": 3.0362714173490764,
+   "contract/return_mean": -111.85621320651384,
+   "contract/success_rate": 0.02,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 36.649921862284344
+  }
+ },
+ {
+  "nom": "phase3-base-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 8.474894613331559,
+   "contract/ignitions_mean": 10.4,
+   "contract/impact_speed_mean": -5.495342022958451,
+   "contract/impact_tilt_mean_deg": 6.573091124186201,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 62,
+   "contract/outcome_landed": 20,
+   "contract/outcome_out_of_bounds": 9,
+   "contract/outcome_timeout": 1,
+   "contract/outcome_water": 5,
+   "contract/precision_median_m": 2.163530947970011,
+   "contract/return_mean": -59.01339331428956,
+   "contract/success_rate": 0.2,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 36.60812835693359
+  }
+ },
+ {
+  "nom": "phase3-base-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 10.515149039446392,
+   "contract/ignitions_mean": 7.954545454545454,
+   "contract/impact_speed_mean": -2.8958617885213864,
+   "contract/impact_tilt_mean_deg": 8.212041018318098,
+   "contract/outcome_crash": 4,
+   "contract/outcome_hard_landing": 43,
+   "contract/outcome_landed": 22,
+   "contract/outcome_out_of_bounds": 13,
+   "contract/outcome_water": 18,
+   "contract/precision_median_m": 3.5194559989516527,
+   "contract/return_mean": -50.72613524339735,
+   "contract/success_rate": 0.22,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 35.2058797399203
+  }
+ },
+ {
+  "nom": "phase3-base-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 10.072325558148258,
+   "contract/ignitions_mean": 8.08,
+   "contract/impact_speed_mean": -2.5129667651585197,
+   "contract/impact_tilt_mean_deg": 5.1569854382100395,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 41,
+   "contract/outcome_landed": 25,
+   "contract/outcome_out_of_bounds": 16,
+   "contract/outcome_water": 17,
+   "contract/precision_median_m": 2.215217625529909,
+   "contract/return_mean": -39.314056405510286,
+   "contract/success_rate": 0.25,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 37.20814433892568
+  }
+ },
+ {
+  "nom": "phase3-combine-contact-bruit-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 7.160871697115065,
+   "contract/ignitions_mean": 11.017857142857142,
+   "contract/impact_speed_mean": -1.4568460493432038,
+   "contract/impact_tilt_mean_deg": 5.434661972438372,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 17,
+   "contract/outcome_landed": 56,
+   "contract/outcome_out_of_bounds": 24,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.652236899349683,
+   "contract/return_mean": 19.642505710963164,
+   "contract/success_rate": 0.56,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.7099422732989
+  }
+ },
+ {
+  "nom": "phase3-combine-contact-bruit-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 8.544985789278979,
+   "contract/ignitions_mean": 9.84375,
+   "contract/impact_speed_mean": -1.3379226134569486,
+   "contract/impact_tilt_mean_deg": 5.304367235220395,
+   "contract/outcome_hard_landing": 20,
+   "contract/outcome_landed": 64,
+   "contract/outcome_out_of_bounds": 14,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.9144395244552737,
+   "contract/return_mean": 45.494453737473684,
+   "contract/success_rate": 0.64,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.01456799109777
+  }
+ },
+ {
+  "nom": "phase3-combine-contact-bruit-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.947733898835216,
+   "contract/ignitions_mean": 8.24390243902439,
+   "contract/impact_speed_mean": -1.8023924653283026,
+   "contract/impact_tilt_mean_deg": 5.7223661502534044,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 34,
+   "contract/outcome_landed": 41,
+   "contract/outcome_out_of_bounds": 12,
+   "contract/outcome_water": 10,
+   "contract/precision_median_m": 3.3622356571001775,
+   "contract/return_mean": -8.728734681391224,
+   "contract/success_rate": 0.41,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.46545781691869
+  }
+ },
+ {
+  "nom": "phase3-combine-contact-bruit-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 8.092383075830305,
+   "contract/ignitions_mean": 10.787878787878787,
+   "contract/impact_speed_mean": -2.851085596972753,
+   "contract/impact_tilt_mean_deg": 6.31001090712613,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 42,
+   "contract/outcome_landed": 33,
+   "contract/outcome_out_of_bounds": 17,
+   "contract/outcome_water": 6,
+   "contract/precision_median_m": 2.6017577069138116,
+   "contract/return_mean": -35.71144312023608,
+   "contract/success_rate": 0.33,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.266376650333406
+  }
+ },
+ {
+  "nom": "phase3-jambes-jumpstart-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.115817443551817,
+   "contract/ignitions_mean": 11.646341463414634,
+   "contract/impact_speed_mean": -1.3592100198774646,
+   "contract/impact_tilt_mean_deg": 5.850457768484894,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 10,
+   "contract/outcome_landed": 82,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 2.1378577591317187,
+   "contract/return_mean": 92.70282651138912,
+   "contract/success_rate": 0.82,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 48.461989390850064
+  }
+ },
+ {
+  "nom": "phase3-jambes-jumpstart-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 5.59848431212482,
+   "contract/ignitions_mean": 10.373134328358208,
+   "contract/impact_speed_mean": -1.838712045908264,
+   "contract/impact_tilt_mean_deg": 6.90178191346526,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 25,
+   "contract/outcome_landed": 67,
+   "contract/outcome_out_of_bounds": 5,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.5784474238620567,
+   "contract/return_mean": 55.13071641534663,
+   "contract/success_rate": 0.67,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 48.90905740261078
+  }
+ },
+ {
+  "nom": "phase3-jambes-jumpstart-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.527153094948467,
+   "contract/ignitions_mean": 8.285714285714286,
+   "contract/impact_speed_mean": -1.4865146509948926,
+   "contract/impact_tilt_mean_deg": 8.282374920390657,
+   "contract/outcome_hard_landing": 17,
+   "contract/outcome_landed": 70,
+   "contract/outcome_out_of_bounds": 6,
+   "contract/outcome_water": 7,
+   "contract/precision_median_m": 2.790474961575433,
+   "contract/return_mean": 63.33832975823378,
+   "contract/success_rate": 0.7,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 47.22919054428736
+  }
+ },
+ {
+  "nom": "phase3-jambes-jumpstart-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 8.811815435404666,
+   "contract/ignitions_mean": 11.448979591836734,
+   "contract/impact_speed_mean": -2.1033481200962996,
+   "contract/impact_tilt_mean_deg": 6.648461299845928,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 36,
+   "contract/outcome_landed": 49,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 11,
+   "contract/precision_median_m": 3.750345491046883,
+   "contract/return_mean": 13.898889817356935,
+   "contract/success_rate": 0.49,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 49.91567112604777
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-jumpstart-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 6.822984569881236,
+   "contract/ignitions_mean": 13.613636363636363,
+   "contract/impact_speed_mean": -1.7095470112427689,
+   "contract/impact_tilt_mean_deg": 5.4977624047489835,
+   "contract/outcome_hard_landing": 35,
+   "contract/outcome_landed": 44,
+   "contract/outcome_out_of_bounds": 21,
+   "contract/precision_median_m": 2.1341708274533646,
+   "contract/return_mean": 5.543132452660595,
+   "contract/success_rate": 0.44,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 44.407893033822376
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-jumpstart-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 10.385751075470576,
+   "contract/ignitions_mean": 8.931034482758621,
+   "contract/impact_speed_mean": -1.320956549994129,
+   "contract/impact_tilt_mean_deg": 6.502485299896911,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 16,
+   "contract/outcome_landed": 58,
+   "contract/outcome_out_of_bounds": 23,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.4890607845878483,
+   "contract/return_mean": 34.6323552439969,
+   "contract/success_rate": 0.58,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.43616421222687
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-jumpstart-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 5.840766460456533,
+   "contract/ignitions_mean": 13.214285714285714,
+   "contract/impact_speed_mean": -2.2320605458127325,
+   "contract/impact_tilt_mean_deg": 4.064629723208969,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 41,
+   "contract/outcome_landed": 42,
+   "contract/outcome_out_of_bounds": 12,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 2.876545349166948,
+   "contract/return_mean": -0.0509041107967839,
+   "contract/success_rate": 0.42,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 41.9005610704422
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-jumpstart-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.157266389361331,
+   "contract/ignitions_mean": 13.183333333333334,
+   "contract/impact_speed_mean": -1.3091071632655047,
+   "contract/impact_tilt_mean_deg": 4.9138323721973,
+   "contract/outcome_hard_landing": 16,
+   "contract/outcome_landed": 60,
+   "contract/outcome_out_of_bounds": 22,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.2129479048965006,
+   "contract/return_mean": 33.44131092185479,
+   "contract/success_rate": 0.6,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 44.35258916219075
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-transfert-jumpstart-phase2-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 13.392786664067089,
+   "contract/ignitions_mean": 8.162162162162161,
+   "contract/impact_speed_mean": -1.6517794328776174,
+   "contract/impact_tilt_mean_deg": 7.8509584933996335,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 30,
+   "contract/outcome_landed": 37,
+   "contract/outcome_out_of_bounds": 25,
+   "contract/outcome_water": 7,
+   "contract/precision_median_m": 2.7848470850941824,
+   "contract/return_mean": -9.175702710864348,
+   "contract/success_rate": 0.37,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 41.61525512536367
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-transfert-jumpstart-phase2-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 6.05450869090961,
+   "contract/ignitions_mean": 11.267857142857142,
+   "contract/impact_speed_mean": -1.4910239506246075,
+   "contract/impact_tilt_mean_deg": 6.094633271854437,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 20,
+   "contract/outcome_landed": 56,
+   "contract/outcome_out_of_bounds": 22,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.7518701811836932,
+   "contract/return_mean": 29.875403472405267,
+   "contract/success_rate": 0.56,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 40.16369549036026
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-transfert-jumpstart-phase2-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.69456044679384,
+   "contract/ignitions_mean": 9.75,
+   "contract/impact_speed_mean": -1.9236639145642078,
+   "contract/impact_tilt_mean_deg": 5.713119236837001,
+   "contract/outcome_hard_landing": 40,
+   "contract/outcome_landed": 32,
+   "contract/outcome_out_of_bounds": 25,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 2.367466860742344,
+   "contract/return_mean": -19.73349510465751,
+   "contract/success_rate": 0.32,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 41.26295999685923
+  }
+ },
+ {
+  "nom": "phase3-jumpstart-transfert-jumpstart-phase2-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.891672766085993,
+   "contract/ignitions_mean": 13.326086956521738,
+   "contract/impact_speed_mean": -1.5106931204533263,
+   "contract/impact_tilt_mean_deg": 6.029648228224625,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 22,
+   "contract/outcome_landed": 46,
+   "contract/outcome_out_of_bounds": 30,
+   "contract/outcome_timeout": 1,
+   "contract/precision_median_m": 2.837360999067421,
+   "contract/return_mean": 5.893595693474679,
+   "contract/success_rate": 0.46,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 41.39861346880595
+  }
+ },
+ {
+  "nom": "phase3-transfert-critique-critique-echauffe-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.323053287971185,
+   "contract/ignitions_mean": 13.830985915492958,
+   "contract/impact_speed_mean": -0.9613111369599341,
+   "contract/impact_tilt_mean_deg": 4.604164372113766,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 71,
+   "contract/outcome_out_of_bounds": 23,
+   "contract/precision_median_m": 1.641438919981014,
+   "contract/return_mean": 61.251403328137684,
+   "contract/success_rate": 0.71,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 30.651326155662538
+  }
+ },
+ {
+  "nom": "phase3-transfert-critique-critique-echauffe-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.323053287971185,
+   "contract/ignitions_mean": 13.830985915492958,
+   "contract/impact_speed_mean": -0.9613111369599341,
+   "contract/impact_tilt_mean_deg": 4.604164372113766,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 71,
+   "contract/outcome_out_of_bounds": 23,
+   "contract/precision_median_m": 1.641438919981014,
+   "contract/return_mean": 61.251403328137684,
+   "contract/success_rate": 0.71,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 33.05257277091344
+  }
+ },
+ {
+  "nom": "phase3-transfert-critique-critique-echauffe-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.323053287971185,
+   "contract/ignitions_mean": 13.830985915492958,
+   "contract/impact_speed_mean": -0.9613111369599341,
+   "contract/impact_tilt_mean_deg": 4.604164372113766,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 71,
+   "contract/outcome_out_of_bounds": 23,
+   "contract/precision_median_m": 1.641438919981014,
+   "contract/return_mean": 61.251403328137684,
+   "contract/success_rate": 0.71,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 29.77519889672597
+  }
+ },
+ {
+  "nom": "phase3-transfert-critique-critique-echauffe-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.323053287971185,
+   "contract/ignitions_mean": 13.830985915492958,
+   "contract/impact_speed_mean": -0.9613111369599341,
+   "contract/impact_tilt_mean_deg": 4.604164372113766,
+   "contract/outcome_hard_landing": 6,
+   "contract/outcome_landed": 71,
+   "contract/outcome_out_of_bounds": 23,
+   "contract/precision_median_m": 1.641438919981014,
+   "contract/return_mean": 61.251403328137684,
+   "contract/success_rate": 0.71,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 30.788562353452047
+  }
+ },
+ {
+  "nom": "phase3-transfert-depuis-phase2-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 3.886995939361046,
+   "contract/ignitions_mean": 14.783333333333333,
+   "contract/impact_speed_mean": -1.2078099825465727,
+   "contract/impact_tilt_mean_deg": 5.5666196403933235,
+   "contract/outcome_hard_landing": 13,
+   "contract/outcome_landed": 60,
+   "contract/outcome_out_of_bounds": 25,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.132275062925348,
+   "contract/return_mean": 34.16726760497435,
+   "contract/success_rate": 0.6,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 39.9586923956871
+  }
+ },
+ {
+  "nom": "phase3-transfert-depuis-phase2-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 2.333716995658475,
+   "contract/ignitions_mean": 15.775,
+   "contract/impact_speed_mean": -1.916005767653175,
+   "contract/impact_tilt_mean_deg": 4.844107420024491,
+   "contract/outcome_hard_landing": 36,
+   "contract/outcome_landed": 40,
+   "contract/outcome_out_of_bounds": 21,
+   "contract/outcome_timeout": 2,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.489139131105368,
+   "contract/return_mean": -8.39384025863047,
+   "contract/success_rate": 0.4,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 37.30946587324142
+  }
+ },
+ {
+  "nom": "phase3-transfert-depuis-phase2-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 2.8222608738844706,
+   "contract/ignitions_mean": 14.975,
+   "contract/impact_speed_mean": -1.480532436829655,
+   "contract/impact_tilt_mean_deg": 4.714199570822496,
+   "contract/outcome_hard_landing": 31,
+   "contract/outcome_landed": 40,
+   "contract/outcome_out_of_bounds": 28,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.876011357396788,
+   "contract/return_mean": -10.324327914669912,
+   "contract/success_rate": 0.4,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 34.12856833140055
+  }
+ },
+ {
+  "nom": "phase3-transfert-depuis-phase2-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 6.735136775264061,
+   "contract/ignitions_mean": 11.444444444444445,
+   "contract/impact_speed_mean": -2.3833728220998918,
+   "contract/impact_tilt_mean_deg": 8.251743239298724,
+   "contract/outcome_hard_landing": 40,
+   "contract/outcome_landed": 27,
+   "contract/outcome_out_of_bounds": 28,
+   "contract/outcome_water": 5,
+   "contract/precision_median_m": 2.43141823177463,
+   "contract/return_mean": -39.88808212860786,
+   "contract/success_rate": 0.27,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 39.4044681708018
+  }
+ },
+ {
+  "nom": "phase3-transfert-n1-depuis-phase2-niveau1-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 11.973869634864615,
+   "contract/ignitions_mean": 8.486486486486486,
+   "contract/impact_speed_mean": -1.8877047004297953,
+   "contract/impact_tilt_mean_deg": 6.867472640843838,
+   "contract/outcome_hard_landing": 31,
+   "contract/outcome_landed": 37,
+   "contract/outcome_out_of_bounds": 28,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 2.102187537954888,
+   "contract/return_mean": -9.670859207678488,
+   "contract/success_rate": 0.37,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 33.51077911059062
+  }
+ },
+ {
+  "nom": "phase3-transfert-n1-depuis-phase2-niveau1-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 3.5800372244216936,
+   "contract/ignitions_mean": 15.156862745098039,
+   "contract/impact_speed_mean": -1.4382487265276211,
+   "contract/impact_tilt_mean_deg": 5.08217780202017,
+   "contract/outcome_hard_landing": 22,
+   "contract/outcome_landed": 51,
+   "contract/outcome_out_of_bounds": 25,
+   "contract/outcome_timeout": 1,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 2.019521136562012,
+   "contract/return_mean": 14.480332327897179,
+   "contract/success_rate": 0.51,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 34.05570967992147
+  }
+ },
+ {
+  "nom": "phase3-transfert-n1-depuis-phase2-niveau1-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 7.8061973037695065,
+   "contract/ignitions_mean": 10.96875,
+   "contract/impact_speed_mean": -1.9744837289439963,
+   "contract/impact_tilt_mean_deg": 8.36499467795675,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 32,
+   "contract/outcome_landed": 32,
+   "contract/outcome_out_of_bounds": 27,
+   "contract/outcome_water": 8,
+   "contract/precision_median_m": 2.677982177248704,
+   "contract/return_mean": -31.76945381098606,
+   "contract/success_rate": 0.32,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 28.124615732828776
+  }
+ },
+ {
+  "nom": "phase3-transfert-n1-depuis-phase2-niveau1-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 2.7386699984265808,
+   "contract/ignitions_mean": 12.709677419354838,
+   "contract/impact_speed_mean": -2.9117289409850424,
+   "contract/impact_tilt_mean_deg": 5.811497991039271,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 55,
+   "contract/outcome_landed": 31,
+   "contract/outcome_out_of_bounds": 12,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.9200969607644205,
+   "contract/return_mean": -26.980127934767552,
+   "contract/success_rate": 0.31,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 30.736350981394448
+  }
+ },
+ {
+  "nom": "phase3-vagues-vagues-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 0,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 9.88867660992799,
+   "contract/ignitions_mean": 8.818181818181818,
+   "contract/impact_speed_mean": -3.418279138678043,
+   "contract/impact_tilt_mean_deg": 8.44468819876998,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 51,
+   "contract/outcome_landed": 22,
+   "contract/outcome_out_of_bounds": 12,
+   "contract/outcome_water": 13,
+   "contract/precision_median_m": 2.3912189914417716,
+   "contract/return_mean": -48.90236872716099,
+   "contract/success_rate": 0.22,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.39823110898336
+  }
+ },
+ {
+  "nom": "phase3-vagues-vagues-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 1,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 4.7526095489225915,
+   "contract/ignitions_mean": 13.571428571428571,
+   "contract/impact_speed_mean": -3.5654899030192575,
+   "contract/impact_tilt_mean_deg": 6.414727138306898,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 56,
+   "contract/outcome_landed": 21,
+   "contract/outcome_out_of_bounds": 13,
+   "contract/outcome_water": 8,
+   "contract/precision_median_m": 3.0020294504105776,
+   "contract/return_mean": -56.33084141975203,
+   "contract/success_rate": 0.21,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.60650519927343
+  }
+ },
+ {
+  "nom": "phase3-vagues-vagues-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 2,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 19.103459335431463,
+   "contract/ignitions_mean": 4.25,
+   "contract/impact_speed_mean": -2.356341483744147,
+   "contract/impact_tilt_mean_deg": 6.9632145553581895,
+   "contract/outcome_hard_landing": 20,
+   "contract/outcome_landed": 4,
+   "contract/outcome_out_of_bounds": 5,
+   "contract/outcome_water": 71,
+   "contract/precision_median_m": 5.23865677547464,
+   "contract/return_mean": -88.91459703722064,
+   "contract/success_rate": 0.04,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 36.27265875339508
+  }
+ },
+ {
+  "nom": "phase3-vagues-vagues-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped",
+   "steps": 3000000,
+   "seed": 3,
+   "phase": 3
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/fuel_remaining_mean_kg": 6.040737524699579,
+   "contract/ignitions_mean": 11.047619047619047,
+   "contract/impact_speed_mean": -3.1178527217769916,
+   "contract/impact_tilt_mean_deg": 10.348700958593051,
+   "contract/outcome_hard_landing": 53,
+   "contract/outcome_landed": 21,
+   "contract/outcome_out_of_bounds": 24,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.0735312324798527,
+   "contract/return_mean": -53.47235105582678,
+   "contract/success_rate": 0.21,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.658192710081735
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-bonus-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.774193548387098,
+   "contract/fuel_remaining_mean_kg": 16.26773841492674,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.720085125852174,
+   "contract/impact_tilt_mean_deg": 2.0215782306408587,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 93,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 1.464241030095278,
+   "contract/return_mean": 141.78649538853057,
+   "contract/settle_time_mean_s": 0.5107526881720431,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 37.4216086268425
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-bonus-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.423595505617978,
+   "contract/fuel_remaining_mean_kg": 17.716345430533632,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.9471649860177163,
+   "contract/impact_tilt_mean_deg": 2.445495666057029,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 5,
+   "contract/outcome_landed": 89,
+   "contract/outcome_water": 5,
+   "contract/precision_median_m": 1.6154618235322211,
+   "contract/return_mean": 132.01768134966335,
+   "contract/settle_time_mean_s": 1.1269662921348318,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.8917347629865
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-bonus-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.270786516853933,
+   "contract/fuel_remaining_mean_kg": 17.985114024110143,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.5125805198512756,
+   "contract/impact_tilt_mean_deg": 2.5828858133715267,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 5,
+   "contract/outcome_landed": 89,
+   "contract/outcome_out_of_bounds": 2,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 1.5355854268909719,
+   "contract/return_mean": 131.5756906368032,
+   "contract/settle_time_mean_s": 1.21685393258427,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 40.151730330785114
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-bonus-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.578494623655915,
+   "contract/fuel_remaining_mean_kg": 16.970682614056393,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.4113591957428684,
+   "contract/impact_tilt_mean_deg": 2.9466861275822667,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 93,
+   "contract/outcome_out_of_bounds": 2,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.0775130665529105,
+   "contract/return_mean": 135.03826409828332,
+   "contract/settle_time_mean_s": 1.410752688172043,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 36.78194593588511
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.821739130434784,
+   "contract/fuel_remaining_mean_kg": 16.299684370862945,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.286265046735044,
+   "contract/impact_tilt_mean_deg": 2.6220970432051254,
+   "contract/outcome_landed": 92,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 5,
+   "contract/precision_median_m": 1.4447516534650768,
+   "contract/return_mean": 124.31173000826095,
+   "contract/settle_time_mean_s": 1.2195652173913043,
+   "contract/success_rate": 0.92,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 40.29655225276947
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.712499999999999,
+   "contract/fuel_remaining_mean_kg": 16.553630574852704,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.5564582886254712,
+   "contract/impact_tilt_mean_deg": 3.2007537971464717,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 12,
+   "contract/outcome_landed": 72,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_water": 11,
+   "contract/precision_median_m": 1.9818021193575424,
+   "contract/return_mean": 75.79978300128164,
+   "contract/settle_time_mean_s": 1.4319444444444445,
+   "contract/success_rate": 0.72,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 45.945204039414726
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 7.852688172043011,
+   "contract/fuel_remaining_mean_kg": 19.351457910266912,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.3548369531189146,
+   "contract/impact_tilt_mean_deg": 2.931905934220646,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 93,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 2.2341762113647023,
+   "contract/return_mean": 125.19911816328913,
+   "contract/settle_time_mean_s": 1.0817204301075272,
+   "contract/success_rate": 0.93,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 39.25947333971659
+  }
+ },
+ {
+  "nom": "un-allumage-contrainte-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.093258426966292,
+   "contract/fuel_remaining_mean_kg": 18.581398576762226,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.9629980563400462,
+   "contract/impact_tilt_mean_deg": 3.3737590755097626,
+   "contract/outcome_crash": 4,
+   "contract/outcome_hard_landing": 4,
+   "contract/outcome_landed": 89,
+   "contract/outcome_out_of_bounds": 2,
+   "contract/outcome_water": 1,
+   "contract/precision_median_m": 1.3033284461114265,
+   "contract/return_mean": 119.54919309017599,
+   "contract/settle_time_mean_s": 1.1269662921348318,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 39.83363493680954
+  }
+ },
+ {
+  "nom": "vent-calme-profil-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "guidance.braking_accel=5",
+    "guidance.descent_max=45"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.438202247191011,
+   "contract/fuel_remaining_mean_kg": 17.48705175354556,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2309791000434802,
+   "contract/impact_tilt_mean_deg": 2.368481935774765,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 89,
+   "contract/outcome_out_of_bounds": 4,
+   "contract/outcome_water": 6,
+   "contract/precision_median_m": 1.6881941234957762,
+   "contract/return_mean": 138.14597844360964,
+   "contract/settle_time_mean_s": 1.1831460674157304,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.74414971272151
+  }
+ },
+ {
+  "nom": "vent-calme-profil-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "guidance.braking_accel=5",
+    "guidance.descent_max=45"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.857317073170732,
+   "contract/fuel_remaining_mean_kg": 15.851492401197378,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.889795294291759,
+   "contract/impact_tilt_mean_deg": 1.8260508015308285,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 9,
+   "contract/outcome_landed": 82,
+   "contract/outcome_water": 6,
+   "contract/precision_median_m": 1.5817302231557346,
+   "contract/return_mean": 124.74131850015615,
+   "contract/settle_time_mean_s": 0.6317073170731707,
+   "contract/success_rate": 0.82,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.58005939722061
+  }
+ },
+ {
+  "nom": "vent-calme-profil-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "guidance.braking_accel=5",
+    "guidance.descent_max=45"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.296629213483147,
+   "contract/fuel_remaining_mean_kg": 17.902858460272004,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2629932541427438,
+   "contract/impact_tilt_mean_deg": 3.6030583371580924,
+   "contract/outcome_hard_landing": 2,
+   "contract/outcome_landed": 89,
+   "contract/outcome_out_of_bounds": 7,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.0581804686857583,
+   "contract/return_mean": 135.35124338627872,
+   "contract/settle_time_mean_s": 1.919101123595506,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 38.865566313266754
+  }
+ },
+ {
+  "nom": "vent-calme-profil-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "guidance.braking_accel=5",
+    "guidance.descent_max=45"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 7.819101123595507,
+   "contract/fuel_remaining_mean_kg": 19.420084326295243,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2925545464638486,
+   "contract/impact_tilt_mean_deg": 2.394350913481707,
+   "contract/outcome_crash": 3,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 89,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 2,
+   "contract/precision_median_m": 2.083137707953689,
+   "contract/return_mean": 143.15038129752898,
+   "contract/settle_time_mean_s": 0.9955056179775282,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 37.141984601815544
+  }
+ },
+ {
+  "nom": "vent-calme-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.325274725274724,
+   "contract/fuel_remaining_mean_kg": 17.80821483129807,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.6501310228123232,
+   "contract/impact_tilt_mean_deg": 3.167748058787718,
+   "contract/outcome_hard_landing": 5,
+   "contract/outcome_landed": 91,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/outcome_water": 3,
+   "contract/precision_median_m": 1.6792164482881502,
+   "contract/return_mean": 137.91016898356054,
+   "contract/settle_time_mean_s": 0.9505494505494505,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 40.849932448069254
+  }
+ },
+ {
+  "nom": "vent-calme-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.084615384615386,
+   "contract/fuel_remaining_mean_kg": 15.21696352377852,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.848905016397234,
+   "contract/impact_tilt_mean_deg": 2.298660107866917,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 3,
+   "contract/outcome_landed": 91,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 1.394554724075375,
+   "contract/return_mean": 135.96464353872227,
+   "contract/settle_time_mean_s": 0.8780219780219782,
+   "contract/success_rate": 0.91,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 45.08105025291443
+  }
+ },
+ {
+  "nom": "vent-calme-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 7.974226804123711,
+   "contract/fuel_remaining_mean_kg": 18.86600581305276,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.2772114832874022,
+   "contract/impact_tilt_mean_deg": 1.5204562390130427,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 1,
+   "contract/outcome_landed": 97,
+   "contract/outcome_out_of_bounds": 1,
+   "contract/precision_median_m": 1.3282228141520933,
+   "contract/return_mean": 161.65204095932998,
+   "contract/settle_time_mean_s": 0.5536082474226804,
+   "contract/success_rate": 0.97,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 41.344635144869486
+  }
+ },
+ {
+  "nom": "vent-calme-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 2
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.795505617977529,
+   "contract/fuel_remaining_mean_kg": 16.126874396009033,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.5266723839346534,
+   "contract/impact_tilt_mean_deg": 2.2299940693556506,
+   "contract/outcome_hard_landing": 5,
+   "contract/outcome_landed": 89,
+   "contract/outcome_out_of_bounds": 2,
+   "contract/outcome_water": 4,
+   "contract/precision_median_m": 1.6384577444958213,
+   "contract/return_mean": 130.6968831888639,
+   "contract/settle_time_mean_s": 0.962921348314607,
+   "contract/success_rate": 0.89,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 41.703184421857195
+  }
+ },
+ {
+  "nom": "vent-vent-s0",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 0,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 4
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.021621621621621,
+   "contract/fuel_remaining_mean_kg": 15.388729319545918,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.6934203316491754,
+   "contract/impact_tilt_mean_deg": 3.084068190110183,
+   "contract/outcome_crash": 5,
+   "contract/outcome_hard_landing": 8,
+   "contract/outcome_landed": 74,
+   "contract/outcome_out_of_bounds": 5,
+   "contract/outcome_water": 8,
+   "contract/precision_median_m": 2.3266230665937924,
+   "contract/return_mean": 83.50006045309249,
+   "contract/settle_time_mean_s": 1.6932432432432434,
+   "contract/success_rate": 0.74,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.96707466840744
+  }
+ },
+ {
+  "nom": "vent-vent-s1",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 1,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 4
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 8.570238095238095,
+   "contract/fuel_remaining_mean_kg": 17.03269597508623,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.441591815469108,
+   "contract/impact_tilt_mean_deg": 3.3156360870729564,
+   "contract/outcome_crash": 2,
+   "contract/outcome_hard_landing": 4,
+   "contract/outcome_landed": 84,
+   "contract/outcome_out_of_bounds": 5,
+   "contract/outcome_water": 5,
+   "contract/precision_median_m": 2.3707933469551197,
+   "contract/return_mean": 109.16475261162583,
+   "contract/settle_time_mean_s": 1.6607142857142858,
+   "contract/success_rate": 0.84,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 47.97551480531693
+  }
+ },
+ {
+  "nom": "vent-vent-s2",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 2,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 4
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.107692307692307,
+   "contract/fuel_remaining_mean_kg": 15.125077835516423,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -1.61032214563896,
+   "contract/impact_tilt_mean_deg": 2.308283381509734,
+   "contract/outcome_crash": 1,
+   "contract/outcome_hard_landing": 7,
+   "contract/outcome_landed": 65,
+   "contract/outcome_out_of_bounds": 3,
+   "contract/outcome_water": 24,
+   "contract/precision_median_m": 2.915044120897199,
+   "contract/return_mean": 57.21841460175996,
+   "contract/settle_time_mean_s": 2.0092307692307694,
+   "contract/success_rate": 0.65,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 43.384760502974196
+  }
+ },
+ {
+  "nom": "vent-vent-s3",
+  "groupe": "mathis",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "arch": "grouped-separe",
+   "steps": 3000000,
+   "seed": 3,
+   "normalize_reward": true,
+   "overrides": [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30"
+   ],
+   "phase": 4
+  },
+  "mesures": {
+   "contract/episodes": 100,
+   "contract/flight_time_mean_s": 9.293750000000001,
+   "contract/fuel_remaining_mean_kg": 14.507800222237702,
+   "contract/ignitions_mean": 1,
+   "contract/impact_speed_mean": -2.3988891932604126,
+   "contract/impact_tilt_mean_deg": 3.620522623733453,
+   "contract/outcome_crash": 6,
+   "contract/outcome_hard_landing": 14,
+   "contract/outcome_landed": 64,
+   "contract/outcome_out_of_bounds": 5,
+   "contract/outcome_water": 11,
+   "contract/precision_median_m": 2.279950864806825,
+   "contract/return_mean": 55.08885917499995,
+   "contract/settle_time_mean_s": 1.75625,
+   "contract/success_rate": 0.64,
+   "time/total_timesteps": 3006464,
+   "train/minutes": 42.73209065993627
+  }
+ },
+ {
+  "nom": "approach-original-reference-terminal-p4-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "approach-v2-s0-p3-auto",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "approach-v2-s0-p3-free",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "approach-v2-s0-p4-auto",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "approach-v2-s0-p4-free",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "approach-v2-suspended-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1500000,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "auto-to-free-h08-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "auto-to-free-h08-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 131072,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 131072
+  }
+ },
+ {
+  "nom": "best_model-terminal-profile-p3",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "best_model-terminal-profile-p4",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "control-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "control-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "curriculum-auto-h08-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "curriculum-auto-h08-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "curriculum-auto-h2-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 163840,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 163840
+  }
+ },
+ {
+  "nom": "curriculum-auto-h4-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 262144,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 262144
+  }
+ },
+ {
+  "nom": "curriculum-free-h08-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "curriculum-free-h2-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 163840,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 163840
+  }
+ },
+ {
+  "nom": "curriculum-free-h2-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 163840,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 163840
+  }
+ },
+ {
+  "nom": "curriculum-free-h4-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 262144,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 262144
+  }
+ },
+ {
+  "nom": "direct-auto-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "direct-auto-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "direct-free-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "direct-free-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "full-flight-rcs-v2-p0-relais-2m-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p1-relais-2m-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p2-final-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p2-initial",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p2-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p2-rcs-neutre",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p2-relais-2m-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p3-final-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p3-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p3-relais-2m-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p4-final-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p4-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p4-rcs-neutre",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "full-flight-rcs-v2-p4-relais-2m-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "hard-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "hard-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "lateral-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "lateral-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "mathis-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1500000,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "mathis-trained-base-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "mathis-trained-base-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "mathis-trained-restart-retry-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "mathis-trained-restart-s0",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "mathis-trained-restart-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "p0-approach-fine-mixed-s0-_ilcccaw",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-fine-mixed-s1-am6zieim",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-fine-mixed-s2-ayvyl4tn",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-intermediate-mixed-c0p05-s0-uk2umxuv",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1200000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-intermediate-mixed-c0p05-s1-x_aaabij",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1200000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-intermediate-mixed-c0p05-s2-h6y2n5b_",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1200000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-intermediate-mixed-s0-0ah6fzb0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-intermediate-mixed-s1-nea7k91b",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-approach-intermediate-mixed-s2-2i5coexj",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-body-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 360000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-body-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 360000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-fixed0p5-s0-sujzxgf5",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-fixed0p5-s1-tbnldd7z",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-fixed0p5-s2-9hslkcsl",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-fixed1p0-s0-ued9ozrn",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-fixed1p0-s1-tij17leh",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-fixed1p0-s2-lha3yg36",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s0-fgsemii_",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s0-pv2z64y8",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s1-07x_uop_",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 450000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s1-16ipp2_w",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s1-33a216i7",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1200000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s1-j04us7wn",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s11-4y05ub3b",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1200000,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s2-3z598hhc",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s2-hv7tdyo0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-c0p05-s21-kgs1luch",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1200000,
+   "seed": 21
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-s0-2q1sm4br",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-s0-97naaeza",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-s1-21mifo0h",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-s1-g2vdb912",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-s2-0s2jjpik",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-progress-intermediate-mixed-s2-dqbz9140",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-staged-s41",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 600000,
+   "seed": 41
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p0-staged-s51",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 600000,
+   "seed": 51
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p1-approach-fine-mixed-s0-kkvwf856",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p1-approach-fine-mixed-s1-dv8qxhs7",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p1-approach-fine-mixed-s2-vg8uoe65",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 750000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p2-s0-1300k",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 1302528
+  }
+ },
+ {
+  "nom": "p4-approach-flight-mixed-s0-8ckw93by",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 48000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p4-approach-flight-mixed-s0-conbao4z",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 500000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p4-approach-flight-mixed-s1-82ul7nse",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 48000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p4-approach-flight-mixed-s1-lkp_0lti",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 500000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p4-approach-flight-mixed-s2-15i6mkof",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 500000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "p4-approach-flight-mixed-s2-xsby99hv",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 48000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "phase3-exploration",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 81920,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 81920
+  }
+ },
+ {
+  "nom": "phase3-garde-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 122880,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 122880
+  }
+ },
+ {
+  "nom": "phase3-garde-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 122880,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 122880
+  }
+ },
+ {
+  "nom": "phase3-imitation-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 32768,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 32768
+  }
+ },
+ {
+  "nom": "phase3-imitation-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 32768,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 32768
+  }
+ },
+ {
+  "nom": "phase3-repere-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "phase3-repere-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "phase3-s0",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "phase3-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 196608,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 196608
+  }
+ },
+ {
+  "nom": "phase3-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "phase3-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 196608,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 196608
+  }
+ },
+ {
+  "nom": "phase3-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "phase3-s1",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "phase3-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 2
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "phase3-s2",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 98304,
+   "seed": 2
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "phase3-structure-s0",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 10240
+  }
+ },
+ {
+  "nom": "phase3-structure-s1",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 65536,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 10240
+  }
+ },
+ {
+  "nom": "phase3-vagues-plein",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "phase3-vagues-ramp",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "phase4-rcs-auto-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 131072,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 131072
+  }
+ },
+ {
+  "nom": "phase4-rcs-auto-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 131072,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 131072
+  }
+ },
+ {
+  "nom": "phase4-rcs-free-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 131072,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 131072
+  }
+ },
+ {
+  "nom": "phase4-rcs-free-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 131072,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 131072
+  }
+ },
+ {
+  "nom": "phase4-rcs-h2-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "phase4-rcs-h2-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "phase4-rcs-seul-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 32768,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 32768
+  }
+ },
+ {
+  "nom": "phase4-rcs-seul-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 32768,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 32768
+  }
+ },
+ {
+  "nom": "phase4-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 81920,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 81920
+  }
+ },
+ {
+  "nom": "phase4-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 81920,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 81920
+  }
+ },
+ {
+  "nom": "ppo-terminal-p3-free-terminal-p0-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p3-free-terminal-p1-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p3-free-terminal-p2-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p3-free-terminal-p3-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p3-free-terminal-p4-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p3-free-terminal-p4-holdout-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-evaluation-cinq-phases",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-houle-phase4",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-specialiste-seul-phase4",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-houle-phase4",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p0-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p1-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p2-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p3-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p3-contract-v2-suspended-diagnostic-heave-0p35",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p4-contract-v2-reference",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p4-contract-v2-reference-diagnostic-heave-0p35",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p4-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-support-s0-terminal-p4-contract-v2-suspended-diagnostic-heave-0p35",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p0-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p1-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p2-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p3-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p3-contract-v2-suspended-diagnostic-heave-0p35",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p4-contract",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p4-contract-v2-reference",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p4-contract-v2-reference-diagnostic-heave-0p35",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p4-contract-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p4-contract-v2-suspended-diagnostic-heave-0p35",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "ppo-terminal-p4-terminal-p4-holdout-v2-suspended",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "quentin-historical-reports",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "quentin-ppo-terminal-models",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "quentin-reference-2m-rcs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "quentin-reproduction-v2-amortis-checkpoints",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "quentin-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1500000,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "quentin-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1500000,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 1503232
+  }
+ },
+ {
+  "nom": "quentin-sensibilite-relais-2m",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "relay-20hz-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 196608,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 196608
+  }
+ },
+ {
+  "nom": "relay-20hz-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 196608,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 196608
+  }
+ },
+ {
+  "nom": "relay-auto-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "relay-auto-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "relay-free-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "relay-free-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "relay-measured-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "relay-measured-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 49152,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 49152
+  }
+ },
+ {
+  "nom": "reproduction-v2-amortis",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-ppo-direct0.1-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-ppo-direct0.1-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-ppo-direct0.25-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-ppo-direct0.25-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-sac-direct0.1-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-sac-direct0.1-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-sac-direct0.25-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p0-sac-direct0.25-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 32768,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 32768,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s11-contact-control",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s11-contact-slip",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s11-settling",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s12-contact-control",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s12-contact-slip",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s12-settling",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 32768,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.1-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.1-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.25-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.25-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.4-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.4-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.55-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-ppo-direct0.55-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 32768,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 32768,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s11-contact-control",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s11-contact-slip",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s11-settling",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s12-contact-control",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s12-contact-slip",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s12-settling",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 32768,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0.1-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0.1-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0.25-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0.25-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0.4-s11",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 11
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-p4-sac-direct0.4-s12",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 12
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-ppo-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-ppo-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-ppo-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "ppo",
+   "steps": 8192,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0.1-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0.1-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0.1-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0.1-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0.1-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-direct0.1-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "residual-sac-s2",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "algo": "sac",
+   "steps": 8192,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "retrained-v2-relay-2m-p0-official",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "retrained-v2-relay-2m-p1-official",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "retrained-v2-relay-2m-p2-official",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "retrained-v2-relay-2m-p3-official",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "retrained-v2-relay-2m-p4-holdout",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "retrained-v2-relay-2m-p4-official",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {},
+  "mesures": {}
+ },
+ {
+  "nom": "s31",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1499136,
+   "seed": 31
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "s31-low",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 819200,
+   "seed": 31
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "s41",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1499136,
+   "seed": 41
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-altitude-s0-fosetw14",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-altitude-s1-xxmnpwk1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-altitude-s2-zel2fnxx",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-cap0p2-s0-za5ix52f",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 32000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-cap0p2-s1-ados7rzh",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 32000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-cap0p2-s2-1ugqzl8m",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 32000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-s0-7j8v9o8c",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-s0-f2ikne20",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-s1-o_ri6ugs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-s1-tbm70pvr",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-s2-m37rxpyf",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-mixed-s2-qw7ro8oj",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-s0-20t_mqjs",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-s0-iraerdmq",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-s1-_gap97c9",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-s1-t_t4sh_t",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-s2-nncc5qb8",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-intermediate-s2-ru4a39mo",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-s0-b8krru74",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-s1-9xlds3yb",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-standard-s0-l5uuz8ta",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-standard-s1-6l1ign45",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-progress-standard-s2-rthlmrzy",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 20000,
+   "seed": 2
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-s0-fmomlrtw",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-s0-pxsrevc9",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-s0-w9gf_kx1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-s0-z2vb8hbd",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-s1-cs5_t5d6",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-s1-n33wkacf",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-s1-wp2cifac",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-sparse-s0-snxcetfr",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "sac-sparse-s1-y3vfm0pw",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 6000,
+   "seed": 1
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "scratch-auto-s0",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 393216,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 204288
+  }
+ },
+ {
+  "nom": "scratch-auto-s1",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 393216,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 101376
+  }
+ },
+ {
+  "nom": "scratch-free-s0",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 393216,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 196608
+  }
+ },
+ {
+  "nom": "scratch-free-s1",
+  "groupe": "quentin",
+  "etat": "failed",
+  "reglages": {
+   "steps": 393216,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 102912
+  }
+ },
+ {
+  "nom": "soft-from-base-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "soft-from-base-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "soft-from-support-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "soft-from-support-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 65536,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 65536
+  }
+ },
+ {
+  "nom": "support-lateral-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-lateral-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-light-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-light-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-rcs-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-rcs-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-strong-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "support-strong-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "v2-relay-2m-p4-rcs-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "v2-specialist-p3-initial-0p8-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 98304,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 98304
+  }
+ },
+ {
+  "nom": "v2-specialist-p3-relay-2m-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 163840,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 163840
+  }
+ },
+ {
+  "nom": "wandb-smoke-approach",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 1024,
+   "seed": 0
+  },
+  "mesures": {}
+ },
+ {
+  "nom": "warm-long-free-s0",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 262144,
+   "seed": 0
+  },
+  "mesures": {
+   "time/total_timesteps": 262144
+  }
+ },
+ {
+  "nom": "warm-long-free-s1",
+  "groupe": "quentin",
+  "etat": "finished",
+  "reglages": {
+   "steps": 262144,
+   "seed": 1
+  },
+  "mesures": {
+   "time/total_timesteps": 262144
+  }
+ }
+]

@@ -7,10 +7,10 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 import torch
-import wandb
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNormalize
 
+import wandb
 from rocket_quentin.common.env import CURRICULUM_POWER, EASY_START, OBSERVATION_SIZES, RocketLandingEnv
 from rocket_quentin.common.evaluation import (
     COMPARISON_SEEDS,
@@ -21,7 +21,7 @@ from rocket_quentin.common.evaluation import (
 )
 from rocket_quentin.common.reward import DecisionCost, ProgressReward, approach_potential
 from rocket_quentin.common.training_stats import TrainingStatsCallback
-from rocket_quentin.tracking import add_wandb_argument, configure_wandb
+from rocket_quentin.tracking import TRAINING_TAG, add_wandb_argument, configure_wandb, log_training_checkpoint
 
 STANDARD_LEVELS = tuple(level / 10 for level in range(11))
 CURRICULA = {
@@ -300,7 +300,8 @@ def train(algorithm, settings: dict) -> None:
         with wandb.init(
             project="rocket-landing-rl",
             group="quentin",
-            tags=[f"phase{args.phase}", name, args.reward, variant],
+            job_type="training",
+            tags=[TRAINING_TAG, f"phase{args.phase}", name, args.reward, variant],
             name=run_dir.name,
             mode=configure_wandb(args.wandb),
             dir=str(run_dir),
@@ -332,5 +333,6 @@ def train(algorithm, settings: dict) -> None:
             model.learn(total_timesteps=args.steps, callback=callbacks)
             model.save(run_dir / "model.zip")
             env.save(run_dir / "vec_normalize.pkl")
+            log_training_checkpoint(run, run_dir / "model.zip", run_dir / "vec_normalize.pkl")
     finally:
         vector_env.close()

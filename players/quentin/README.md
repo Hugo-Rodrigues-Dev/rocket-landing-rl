@@ -38,15 +38,20 @@ foreach ($phase in 0..4) {
 
 [Checkpoint des deux agents sur W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/artifacts/model/ppo-terminal-p4-rcs-approach/v0) · [Comparaison des cinq phases sur W&B](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/quentin-reference-2m-rcs)
 
-## Suivi des expériences dans W&B
+## Suivi des entraînements dans W&B
 
-Les commandes d’entraînement et d’évaluation de Quentin envoient les expériences
-dans le [projet d’équipe `rocket-landing-rl`](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl)
-sous le groupe `quentin`. Après `wandb login`, le mode par défaut `--wandb auto`
-utilise la connexion disponible. Sans identifiant, les runs restent en local pour
-une synchronisation ultérieure. Les évaluations publient les mesures et le rapport
-JSON. Le groupe, la phase et l’algorithme permettent de filtrer les expériences.
-`WANDB_ENTITY` permet de choisir une autre équipe.
+La [vue Quentin – Entraînements](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl?nw=f1b6u69zqpo)
+affiche les entraînements avec le tag `quentin-training`. Elle donne accès aux
+courbes et aux poids du relais de référence. Sur les nouveaux PPO du relais,
+les sondes de développement alimentent `eval/` au nombre réel de décisions.
+`rollout/` suit les épisodes vus par l’agent et `train/` les mises à jour du PPO.
+Les entrées historiques conservent leurs données d’origine.
+
+Après `wandb login`, les commandes d’entraînement utilisent par défaut
+`--wandb auto` et publient les checkpoints sélectionnés et les poids finaux
+comme artefacts `model`. Sans identifiant, les runs restent en local pour une
+synchronisation ultérieure. Les évaluations et profils indépendants restent
+locaux par défaut. `WANDB_ENTITY` permet de choisir une autre équipe.
 
 Utilise `--wandb offline` pour enregistrer localement ou `--wandb disabled` pour
 désactiver le suivi d’une commande. Pour envoyer un run enregistré hors ligne

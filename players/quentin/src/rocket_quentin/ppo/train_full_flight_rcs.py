@@ -20,7 +20,13 @@ from rocket_quentin.ppo.contract_v2_env import ContractV2TerminalEnv
 from rocket_quentin.ppo.settling_env import BASE_OBSERVATIONS
 from rocket_quentin.ppo.settling_policy import warm_start
 from rocket_quentin.ppo.terminal_experiment import flights, summarise, write_json
-from rocket_quentin.tracking import add_wandb_argument, configure_wandb
+from rocket_quentin.tracking import (
+    TRAINING_TAG,
+    add_wandb_argument,
+    configure_wandb,
+    evaluation_metrics,
+    log_training_checkpoint,
+)
 
 PROBE_SEEDS = range(5400, 5440)
 
@@ -127,8 +133,9 @@ class Probe(BaseCallback):
                 self.best = rank
                 self.model.save(self.out / "best_model.zip")
                 write_json(self.out / "best_development.json", self.history[-1])
+        eval_metrics = evaluation_metrics(metrics, "eval/")
         for tracker in self.trackers:
-            tracker.writer().write({f"development/{k}": v for k, v in metrics.items()}, {}, self.last)
+            tracker.writer().write(eval_metrics, {}, self.last)
         print(f"Développement à {self.last} décisions: {metrics['outcomes']}", flush=True)
 
 
@@ -186,7 +193,11 @@ def main():
     args.out.mkdir(parents=True)
     write_json(args.out / "config.json", config)
     info = RunInfo(
-        args.out.name, args.out.resolve(), config, "quentin", ["ppo", "phase2", "rcs", "full-flight"]
+        args.out.name,
+        args.out.resolve(),
+        config,
+        "quentin",
+        [TRAINING_TAG, "ppo", "phase2", "rcs", "full-flight"],
     )
     trackers = start_trackers(["wandb"], info, args.out.parent, wandb=configure_wandb(args.wandb))
     vector_env = None
@@ -225,6 +236,7 @@ def main():
             },
         )
         for tracker in trackers:
+            log_training_checkpoint(tracker.run, args.out / "best_model.zip", args.out / "final.zip")
             for filename in (
                 "config.json",
                 "development.json",

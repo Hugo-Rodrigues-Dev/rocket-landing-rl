@@ -9,14 +9,20 @@ from statistics import mean, median
 
 import numpy as np
 import torch
-import wandb
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import BaseCallback
 
+import wandb
 from rocket_quentin.common.env import ACTION_SIZES, OBSERVATION_SIZES
 from rocket_quentin.common.evaluation import CONTRACT_SEEDS
 from rocket_quentin.residual.phase0 import DEVELOPMENT_SEEDS, ResidualPhase0
-from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
+from rocket_quentin.tracking import (
+    TRAINING_TAG,
+    add_wandb_argument,
+    configure_wandb,
+    log_training_checkpoint,
+    track_evaluation,
+)
 
 ALGORITHMS = {"ppo": PPO, "sac": SAC}
 EVALUATION_SPLITS = {
@@ -136,7 +142,8 @@ def train(args) -> dict:
         with wandb.init(
             project="rocket-landing-rl",
             group="quentin",
-            tags=[f"phase{args.phase}", args.algo, "residual"],
+            job_type="training",
+            tags=[TRAINING_TAG, f"phase{args.phase}", args.algo, "residual"],
             name=f"residual-p{args.phase}-{args.algo}-direct{args.direct_share:g}-s{args.seed}",
             mode=configure_wandb(args.wandb),
             dir=str(args.out),
@@ -144,6 +151,7 @@ def train(args) -> dict:
         ) as run:
             model.learn(total_timesteps=args.steps, callback=Snapshots(args.out))
             model.save(args.out / "model.zip")
+            log_training_checkpoint(run, args.out / "model.zip")
             report = evaluate(
                 lambda obs: model.predict(obs, deterministic=True)[0],
                 DEVELOPMENT_SEEDS,
@@ -233,7 +241,7 @@ def main() -> None:
     replay.add_argument("--checkpoint-steps", type=int, nargs="+", help="pas des checkpoints à départager")
     replay.add_argument("--split", choices=EVALUATION_SPLITS, default="development")
     replay.add_argument("--out", type=Path)
-    add_wandb_argument(replay)
+    add_wandb_argument(replay, evaluation=True)
     for command in (training, replay):
         command.add_argument(
             "--direct-share", type=float, default=0.0, help="part de commande directe, de 0 à 1"

@@ -22,7 +22,14 @@ from rocket_quentin.ppo.settling_policy import SettlingEncoder, warm_start
 from rocket_quentin.ppo.terminal_env import TerminalEnv
 from rocket_quentin.ppo.terminal_experiment import EVALUATION_BATCH_SIZE, flights, load_bank, summarise
 from rocket_quentin.ppo.train_grouped import write_result
-from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
+from rocket_quentin.tracking import (
+    TRAINING_TAG,
+    add_wandb_argument,
+    configure_wandb,
+    evaluation_metrics,
+    log_training_checkpoint,
+    track_evaluation,
+)
 
 DEV_SEEDS = range(5100, 5120)
 HOLDOUT_SEEDS = range(5200, 5260)
@@ -198,10 +205,9 @@ class SelectCheckpoint(BaseCallback):
             write_result(record, self.out / "best_development.json")
         else:
             print(f"{self.num_timesteps} décisions | développement {metrics['outcomes']}", flush=True)
+        eval_metrics = evaluation_metrics(metrics, "eval/")
         for tracker in self.trackers:
-            tracker.run.log(
-                {"development/success_rate": metrics["success_rate"], "decisions": self.num_timesteps}
-            )
+            tracker.writer().write(eval_metrics, {}, self.num_timesteps)
 
 
 def monitored_env(
@@ -344,7 +350,7 @@ def train(args):
                 "physics": "suspended" if args.contract_v2_suspension else "reference",
             },
             group="quentin",
-            tags=[f"phase{args.phase}", "ppo", "grouped", "stabilisation"],
+            tags=[TRAINING_TAG, f"phase{args.phase}", "ppo", "grouped", "stabilisation"],
         ),
         args.out.parent,
         wandb=configure_wandb(args.wandb),
@@ -429,6 +435,7 @@ def train(args):
         report_path = args.out / "development.json"
         write_result(select.probes, report_path)
         for tracker in trackers:
+            log_training_checkpoint(tracker.run, args.out / "best_model.zip", args.out / "final.zip")
             tracker.artifact(report_path.resolve())
     finally:
         if vector_env is not None:
@@ -479,7 +486,7 @@ def main():
     testing.add_argument("--phase", type=int, choices=THRESHOLDS, required=True)
     testing.add_argument("--split", choices=("development", "holdout", "contract"), default="development")
     testing.add_argument("--out", type=Path)
-    add_wandb_argument(testing)
+    add_wandb_argument(testing, evaluation=True)
     testing.add_argument("--deck-frame", action="store_true", default=None)
     testing.add_argument("--no-rcs", action="store_true")
     args = parser.parse_args()

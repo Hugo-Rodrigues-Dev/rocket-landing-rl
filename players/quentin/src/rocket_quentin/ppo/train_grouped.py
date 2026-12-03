@@ -19,7 +19,13 @@ from rocket_mathis.env import RocketLandingEnv
 from rocket_mathis.train import CurriculumCallback, make_model
 from rocket_quentin.ppo.grouped_env import GroupedEnv
 from rocket_quentin.ppo.grouped_evaluation import evaluate
-from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
+from rocket_quentin.tracking import (
+    TRAINING_TAG,
+    add_wandb_argument,
+    configure_wandb,
+    log_training_checkpoint,
+    track_evaluation,
+)
 
 SCENES = {
     "quentin": GroupedEnv,
@@ -57,7 +63,7 @@ def train(args):
             "simulator_protocol": protocol,
         },
         group="quentin",
-        tags=["phase0", "ppo", "grouped", args.scene],
+        tags=[TRAINING_TAG, "phase0", "ppo", "grouped", args.scene],
     )
     trackers = start_trackers(["wandb"], info, args.out.parent, wandb=configure_wandb(args.wandb))
     train_env = None
@@ -104,13 +110,15 @@ def train(args):
         }
         write_result(result, args.out / "evaluation.json")
         metrics = {
-            f"{phase}/{key}": value
+            f"contract/{phase}/{key}": value
             for phase in ("phase0", "phase1")
             for key, value in result[phase].items()
             if key != "outcomes"
         }
         for tracker in trackers:
-            tracker.writer().write(metrics, {}, step=model.num_timesteps)
+            tracker.summary(metrics)
+            checkpoints = (selected, final_path) if selected != final_path else (final_path,)
+            log_training_checkpoint(tracker.run, *checkpoints)
             tracker.artifact(args.out / "evaluation.json")
     finally:
         if train_env is not None:
@@ -142,7 +150,7 @@ def main():
     testing.add_argument("model", type=Path)
     testing.add_argument("--scene", choices=SCENES, default="quentin")
     testing.add_argument("--out", type=Path)
-    add_wandb_argument(testing)
+    add_wandb_argument(testing, evaluation=True)
     args = parser.parse_args()
     torch.set_num_threads(1)
     if args.command == "train":

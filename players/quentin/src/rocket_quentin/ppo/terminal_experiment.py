@@ -407,7 +407,7 @@ def main():
     profiling.add_argument("--dwell-height", type=float)
     profiling.add_argument("--out", type=Path, required=True)
     profiling.add_argument("--contract-v2-suspension", action="store_true")
-    add_wandb_argument(profiling)
+    add_wandb_argument(profiling, evaluation=True)
     testing = commands.add_parser("evaluate")
     testing.add_argument("checkpoint", type=Path)
     testing.add_argument("--phase", type=int, choices=THRESHOLDS, default=3)
@@ -426,7 +426,7 @@ def main():
         help="Vols par lot (par défaut : 1 pour le contrat, 20 pour le lot indépendant).",
     )
     testing.add_argument("--out", type=Path, required=True)
-    add_wandb_argument(testing)
+    add_wandb_argument(testing, evaluation=True)
     args = parser.parse_args()
     if args.command == "profile":
         if not 1 <= args.jobs <= args.count:

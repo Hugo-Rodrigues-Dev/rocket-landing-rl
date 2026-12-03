@@ -4,18 +4,22 @@ import os
 from pathlib import Path
 
 import wandb
-
 from rocket_common.tracking import PROJECT, has_netrc_key, wandb_host, wandb_mode
 
 TEAM = "quentin-bouchot-cpe-lyon-formation-continue"
+TRAINING_TAG = "quentin-training"
 
 
-def add_wandb_argument(parser: argparse.ArgumentParser) -> None:
+def add_wandb_argument(parser: argparse.ArgumentParser, *, evaluation: bool = False) -> None:
     parser.add_argument(
         "--wandb",
         choices=("auto", "online", "offline", "disabled"),
-        default="auto",
-        help="suivi W&B, par défaut en ligne si authentifié",
+        default="disabled" if evaluation else "auto",
+        help=(
+            "suivi W&B désactivé par défaut pour les évaluations indépendantes"
+            if evaluation
+            else "suivi W&B, par défaut en ligne si authentifié"
+        ),
     )
 
 
@@ -32,6 +36,16 @@ def configure_wandb(requested: str) -> str:
         if wandb_host() == "api.forge.coreweave.com" and has_netrc_key("api.wandb.ai"):
             return "online"
     return mode
+
+
+def log_training_checkpoint(run, *paths: Path) -> None:
+    """Publie les fichiers nécessaires pour rejouer le modèle depuis son run."""
+    if run.disabled:
+        return
+    artifact = wandb.Artifact(f"quentin-checkpoint-{run.id}", type="model")
+    for path in paths:
+        artifact.add_file(str(path), name=path.name)
+    run.log_artifact(artifact)
 
 
 def evaluation_metrics(report: dict, prefix: str = "") -> dict[str, int | float]:

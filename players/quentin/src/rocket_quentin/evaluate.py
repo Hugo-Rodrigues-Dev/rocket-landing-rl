@@ -54,7 +54,7 @@ def main() -> None:
     parser.add_argument(
         "--altitude-only", action="store_true", help="fait varier seulement la hauteur de départ"
     )
-    add_wandb_argument(parser)
+    add_wandb_argument(parser, evaluation=True)
     args = parser.parse_args()
     if args.development_level is not None and not 0 <= args.development_level <= 1:
         parser.error("--development-level doit être compris entre 0 et 1.")

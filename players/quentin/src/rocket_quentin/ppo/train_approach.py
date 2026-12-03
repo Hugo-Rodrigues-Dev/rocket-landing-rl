@@ -7,14 +7,20 @@ from math import isfinite
 from pathlib import Path
 
 import torch
-import wandb
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
+import wandb
 from rocket_quentin.common.evaluation import COMPARISON_SEEDS, CONTRACT_SEEDS, evaluate_policy
 from rocket_quentin.ppo.approach_env import BAND_WIDTH, CONTROL_INTERVAL_S, GAMMA, ApproachEnv
-from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
+from rocket_quentin.tracking import (
+    TRAINING_TAG,
+    add_wandb_argument,
+    configure_wandb,
+    log_training_checkpoint,
+    track_evaluation,
+)
 
 SETTINGS = {
     "n_steps": 1024,
@@ -78,9 +84,9 @@ class ApproachCurriculum(BaseCallback):
         (self.out / "probes.json").write_text(dumps(self.probes, indent=2), encoding="utf-8")
         self.run.log(
             {
-                "ceiling": self.ceiling,
-                "poses": result["success_rate"],
-                "soft_contacts": result["soft_contacts"],
+                "curriculum/difficulty": self.ceiling,
+                "eval/success_rate": result["success_rate"],
+                "eval/soft_contacts": result["soft_contacts"],
             },
             step=self.num_timesteps,
         )
@@ -116,7 +122,8 @@ def train(args):
         with wandb.init(
             project="rocket-landing-rl",
             group="quentin",
-            tags=["phase0", "ppo", "direct", "cone"],
+            job_type="training",
+            tags=[TRAINING_TAG, "phase0", "ppo", "direct", "cone"],
             name=args.out.name,
             dir=str(args.out.resolve()),
             mode=configure_wandb(args.wandb),
@@ -125,6 +132,7 @@ def train(args):
             model = PPO("MlpPolicy", env, seed=args.seed, device="cpu", **settings)
             model.learn(args.steps, callback=ApproachCurriculum(args.out, run, args.probe_every))
             model.save(args.out / "final.zip")
+            log_training_checkpoint(run, args.out / "best.zip", args.out / "final.zip")
     finally:
         env.close()
 
@@ -144,7 +152,7 @@ def main():
     testing.add_argument("model", type=Path)
     testing.add_argument("--split", choices=("development", "official"), default="development")
     testing.add_argument("--out", type=Path)
-    add_wandb_argument(testing)
+    add_wandb_argument(testing, evaluation=True)
     args = parser.parse_args()
     torch.set_num_threads(1)
     if args.command == "train":

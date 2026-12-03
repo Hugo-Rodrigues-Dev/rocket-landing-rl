@@ -1,0 +1,53 @@
+% Mise en page et paquets. Moteur : XeLaTeX (tectonic) ; pdfLaTeX marche aussi (Overleaf : l'un ou l'autre).
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+\fi
+\usepackage[french]{babel}
+\usepackage{amsmath}                   % avant la police : sous XeLaTeX, libertinus charge unicode-math
+\ifPDFTeX\usepackage{amssymb}\fi       % sous XeLaTeX, unicode-math fournit déjà les symboles
+\usepackage{libertinus}                % texte et mathématiques assortis
+\usepackage[scale=0.88]{inconsolata}   % code et noms de fichiers
+\usepackage{microtype}
+\usepackage[a4paper, margin=2.3cm, headheight=14pt]{geometry}
+\usepackage{csquotes}
+
+% unités, nombres à la française (virgule décimale, espace des milliers)
+\usepackage[locale=FR, per-mode=symbol, group-minimum-digits=4]{siunitx}
+
+% tableaux, figures, légendes
+\usepackage{booktabs, tabularx, longtable, multirow, array}
+\usepackage{graphicx}
+\graphicspath{{figures/}{generated/}}
+\usepackage[font=small, labelfont=bf, format=plain]{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+\usepackage{qrcode}                    % lien vers les animations (GIF, vidéos)
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=4pt}
+
+% en-têtes
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Atterrissage autonome d'une fusée}}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% bibliographie (natbib + BibTeX : compile partout, tectonic compris)
+\usepackage[numbers, sort&compress]{natbib}
+
+% liens et références croisées (en dernier)
+\usepackage[hidelinks, pdfusetitle]{hyperref}
+\usepackage[french, nameinlink, noabbrev]{cleveref}
+
+% couleurs du document (celles de la démo : orangé de la flamme, vert et rouge pour l'issue d'un vol)
+\definecolor{accent}{HTML}{E8741E}
+\definecolor{bon}{HTML}{2E9E5B}
+\definecolor{mauvais}{HTML}{D23C32}
+\definecolor{gris}{HTML}{6B7280}

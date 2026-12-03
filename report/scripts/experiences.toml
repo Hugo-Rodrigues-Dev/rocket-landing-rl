@@ -1,0 +1,165 @@
+# Les campagnes d'expériences retenues pour le rapport (annexe A), et celles qu'on écarte, avec la raison.
+#
+# Une campagne pose une question et y répond. Ses runs sont désignés par un préfixe de nom (`prefixe` : la
+# configuration est ce qui suit, sans le « -s<graine> » final) ou par une liste de noms (`runs`). Seuls les runs
+# terminés qui ont un score au contrat sont comptés (les runs interrompus sont ignorés).
+#
+# Ajouter sa partie : des blocs [[campagne]] avec son `groupe` W&B (hugo, quentin, mathis). Garder seulement ce qui
+# apporte quelque chose : une question, une réponse. Le reste va dans [[ecartee]], avec son motif.
+
+projet = "quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl"
+
+# ----------------------------------------------------------------------------------------------- Mathis
+
+[[campagne]]
+nom = "phase2-debuts"
+groupe = "mathis"
+phase = 2
+runs = ["phase2-freinage-ppo-grouped-s0", "phase2-rcs-50kg-ppo-grouped-s0"]
+etiquettes = { "phase2-freinage-ppo-grouped" = "profil de freinage, sans RCS", "phase2-rcs-50kg-ppo-grouped" = "RCS, curriculum jugé sans bruit" }
+question = "PPO apprend-il la phase 2 (carburant limité, poussée d'au moins 60 %) tel quel ?"
+reponse = "Non : 49 %. Avec les RCS et un curriculum jugé sur des vols sans bruit, 82 % (évalué à 80 kg de carburant ; 55 % à 50 kg)."
+
+[[campagne]]
+nom = "phase2-carburant"
+groupe = "mathis"
+phase = 2
+prefixe = "phase2-carburant-"
+etiquettes = { "0" = "sans coût", "0.5" = "0,5 par kg", "1" = "1 par kg", "2" = "2 par kg" }
+question = "Quel poids donner au carburant brûlé dans la récompense ?"
+reponse = "1 par kg : sans coût, l'agent gaspille ; avec un coût fort, il n'ose plus allumer."
+
+[[campagne]]
+nom = "phase2-graines"
+groupe = "mathis"
+phase = 2
+prefixe = "phase2-graines-"
+etiquettes = { "carburant-1" = "1 par kg" }
+question = "Le meilleur poids tient-il sur plusieurs graines ?"
+reponse = "En partie : 84 % ± 9 % ; la graine à 96 % était favorable."
+
+[[campagne]]
+nom = "phase3-direct"
+groupe = "mathis"
+phase = 3
+runs = ["phase3-base-s0", "phase3-base-s1", "phase3-base-s2", "phase3-base-s3", "phase3-vagues-vagues-s0", "phase3-vagues-vagues-s1", "phase3-vagues-vagues-s2", "phase3-vagues-vagues-s3"]
+etiquettes = { "phase3-base" = "vagues du contrat d'emblée", "phase3-vagues-vagues" = "vagues croissantes (curriculum)" }
+question = "Peut-on entraîner directement avec les vagues ?"
+reponse = "Non : environ 17 %, même avec des vagues qui grandissent progressivement."
+
+[[campagne]]
+nom = "phase3-transfert"
+groupe = "mathis"
+phase = 3
+runs = ["phase3-transfert-depuis-phase2-s0", "phase3-transfert-depuis-phase2-s1", "phase3-transfert-depuis-phase2-s2", "phase3-transfert-depuis-phase2-s3", "phase3-transfert-critique-critique-echauffe-s0", "phase3-transfert-critique-critique-echauffe-s1", "phase3-transfert-critique-critique-echauffe-s2", "phase3-transfert-critique-critique-echauffe-s3"]
+etiquettes = { "phase3-transfert-depuis-phase2" = "repris du modèle de phase 2", "phase3-transfert-critique-critique-echauffe" = "idem, critique échauffé" }
+question = "Réentraîner le modèle de phase 2 avec les vagues l'améliore-t-il ?"
+reponse = "Non : il oublie (de 71 % à environ 40 %). Le modèle de phase 2 non réentraîné reste le meilleur."
+
+[[campagne]]
+nom = "phase3-jumpstart"
+groupe = "mathis"
+phase = 3
+runs = ["phase3-jumpstart-jumpstart-s0", "phase3-jumpstart-jumpstart-s1", "phase3-jumpstart-jumpstart-s2", "phase3-jumpstart-jumpstart-s3", "phase3-combine-contact-bruit-s0", "phase3-combine-contact-bruit-s1", "phase3-combine-contact-bruit-s2", "phase3-combine-contact-bruit-s3", "phase3-jambes-jumpstart-s0", "phase3-jambes-jumpstart-s1", "phase3-jambes-jumpstart-s2", "phase3-jambes-jumpstart-s3"]
+etiquettes = { "phase3-jumpstart-jumpstart" = "jump start (±3°, jambes rigides)", "phase3-combine-contact-bruit" = "+ récompense de contact, moins de bruit", "phase3-jambes-jumpstart" = "jump start (±2,1°, jambes amorties)" }
+question = "Un pilote automatique qui guide le début des vols (jump start) aide-t-il ?"
+reponse = "Trois fois mieux que l'entraînement direct, mais toujours sous le modèle de phase 2 non réentraîné."
+
+[[campagne]]
+nom = "jambes"
+groupe = "mathis"
+prefixe = "jambes-"
+etiquettes = { "phase2" = "phase 2 depuis zéro", "phase3-transfert" = "phase 3, repris du modèle de phase 2" }
+question = "Avec le pont à ±2,1° et des jambes amorties, que donnent la phase 2 et le transfert ?"
+reponse = "Phase 2 : 90 % ± 4 %. Le transfert n'améliore toujours rien : le meilleur modèle reste celui de départ."
+
+[[campagne]]
+nom = "concepts"
+groupe = "mathis"
+phase = 2
+prefixe = "concepts-"
+etiquettes = { "critique-separe" = "critique séparé", "reseau-large" = "réseau large", "retours-normalises" = "retours normalisés", "obs-freinage" = "observation du freinage", "hysteresis" = "moteur à hystérésis" }
+question = "Quel changement d'architecture ou d'apprentissage fait progresser PPO ?"
+reponse = "Le critique séparé, le réseau large et les retours normalisés (98 à 99,5 %) ; l'observation du freinage et l'hystérésis, rien."
+
+[[campagne]]
+nom = "combinee"
+groupe = "mathis"
+phase = 2
+prefixe = "combinee-"
+etiquettes = { "large-separe-normalise" = "les trois ensemble" }
+question = "Les trois gains s'additionnent-ils ?"
+reponse = "Non : 98 % ± 1 %, très régulier, mais pas mieux que chacun seul."
+
+[[campagne]]
+nom = "ablation-combinee"
+groupe = "mathis"
+phase = 2
+prefixe = "ablation-combinee-"
+etiquettes = { "separe-normalise" = "sans réseau large", "large-normalise" = "sans critique séparé", "large-separe" = "sans retours normalisés" }
+question = "Lequel des trois sert vraiment ?"
+reponse = "Le réseau large ne sert à rien (et ralentit de 40 à 55 %) ; deux options sur trois suffisent."
+
+[[campagne]]
+nom = "un-allumage"
+groupe = "mathis"
+phase = 2
+prefixe = "un-allumage-"
+etiquettes = { "contrainte" = "un seul allumage", "contrainte-bonus" = "+ bonus d'efficacité" }
+question = "L'agent peut-il se poser en un seul allumage, comme un Falcon 9 ?"
+reponse = "Oui : 86 % ± 10 %, 91 % ± 2 % avec les bonus d'efficacité ; plus rapide et plus économe que notre contrôleur."
+
+[[campagne]]
+nom = "vent"
+groupe = "mathis"
+prefixe = "vent-"
+etiquettes = { "calme" = "toucher doux (sans vent)", "calme-profil" = "+ guidage de suicide burn", "vent" = "entraîné dans le vent" }
+question = "Toucher plus doux, guidage de suicide burn, ou entraînement dans le vent ?"
+reponse = "Le toucher doux aide un peu ; le guidage de suicide burn s'effondre avec les vagues ; entraîné dans le vent, l'agent fait moins bien (72 %) que s'il apprend au calme."
+
+[[campagne]]
+nom = "observation"
+groupe = "mathis"
+phase = 2
+prefixe = "observation-"
+etiquettes = { "v2" = "observation v2", "v2-sde" = "v2 + gSDE", "v2-poussee" = "v2 + bruit réduit sur la poussée" }
+question = "Une observation repensée, et une autre exploration, font-elles mieux ?"
+reponse = "Non : 68 % pour la nouvelle observation, 37 % avec gSDE ; seul le bruit réduit sur la poussée aide (+11 points)."
+
+[[campagne]]
+nom = "finale"
+groupe = "mathis"
+prefixe = "finale-v1-"
+etiquettes = { "phase2" = "phase 2, 6 M de pas", "phase0" = "phase 0, 1,5 M de pas" }
+question = "Le modèle final : 6 M de pas, choisi sur 1 500 vols jamais vus."
+reponse = "Doubler l'entraînement ne change pas la moyenne ; la meilleure graine fait 98,7 % sur 1 500 vols jamais vus."
+
+[[campagne]]
+nom = "derniere"
+groupe = "mathis"
+phase = 2
+prefixe = "derniere-"
+etiquettes = { "v1-poussee" = "bruit réduit sur la poussée, 8 graines" }
+question = "Bruit réduit sur la poussée et 8 graines : un meilleur modèle ?"
+reponse = "Plus régulier (92 % ± 2 %), mais la meilleure graine (95,3 %) reste sous le modèle final."
+
+# Écartées : présentes dans W&B, mais elles n'apportent rien au rapport.
+[[ecartee]]
+motif = "essais de démarrage (quelques milliers de pas, pour vérifier que l'entraînement tourne)"
+prefixe = "essai-"
+
+[[ecartee]]
+motif = "versions abandonnées de l'environnement (étape 5), racontées dans la section 2"
+prefixe = "mathis-phase0-"
+
+[[ecartee]]
+motif = "essais courts de la campagne phase2-carburant"
+prefixe = "phase2-essai"
+
+[[ecartee]]
+motif = "même conclusion que phase3-transfert (le curriculum n'est pas la cause de l'oubli)"
+prefixe = "phase3-transfert-n1-"
+
+[[ecartee]]
+motif = "même conclusion que phase3-transfert (le jump start n'empêche pas l'oubli)"
+prefixe = "phase3-jumpstart-transfert-"

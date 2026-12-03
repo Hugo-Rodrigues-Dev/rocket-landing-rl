@@ -1,0 +1,102 @@
+% Généré par scripts/annexe.py : ne pas modifier à la main.
+\begingroup\small\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash\leftskip=1em}p{0.34\textwidth}rrrrrrr@{}}
+\toprule
+Configuration & Phase & Graines & Réussite & Précision & Allumages & Carburant & Durée \\
+ & & & {\color{gris}\%} & {\color{gris}m} & & {\color{gris}kg} & {\color{gris}min} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{phase2-debuts}} · PPO apprend-il la phase 2 (carburant limité, poussée d'au moins 60 \%) tel quel ?} \\*
+profil de freinage, sans RCS & 2 & 1 & 49 & 2,65 & — & 17,0 & 49 \\*
+RCS, curriculum jugé sans bruit & 2 & 1 & 82 & 2,05 & 9,0 & 35,4 & 65 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Non : 49 \%. Avec les RCS et un curriculum jugé sur des vols sans bruit, 82 \% (évalué à 80 kg de carburant ; 55 \% à 50 kg).}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{phase2-carburant}} · Quel poids donner au carburant brûlé dans la récompense ?} \\*
+sans coût & 2 & 1 & 81 & 1,87 & 8,9 & 10,0 & 44 \\*
+0,5 par kg & 2 & 1 & 86 & 1,99 & 9,6 & 8,8 & 45 \\*
+1 par kg & 2 & 1 & 96 & 1,93 & 14,2 & 3,8 & 44 \\*
+2 par kg & 2 & 1 & 82 & 2,43 & 6,7 & 12,4 & 45 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{1 par kg : sans coût, l'agent gaspille ; avec un coût fort, il n'ose plus allumer.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{phase2-graines}} · Le meilleur poids tient-il sur plusieurs graines ?} \\*
+1 par kg & 2 & 4 & 84 \(\pm\) 9 & 2,27 \(\pm\) 0,23 & 9,9 \(\pm\) 2,3 & 8,0 \(\pm\) 3,0 & 29 \(\pm\) 1 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{En partie : 84 \% ± 9 \% ; la graine à 96 \% était favorable.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{phase3-direct}} · Peut-on entraîner directement avec les vagues ?} \\*
+vagues du contrat d'emblée & 3 & 4 & 17 \(\pm\) 10 & 2,73 \(\pm\) 0,66 & 8,5 \(\pm\) 1,3 & 10,0 \(\pm\) 1,1 & 36 \(\pm\) 1 \\*
+vagues croissantes (curriculum) & 3 & 4 & 17 \(\pm\) 9 & 3,18 \(\pm\) 1,43 & 9,4 \(\pm\) 4,0 & 9,9 \(\pm\) 6,5 & 41 \(\pm\) 3 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Non : environ 17 \%, même avec des vagues qui grandissent progressivement.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{phase3-transfert}} · Réentraîner le modèle de phase 2 avec les vagues l'améliore-t-il ?} \\*
+repris du modèle de phase 2 & 3 & 4 & 42 \(\pm\) 14 & 2,48 \(\pm\) 0,31 & 14,2 \(\pm\) 1,9 & 3,9 \(\pm\) 2,0 & 38 \(\pm\) 3 \\*
+idem, critique échauffé & 3 & 4 & 71 \(\pm\) 0 & 1,64 \(\pm\) 0,00 & 13,8 \(\pm\) 0,0 & 4,3 \(\pm\) 0,0 & 31 \(\pm\) 1 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Non : il oublie (de 71 \% à environ 40 \%). Le modèle de phase 2 non réentraîné reste le meilleur.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{phase3-jumpstart}} · Un pilote automatique qui guide le début des vols (jump start) aide-t-il ?} \\*
+jump start (±3°, jambes rigides) & 3 & 4 & 51 \(\pm\) 9 & 2,43 \(\pm\) 0,34 & 12,2 \(\pm\) 2,2 & 6,8 \(\pm\) 2,6 & 44 \(\pm\) 1 \\*
++ récompense de contact, moins de bruit & 3 & 4 & 48 \(\pm\) 14 & 2,88 \(\pm\) 0,35 & 10,0 \(\pm\) 1,3 & 8,4 \(\pm\) 1,2 & 43 \(\pm\) 1 \\*
+jump start (±2,1°, jambes amorties) & 3 & 4 & 67 \(\pm\) 14 & 2,81 \(\pm\) 0,68 & 10,4 \(\pm\) 1,5 & 9,3 \(\pm\) 2,7 & 49 \(\pm\) 1 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Trois fois mieux que l'entraînement direct, mais toujours sous le modèle de phase 2 non réentraîné.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{jambes}} · Avec le pont à ±2,1° et des jambes amorties, que donnent la phase 2 et le transfert ?} \\*
+phase 2 depuis zéro & 2 & 4 & 90 \(\pm\) 4 & 2,11 \(\pm\) 0,18 & 7,4 \(\pm\) 2,0 & 11,6 \(\pm\) 1,8 & 35 \(\pm\) 4 \\*
+phase 3, repris du modèle de phase 2 & 3 & 4 & 91 \(\pm\) 0 & 1,86 \(\pm\) 0,31 & 14,0 \(\pm\) 0,0 & 4,1 \(\pm\) 0,2 & 38 \(\pm\) 5 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Phase 2 : 90 \% ± 4 \%. Le transfert n'améliore toujours rien : le meilleur modèle reste celui de départ.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{concepts}} · Quel changement d'architecture ou d'apprentissage fait progresser PPO ?} \\*
+critique séparé & 2 & 2 & 100 \(\pm\) 1 & 0,76 \(\pm\) 0,11 & 10,9 \(\pm\) 3,5 & 14,9 \(\pm\) 1,7 & 38 \(\pm\) 0 \\*
+moteur à hystérésis & 2 & 3 & 85 \(\pm\) 7 & 2,37 \(\pm\) 0,11 & 3,5 \(\pm\) 0,5 & 8,1 \(\pm\) 1,3 & 35 \(\pm\) 3 \\*
+observation du freinage & 2 & 3 & 90 \(\pm\) 4 & 2,07 \(\pm\) 0,43 & 10,0 \(\pm\) 1,5 & 8,8 \(\pm\) 2,5 & 37 \(\pm\) 2 \\*
+réseau large & 2 & 2 & 100 \(\pm\) 1 & 1,99 \(\pm\) 0,32 & 7,8 \(\pm\) 3,4 & 13,4 \(\pm\) 1,2 & 55 \(\pm\) 0 \\*
+retours normalisés & 2 & 2 & 98 \(\pm\) 1 & 1,24 \(\pm\) 0,30 & 9,9 \(\pm\) 0,6 & 15,7 \(\pm\) 0,3 & 36 \(\pm\) 4 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Le critique séparé, le réseau large et les retours normalisés (98 à 99,5 \%) ; l'observation du freinage et l'hystérésis, rien.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{combinee}} · Les trois gains s'additionnent-ils ?} \\*
+les trois ensemble & 2 & 4 & 98 \(\pm\) 1 & 1,56 \(\pm\) 0,40 & 26,0 \(\pm\) 6,3 & 11,9 \(\pm\) 3,0 & 60 \(\pm\) 0 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Non : 98 \% ± 1 \%, très régulier, mais pas mieux que chacun seul.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{ablation-combinee}} · Lequel des trois sert vraiment ?} \\*
+sans critique séparé & 2 & 4 & 97 \(\pm\) 2 & 1,31 \(\pm\) 0,14 & 16,4 \(\pm\) 1,1 & 14,6 \(\pm\) 0,9 & 53 \(\pm\) 5 \\*
+sans retours normalisés & 2 & 4 & 99 \(\pm\) 2 & 1,36 \(\pm\) 0,15 & 12,1 \(\pm\) 4,1 & 16,6 \(\pm\) 1,5 & 59 \(\pm\) 6 \\*
+sans réseau large & 2 & 4 & 98 \(\pm\) 1 & 1,35 \(\pm\) 0,36 & 16,5 \(\pm\) 3,1 & 14,0 \(\pm\) 1,3 & 38 \(\pm\) 1 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Le réseau large ne sert à rien (et ralentit de 40 à 55 \%) ; deux options sur trois suffisent.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{un-allumage}} · L'agent peut-il se poser en un seul allumage, comme un Falcon 9 ?} \\*
++ bonus d'efficacité & 2 & 4 & 91 \(\pm\) 2 & 1,67 \(\pm\) 0,28 & 1,0 \(\pm\) 0,0 & 17,2 \(\pm\) 0,8 & 39 \(\pm\) 3 \\*
+un seul allumage & 2 & 4 & 86 \(\pm\) 10 & 1,74 \(\pm\) 0,44 & 1,0 \(\pm\) 0,0 & 17,7 \(\pm\) 1,5 & 41 \(\pm\) 3 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Oui : 86 \% ± 10 \%, 91 \% ± 2 \% avec les bonus d'efficacité ; plus rapide et plus économe que notre contrôleur.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{vent}} · Toucher plus doux, guidage de suicide burn, ou entraînement dans le vent ?} \\*
++ guidage de suicide burn & 2 & 4 & 87 \(\pm\) 4 & 1,85 \(\pm\) 0,26 & 1,0 \(\pm\) 0,0 & 17,7 \(\pm\) 1,5 & 41 \(\pm\) 3 \\*
+toucher doux (sans vent) & 2 & 4 & 92 \(\pm\) 3 & 1,51 \(\pm\) 0,17 & 1,0 \(\pm\) 0,0 & 17,0 \(\pm\) 1,6 & 42 \(\pm\) 2 \\*
+entraîné dans le vent & 4 & 4 & 72 \(\pm\) 9 & 2,47 \(\pm\) 0,30 & 1,0 \(\pm\) 0,0 & 15,5 \(\pm\) 1,1 & 45 \(\pm\) 2 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Le toucher doux aide un peu ; le guidage de suicide burn s'effondre avec les vagues ; entraîné dans le vent, l'agent fait moins bien (72 \%) que s'il apprend au calme.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{observation}} · Une observation repensée, et une autre exploration, font-elles mieux ?} \\*
+v2 + bruit réduit sur la poussée & 2 & 4 & 79 \(\pm\) 6 & 2,11 \(\pm\) 0,31 & 1,0 \(\pm\) 0,0 & 14,9 \(\pm\) 0,8 & 42 \(\pm\) 1 \\*
+observation v2 & 2 & 4 & 68 \(\pm\) 7 & 2,40 \(\pm\) 0,20 & 1,0 \(\pm\) 0,0 & 15,8 \(\pm\) 1,0 & 43 \(\pm\) 1 \\*
+v2 + gSDE & 2 & 4 & 36 \(\pm\) 18 & 3,55 \(\pm\) 0,49 & 1,0 \(\pm\) 0,0 & 13,7 \(\pm\) 2,2 & 45 \(\pm\) 3 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Non : 68 \% pour la nouvelle observation, 37 \% avec gSDE ; seul le bruit réduit sur la poussée aide (+11 points).}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{finale}} · Le modèle final : 6 M de pas, choisi sur 1 500 vols jamais vus.} \\*
+phase 0, 1,5 M de pas & 0 & 2 & 100 \(\pm\) 0 & 0,26 \(\pm\) 0,03 & — & — & 20 \(\pm\) 0 \\*
+phase 2, 6 M de pas & 2 & 4 & 92 \(\pm\) 4 & 1,12 \(\pm\) 0,22 & 1,0 \(\pm\) 0,0 & 17,0 \(\pm\) 0,8 & 82 \(\pm\) 3 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Doubler l'entraînement ne change pas la moyenne ; la meilleure graine fait 98,7 \% sur 1 500 vols jamais vus.}} \\
+\addlinespace[6pt]
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\campagne{derniere}} · Bruit réduit sur la poussée et 8 graines : un meilleur modèle ?} \\*
+bruit réduit sur la poussée, 8 graines & 2 & 8 & 92 \(\pm\) 2 & 1,22 \(\pm\) 0,27 & 1,0 \(\pm\) 0,0 & 15,8 \(\pm\) 1,5 & 42 \(\pm\) 3 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Plus régulier (92 \% ± 2 \%), mais la meilleure graine (95,3 \%) reste sous le modèle final.}} \\
+\addlinespace[6pt]
+\end{longtable}
+\endgroup
+\paragraph{Campagnes écartées.}
+\begin{itemize}
+  \item essais de démarrage (quelques milliers de pas, pour vérifier que l'entraînement tourne) (12 runs)
+  \item versions abandonnées de l'environnement (étape 5), racontées dans la section 2 (4 runs)
+  \item essais courts de la campagne phase2-carburant (4 runs)
+  \item même conclusion que phase3-transfert (le curriculum n'est pas la cause de l'oubli) (4 runs)
+  \item même conclusion que phase3-transfert (le jump start n'empêche pas l'oubli) (4 runs)
+\end{itemize}

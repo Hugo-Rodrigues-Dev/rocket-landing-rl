@@ -1,0 +1,23 @@
+\section{Le MDP}
+\label{sec:mdp}
+
+\subsection{Observation}
+% Tableau des valeurs (27 en phase 2 : position, vitesse, axes, rotation, barge, pieds, écart au guidage, altitude
+% log, temps, carburant), repère de cap, mise à l'échelle.
+\afaire{tableau de l'observation.}
+
+\subsection{Actions}
+% 6 actions continues (poussée, tuyère ×2, RCS ×3) ; pourquoi continues alors que le sujet conseille discrètes.
+\afaire{actions et justification.}
+
+\subsection{Dynamique et aléa}
+% MuJoCo [todorov2012], 10 Hz ; aléa : départ, dérive de la barge (Ornstein-Uhlenbeck), vagues, vent.
+\afaire{transitions.}
+
+\subsection{Récompense}
+% r = γΦ(s') − Φ(s) − carburant + R_fin [ng1999] ; bonus si posée ; temps limite = échec [pardo2018].
+% Une seule formule, expliquée en mots.
+\afaire{récompense.}
+
+\subsection{Fins d'épisode}
+\afaire{posée, atterrissage dur, crash, à l'eau, hors zone, temps écoulé.}

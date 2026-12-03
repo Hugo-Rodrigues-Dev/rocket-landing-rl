@@ -1,0 +1,32 @@
+\section{Le problème et son cadrage}
+\label{sec:probleme}
+
+\subsection{La scène}
+% Fusée (10 m, 1 000 kg à vide, moteur orientable, RCS, 4 jambes amorties), barge (pont 15 × 15 m), mer.
+% Une figure : rendu de la démo (figures/scene.png).
+\afaire{description et rendu de la scène.}
+
+\subsection{Notre cadrage initial, et ce qui a changé}
+\label{sec:cadrage}
+% Tableau : décision → raison → effet mesuré. Exemples :
+%  - récompense : seulement à la fin → guidage par potentiel (l'agent apprenait à planer) ;
+%  - contrat v2 : RCS dès la phase 2, 50 kg de carburant ;
+%  - bascule du pont ramenée de ±3° à ±2,1° par axe (validé en groupe) ;
+%  - jambes amorties (basculements après contact) ;
+%  - un seul allumage (réalisme, Falcon 9).
+\afaire{tableau de l'évolution du cadrage.}
+
+\subsection{Les phases du contrat}
+% Tableau : phase, ce qui change, seuil de validation.
+\afaire{tableau des phases.}
+
+\subsection{Le protocole d'évaluation}
+\label{sec:protocole}
+% Contrat : 100 vols, graines 10 000 à 10 099, politique déterministe. Vols jamais vus : graines 30 000+.
+% Définir une fois pour toutes les métriques : réussite, précision (médiane), vitesse au contact, carburant restant,
+% allumages, durée du vol, stabilisation.
+\afaire{protocole et définition des métriques.}
+
+\subsection{L'environnement Gymnasium}
+% API respectée (check_env), configuration par phases (EnvConfig), déterminisme, vitesse, tests (158), démo 3D.
+\afaire{implémentation, configuration, tests.}

@@ -29,6 +29,17 @@ OFF_POLICY_STEPS = 1_000_000
 SEEDS4 = (0, 1, 2, 3)
 # Un seul allumage, bonus d'efficacité si posée, bonus de toucher doux (étapes 14 et 15)
 TOUCH = ("single_burn=true", "reward.w_quick=10", "reward.w_settle=10", "reward.w_touch=30")
+# Candidats de la finale (étape 16) : observation et exploration, dans la configuration de
+# « vent/calme ». v1 : l'ancienne observation, résultats de « vent/calme » ; v2 : la nouvelle seule ;
+# v2-sde : exploration gSDE (bruit lissé, models.SDE) ; v2-poussee : bruit réduit sur la seule poussée
+# (écart-type 0,2 au lieu de 0,6) : un allumage bruité au mauvais moment est irréversible.
+CANDIDATES = {
+    "v2": (),
+    "v2-sde": ("--sde",),
+    "v2-poussee": ("--throttle-log-std", "-1.6"),
+    "v1": (),
+}
+FINAL_STEPS = 6_000_000  # deux fois plus long : plusieurs graines progressaient encore à 3 M de pas
 
 SUITES: dict[str, list[Config]] = {
     # Le résultat principal, sur plusieurs graines : notre réseau contre celui de SB3.
@@ -273,12 +284,8 @@ SUITES: dict[str, list[Config]] = {
             ("vent", (), 4),
         )
     ],
-    # Étape 16 : l'observation v2 (env/observation/v2.py), dans la configuration de « vent/calme »
-    # (92 % ± 4 % avec l'observation v1), puis deux façons d'explorer avec elle :
-    # - v2 : la nouvelle observation seule ;
-    # - v2-sde : exploration gSDE (bruit lissé, models.SDE) ;
-    # - v2-poussee : bruit réduit sur la seule poussée (écart-type 0,2 au lieu de 0,6) : un allumage
-    #   bruité au mauvais moment est irréversible.
+    # Étape 16 : l'observation v2 dans la configuration de « vent/calme » (92 % ± 4 % avec la v1),
+    # et deux façons d'explorer avec elle (CANDIDATES).
     "observation": [
         Config(
             name,
@@ -289,11 +296,8 @@ SUITES: dict[str, list[Config]] = {
             SEEDS4,
             phase=2,
         )
-        for name, extra in (
-            ("v2", ()),
-            ("v2-sde", ("--sde",)),
-            ("v2-poussee", ("--throttle-log-std", "-1.6")),
-        )
+        for name, extra in CANDIDATES.items()
+        if name != "v1"
     ],
     "phase3-combine": [
         Config(
@@ -321,3 +325,29 @@ SUITES: dict[str, list[Config]] = {
     ],
 }
 SUITES["nuit"] = SUITES["principal"] + SUITES["ablations"] + SUITES["algos"]
+
+# Finales : le candidat choisi (selection.py config) entraîné 6 M de pas en phase 2 (un seul allumage,
+# rejoué ensuite en phases 3 et 4), plus un modèle de phase 0 (rejoué en phase 1) dans la même
+# observation. Le modèle final est choisi sur 500 vols jamais vus (selection.py model).
+for _name, _extra in CANDIDATES.items():
+    _obs = ("observation=v1",) if _name == "v1" else ()
+    SUITES[f"finale-{_name}"] = [
+        Config(
+            "phase2",
+            "ppo",
+            "grouped-separe",
+            FINAL_STEPS,
+            ("--normalize-reward", *_extra, "--set", *TOUCH, *_obs),
+            SEEDS4,
+            phase=2,
+        ),
+        Config(
+            "phase0",
+            "ppo",
+            "grouped-separe",
+            1_500_000,
+            ("--normalize-reward", *_extra, *(("--set", *_obs) if _obs else ())),
+            (0, 1),
+            phase=0,
+        ),
+    ]

@@ -798,8 +798,16 @@ body:not(.show-mode) .show-only {
   display: none;
 }
 
-.show-mode .scrub {
+/* démo et présentation : la lecture suit le déroulé, la barre ne se manipule pas */
+.show-mode .scrub,
+.present-mode .scrub {
   pointer-events: none;
+}
+
+/* changement de vol : l'issue précédente disparaît sans fondu */
+.banner.instant,
+.banner.instant * {
+  transition: none !important;
 }
 
 /* ---------------------------------------------------------------------------------------- chargement */
@@ -1006,6 +1014,11 @@ body:not(.show-mode) .show-only {
 .annotation-dot {
   fill: var(--accent);
   stroke: rgba(0, 0, 0, 0.4);
+}
+
+.annotation-text.left {
+  border-left: none;
+  border-right: 2px solid var(--accent);
 }
 
 .annotation-text {

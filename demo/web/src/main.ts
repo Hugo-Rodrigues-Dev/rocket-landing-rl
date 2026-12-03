@@ -142,13 +142,40 @@ async function main(): Promise<void> {
     local(0, 0, 0, anchors.body);
     local(0, 0, -5, anchors.bodyBottom);
     local(0, 0, geometry.baseOffset, anchors.base);
-    local(2.1, 0, -5.9, anchors.foot);
+    // le pied affiché le plus proche de la caméra (replié en vol : pas la position du pied déployé)
+    let nearest = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const d = boosterRig.footWorld(i, _c).distanceToSquared(cameras.camera.position);
+      if (d < nearest) {
+        nearest = d;
+        anchors.foot.copy(_c);
+      }
+    }
     local(0.55, 0, 4.2, anchors.rcs);
     boosterRig.exhaust.getWorldPosition(anchors.nozzle);
     toWorld(deckPoint(state.bargePosition, state.bargeQuaternion, geometry, _a), anchors.deck);
-    const edge = _b.set(-7.5, 0, geometry.deckTop).applyQuaternion(state.bargeQuaternion).add(state.bargePosition);
+    const edge = _b.set(-rig.barge.deck_half, 0, geometry.deckTop).applyQuaternion(state.bargeQuaternion).add(state.bargePosition);
     toWorld(edge, anchors.deckEdge);
     toWorld(_b.set(state.bargePosition.x - 16, state.bargePosition.y - 14, 0), anchors.sea);
+  };
+  /** Silhouette de ce que montre un arrêt (points monde) : la fusée, ou le pont de la barge. */
+  const outline = Array.from({ length: 6 }, () => new Vector3());
+  const outlineFor = (name: ShotName): Vector3[] => {
+    if (name === "barge") {
+      [-1, 1].forEach((sx, i) =>
+        [-1, 1].forEach((sy, j) =>
+          toWorld(
+            _b.set(sx * rig.barge.deck_half, sy * rig.barge.deck_half, geometry.deckTop).applyQuaternion(state.bargeQuaternion).add(state.bargePosition),
+            outline[2 * i + j],
+          ),
+        ),
+      );
+      return outline.slice(0, 4);
+    }
+    outline[0].copy(anchors.top);
+    outline[1].copy(anchors.base);
+    for (let i = 0; i < 4; i++) boosterRig.footWorld(i, outline[2 + i]);
+    return outline;
   };
   /** Cadrage d'un arrêt sur image : de côté, à hauteur de ce qu'on montre. */
   const shotFor = (name: ShotName) => {
@@ -177,8 +204,8 @@ async function main(): Promise<void> {
   let flight = storyFlights[0];
   let exploreEntry = entries[0]; // explorateur
   let stepIndex = 0; // présentation
-  let waiting: Stop | null = null; // présentation : arrêt sur image qui attend l'orateur
-  const released = new Set<Stop>(); // arrêts déjà quittés dans l'étape en cours
+  let pauseIndex = 0; // présentation : prochain arrêt sur image de l'étape
+  let waiting = false; // présentation : l'image attend l'orateur sur cet arrêt
   let sceneKey = ""; // présentation : ce que montre la scène (vol, fusée) ; s'il change, fondu depuis le noir
   let sceneFade = 0;
   let deployStart = 0;
@@ -237,8 +264,10 @@ async function main(): Promise<void> {
     stepIndex = Math.min(presentation.steps.length - 1, Math.max(0, index));
     const current = presentation.steps[stepIndex];
     segmentShown = null;
-    waiting = null;
-    released.clear();
+    pauseIndex = 0;
+    waiting = false;
+    sceneFade = 1; // chaque étape commence par un fondu depuis le noir
+    hud.showOutcome(false);
     playback.reset(0, presentation.duration(stepIndex));
     playback.playing = true;
     if (current.kind === "flight") {
@@ -283,17 +312,36 @@ async function main(): Promise<void> {
         picker.pick(exploreEntry);
       }
     },
-    onStep: (delta) => {
+    onStep: (action) => {
       if (mode !== "present") return;
-      if (delta > 0 && waiting) {
-        // l'orateur a fini avec cet arrêt : la caméra recule et le vol reprend
-        released.add(waiting);
-        waiting = null;
-        playback.playing = true;
-      } else startStep(stepIndex + delta);
+      if (action === "previous") startStep(stepIndex - 1);
+      else if (action === "replay") startStep(stepIndex);
+      else if (action === "skip") startStep(stepIndex + 1);
+      else advance();
     },
     onTrajectory: (on) => (trajectory.enabled = on),
   });
+
+  /** Présentation : un temps de plus (voir presentation.ts) ; jamais deux choses à la fois. */
+  function advance() {
+    const pauses = presentation.pauses(stepIndex);
+    const jump = (time: number, fade: boolean) => {
+      playback.seek(time);
+      playback.playing = true;
+      if (fade) sceneFade = 1;
+    };
+    const pause = pauses[pauseIndex];
+    if (waiting || (pause && playback.time >= pause.start)) {
+      // arrêt affiché (ou en train d'arriver) : les étiquettes s'effacent, la caméra recule, le vol reprend
+      waiting = false;
+      pauseIndex++;
+      jump(pause.resume, false);
+    } else if (pause) {
+      jump(pause.at, true); // vol en cours : droit au prochain arrêt (il attendra l'orateur)
+    } else if (presentation.steps[stepIndex].kind === "flight" && playback.time < presentation.resultTime(stepIndex) - 0.05) {
+      jump(presentation.resultTime(stepIndex), true); // vol en cours : droit au résultat
+    } else startStep(stepIndex + 1);
+  }
 
   // explorateur : ?mode=explorer&scenario=phase3&pilote=final&graine=10001 (chaque paramètre facultatif)
   const exploreParam = params.has("graine") || params.has("scenario") || params.has("pilote");
@@ -350,9 +398,10 @@ async function main(): Promise<void> {
         mode === "show" ? program.frame(playback.time) : presentation.frame(stepIndex, playback.time);
       stop = frame.stop;
       stopTime = stop ? frame.stopProgress * stop.hold : 0;
-      // présentation : rien n'avance tout seul ; un arrêt attend l'orateur, étiquettes affichées
-      if (mode === "present" && stop && !released.has(stop) && stopTime >= holdPoint(stop)) {
-        waiting = stop;
+      // présentation : un arrêt sur image attend l'orateur, caméra arrivée et étiquettes affichées
+      const pause = mode === "present" ? presentation.pauses(stepIndex)[pauseIndex] : undefined;
+      if (pause && !waiting && playback.time >= pause.at) {
+        waiting = true;
         playback.playing = false;
       }
       // présentation : nouveau plan (autre vol, fusée qui apparaît ou disparaît) → fondu depuis le noir
@@ -437,7 +486,7 @@ async function main(): Promise<void> {
       const opacity = shown * (1 - MathUtils.smoothstep(stopTime, h - 1.8, h - 1.3));
       annotations.show(stop.labels, stop.title, stop.line, opacity);
       document.body.classList.add("stop-mode");
-      annotations.update(cameras.camera, anchors);
+      annotations.update(cameras.camera, anchors, outlineFor(stop.shot));
     } else {
       annotations.show(null);
       document.body.classList.remove("stop-mode");
@@ -516,9 +565,6 @@ async function main(): Promise<void> {
     frame(dt, clockDt);
   });
 }
-
-/** Présentation : instant de l'arrêt où l'image attend l'orateur (caméra arrivée, étiquettes affichées). */
-const holdPoint = (stop: Stop) => (stop.at === 0 ? 1 : 2.2);
 
 const _v = new Vector3();
 const _a = new Vector3();

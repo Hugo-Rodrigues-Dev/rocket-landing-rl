@@ -21,8 +21,8 @@ export interface ControlsHandlers {
   onSound: (on: boolean) => void;
   onMusic: (on: boolean) => void;
   onMode: (mode: ViewMode) => void;
-  /** Présentation : étape suivante (+1) ou précédente (−1). */
-  onStep: (delta: number) => void;
+  /** Présentation : avancer d'un temps, reculer d'une étape, rejouer l'étape, ou passer à l'étape suivante. */
+  onStep: (action: PresentAction) => void;
   /** Explorateur : afficher la trajectoire du vol. */
   onTrajectory: (on: boolean) => void;
 }
@@ -42,17 +42,19 @@ export interface MissionEvent {
   kind?: "good" | "bad";
 }
 
-/** Présentation : touches qui avancent (+1) ou reculent (−1) d'une étape. */
-const PRESENT_KEYS: Record<string, number> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  PageDown: 1,
-  " ": 1,
-  Enter: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-  PageUp: -1,
-  r: 0, // rejouer l'étape
+export type PresentAction = "next" | "previous" | "replay" | "skip";
+
+/** Présentation : touches de l'orateur (et des télécommandes, qui envoient ← → ou Page précédente / suivante). */
+const PRESENT_KEYS: Record<string, PresentAction> = {
+  ArrowRight: "next",
+  ArrowDown: "next",
+  PageDown: "next",
+  " ": "next",
+  Enter: "next",
+  ArrowLeft: "previous",
+  ArrowUp: "previous",
+  PageUp: "previous",
+  r: "replay",
 };
 
 const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
@@ -166,7 +168,8 @@ export class Controls {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (this.mode === "present" && key in PRESENT_KEYS) {
         e.preventDefault();
-        handlers.onStep(PRESENT_KEYS[key]);
+        const action = PRESENT_KEYS[key];
+        handlers.onStep(action === "next" && e.shiftKey ? "skip" : action);
         return;
       }
       switch (key) {

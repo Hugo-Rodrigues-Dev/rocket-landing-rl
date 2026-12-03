@@ -32,14 +32,15 @@ Les modèles et les vols sont déjà dans `web/public/` :
 | Mode | Pour quoi | Comment |
 |---|---|---|
 | **Démo** (par défaut) | une vidéo, une projection | l'histoire sur la musique (la seule à en avoir), peu de texte, quelques arrêts sur image |
-| **Présentation** (`?mode=presentation&etape=N`) | la soutenance | 19 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec le schéma du réseau et SAC/TD3/TQC, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Rien n'avance seul : → espace Entrée Page suivante (télécommande) pour avancer ou quitter un arrêt, ← Page précédente pour reculer, R pour rejouer l'étape ; fondu depuis le noir à chaque changement de plan |
+| **Présentation** (`?mode=presentation&etape=N`) | la soutenance | 19 étapes en 6 sections numérotées (problème, MDP, phases, méthode avec le schéma du réseau et SAC/TD3/TQC, résultats, limites) : panneaux sur la scène 3D (tableaux, formules en MathML), vols avec arrêts sur image. Comme les animations d'une diapositive, chaque appui sur → espace Entrée Page suivante (télécommande) fait une seule chose : quitter l'arrêt affiché, sinon aller au prochain arrêt ou au résultat du vol, sinon passer à l'étape suivante. Maj + → passe directement à l'étape suivante, ← Page précédente revient à la précédente, R rejoue l'étape ; fondu depuis le noir à chaque saut |
 | **Explorateur** (`?mode=explorer&scenario=phase3&pilote=final&graine=10001`) | inspecter n'importe quel vol | scénario, pilote et départ au choix ; barre de lecture, vitesses, caméras, trajectoire (T) |
 
 Touche D : passe d'un mode au suivant. Tout le contenu est écrit une seule fois, dans `web/src/story/story.ts`.
 
 **Arrêts sur image** (démo et présentation) : le vol se fige, la caméra s'approche en douceur (fusée, jambes, barge),
 des étiquettes accrochées aux objets 3D expliquent (dimensions, actionneurs, critères de réussite, vagues), puis la
-caméra recule et le vol reprend. La télémétrie s'efface pendant l'arrêt. En présentation, l'arrêt attend l'orateur.
+caméra recule et le vol reprend. Les étiquettes se rangent en colonnes à l'extérieur de l'objet montré, dans l'ordre de leurs
+points : elles ne le couvrent pas et leurs traits ne se croisent pas (`web/src/ui/annotations.ts`). La télémétrie s'efface pendant l'arrêt. En présentation, l'arrêt attend l'orateur.
 
 **Le modèle final** est décrit à un seul endroit, `web/src/story/model.ts` (fichier, chiffres du contrat et de
 l'évaluation large, allumages) : pour en changer, modifier ce fichier et réexporter les vols 04, 06, 07, 08 et 09.

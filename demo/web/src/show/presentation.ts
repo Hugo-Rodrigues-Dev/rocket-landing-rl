@@ -1,16 +1,34 @@
 /**
- * Le mode présentation : la soutenance, en sections numérotées (story/story.ts, PRESENTATION). L'orateur avance
- * (→, espace, télécommande) et recule (←).
+ * Le mode présentation : la soutenance, en sections numérotées (story/story.ts, PRESENTATION).
  *
  * Une étape est un carton plein écran, un panneau (texte structuré à gauche, la scène 3D à droite) ou un vol. Un vol
  * se joue avec ses arrêts sur image jusqu'à quelques secondes après le contact, puis l'image reste sur la fin (orbite
  * lente) avec le verdict et, en fin de chapitre, le graphique, jusqu'à l'étape suivante.
+ *
+ * L'orateur avance d'un temps à chaque appui (→, espace, télécommande), comme les animations d'une diapositive :
+ * dans un vol, les temps sont ses arrêts sur image puis son résultat ; ensuite, l'étape suivante. Un appui ne fait
+ * donc jamais deux choses, et ne se perd jamais :
+ *   arrêt affiché            → le vol reprend
+ *   vol en cours             → va au prochain arrêt, ou directement au résultat
+ *   résultat affiché         → étape suivante
+ * ← revient à l'étape précédente, R rejoue l'étape, Maj + → passe à l'étape suivante sans attendre.
  */
 import type { Flight } from "../flight/flight";
 import { PRESENTATION, type Panel, type PresentStep } from "../story/story";
 import { holdAfter, leadOf, segmentFrame, storySegments, type Segment, type StoryFrame } from "./show";
 
 const BAR = 2; // s : rythme du découpage de caméra, sans musique
+const EXIT = 1.8; // s : fin d'un arrêt sur image (les étiquettes s'effacent, la caméra recule)
+
+/** Instant d'un arrêt où l'image attend l'orateur : caméra arrivée, étiquettes affichées (s depuis son début). */
+export const holdPoint = (stop: { at: number | "contact" }) => (stop.at === 0 ? 1 : 2.2);
+
+/** Un arrêt sur image dans une étape : son début, où l'image s'arrête, où elle reprend quand l'orateur avance. */
+export interface Pause {
+  start: number;
+  at: number;
+  resume: number;
+}
 
 export interface PresentFrame extends StoryFrame {
   panel: Panel | null;
@@ -35,6 +53,29 @@ export class Presentation {
   duration(index: number): number {
     const step = this.steps[index];
     return step.kind === "flight" ? this.segments[step.beat].end : 1;
+  }
+
+  /** Les arrêts sur image de l'étape `index`, dans l'ordre (aucun hors des vols). */
+  pauses(index: number): Pause[] {
+    const step = this.steps[index];
+    if (step.kind !== "flight") return [];
+    let shift = 0; // les arrêts précédents décalent les suivants (voir show.flightClock)
+    return this.segments[step.beat].stops.map(({ at, stop }) => {
+      const start = at + shift;
+      shift += stop.hold;
+      return { start, at: start + holdPoint(stop), resume: start + stop.hold - EXIT };
+    });
+  }
+
+  /** Instant où le résultat d'un vol est affiché (verdict, et graphique en fin de chapitre). */
+  resultTime(index: number): number {
+    const step = this.steps[index];
+    if (step.kind !== "flight") return 0;
+    const s = this.segments[step.beat];
+    const chart = s.lastOfChapter && !!s.chapter.chart;
+    const pauses = this.pauses(index);
+    const afterStops = pauses.length ? pauses[pauses.length - 1].resume + EXIT + 0.3 : 0;
+    return Math.min(s.end - 0.7, Math.max(s.contact + (chart ? 2.8 : 1.3), afterStops));
   }
 
   /** Le vol joué par l'étape `index`, ou le vol voisin dont la scène sert de fond. */

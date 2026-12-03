@@ -81,6 +81,12 @@ export class BoosterRig {
     this.legs.forEach((leg, i) => this.updateLeg(leg, state.legs[i], deploy));
   }
 
+  /** Position monde du pied `i` tel qu'il est affiché (replié en vol, déployé à l'approche). */
+  footWorld(i: number, out: Vector3): Vector3 {
+    const node = this.legs[i]?.foot3d?.node;
+    return node ? node.getWorldPosition(out) : this.root.getWorldPosition(out);
+  }
+
   /** Orientation actuelle de la tuyère, dans le repère de la fusée. */
   get gimbal(): Quaternion {
     return this.gimbalQuaternion;

@@ -126,9 +126,9 @@ const AGENT: Stop = {
   labels: [
     { at: "top", to: "bodyBottom", text: "10 m", side: "left" },
     { at: "rcs", text: "Propulseurs d'attitude", side: "right" },
-    { at: "body", text: "1 000 kg à vide + 50 kg de carburant", side: "right", dy: 30 },
-    { at: "nozzle", text: "Moteur : coupé, ou 60 à 100 % · tuyère ±10°", side: "right", dy: 30 },
-    { at: "foot", text: "4 jambes amorties", side: "left", dy: 20 },
+    { at: "body", text: "1 000 kg à vide + 50 kg de carburant", side: "right" },
+    { at: "nozzle", text: "Moteur : coupé, ou 60 à 100 % · tuyère ±10°", side: "right" },
+    { at: "foot", text: "4 jambes amorties", side: "left" },
   ],
 };
 
@@ -139,9 +139,9 @@ const SUCCESS: Stop = {
   title: "Réussir",
   line: "Sinon l'épisode est perdu",
   labels: [
-    { at: "foot", text: "4 pieds sur le pont", side: "left", dy: 30 },
-    { at: "base", text: "Moins de 2 m/s au contact", side: "right", dy: -60 },
-    { at: "base", text: "Puis immobile : < 0,2 m/s et < 0,1 rad/s", side: "right", dy: 10 },
+    { at: "foot", text: "4 pieds sur le pont", side: "left" },
+    { at: "base", text: "Moins de 2 m/s au contact", side: "right" },
+    { at: "base", text: "Puis immobile : < 0,2 m/s et < 0,1 rad/s", side: "right" },
   ],
 };
 
@@ -152,9 +152,9 @@ const WAVES: Stop = {
   title: "La barge bouge",
   line: "La fusée ne voit ni la houle à venir ni la trajectoire de la barge",
   labels: [
-    { at: "deck", text: "Pont : ±0,5 m en hauteur", side: "right", dy: -70 },
-    { at: "deck", text: "Dérive jusqu'à 3 m/s", side: "right", dy: 10 },
-    { at: "deckEdge", text: "Bascule jusqu'à ±2,1°", side: "left" },
+    { at: "deck", text: "Pont : ±0,5 m en hauteur" },
+    { at: "deck", text: "Dérive jusqu'à 3 m/s" },
+    { at: "deckEdge", text: "Bascule jusqu'à ±2,1°" },
   ],
 };
 

@@ -199,6 +199,11 @@ export class Hud {
     this.unlimitedFuel = first.fuel <= 0; // étapes sans carburant compté
     this.fuelStart = Math.max(1, first.fuel);
     this.altitudeStart = Math.max(20, first.altitude);
+    // nouveau vol : l'issue du précédent disparaît sur-le-champ (sinon elle s'efface avec le texte du nouveau)
+    this.banner.classList.add("instant");
+    this.banner.classList.remove("visible");
+    void this.banner.offsetWidth;
+    this.banner.classList.remove("instant");
     const v = verdict(flight.result);
     this.bannerTitle.textContent = v.title;
     this.bannerDetails.textContent = v.detail;

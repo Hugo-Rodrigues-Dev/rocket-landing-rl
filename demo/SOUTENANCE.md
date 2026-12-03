@@ -48,8 +48,8 @@ Proposition à ajuster entre nous : chacun parle d'un seul bloc, sans aller-reto
 
 - Une fusée de 10 m et d'une tonne, un moteur orientable, quatre jambes.
 - Elle part entre 80 et 120 m, jusqu'à 30 m de côté, déjà en train de tomber.
-- Réussir : quatre pieds sur le pont, moins de 2 m/s au contact, puis immobile.
-- Personne ne lui donne de trajectoire : elle apprend seule, en simulation (MuJoCo).
+- Réussir : quatre pieds sur le pont, moins de 2 m/s au contact, puis se stabiliser : vitesse relative < 0,2 m/s et rotation < 0,1 rad/s.
+- Personne ne lui donne de trajectoire : elle apprend en simulation, avec MuJoCo pour la physique et Gymnasium pour l'environnement RL.
 
 **3. Vol : commandes au hasard** (30 s, → ×3)
 
@@ -59,10 +59,11 @@ Proposition à ajuster entre nous : chacun parle d'un seul bloc, sans aller-reto
 
 **4. Le MDP** (50 s, → ×1)
 
-- Ce qu'elle voit : 27 mesures (position et vitesse par rapport au pont, orientation, rotation, pieds, carburant).
-- Ce qu'elle fait : 6 actions continues.
+- Pour le modèle présenté : 27 observations, dont 23 continues et 4 contacts binaires (0 ou 1).
+- Ses 6 actions sont continues : une poussée, deux orientations de tuyère et trois commandes des propulseurs d'attitude, à 10 Hz.
 - La récompense : un terme Φ qui la paie à chaque progrès vers une descente idéale, et à la fin +100 à +150 si
   elle se pose, −100 sinon. Payer seulement à la fin ne marchait pas : l'agent apprenait à planer.
+- Départs aléatoires ; MuJoCo calcule l'état suivant ; durée maximale de 30 s, avec 2 s supplémentaires après contact.
 
 ### Quentin : les phases et les approches (1 min 45)
 

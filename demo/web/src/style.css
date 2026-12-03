@@ -1420,3 +1420,384 @@ body:not(.story-mode) .mission-sub {
 .nn-head {
   fill: var(--hair);
 }
+
+/* ---------------------------------------------------------------------------------------- teaser (mode démo) */
+
+/*
+ * Pas de télémétrie, de chapitres ni de frise : l'image en format cinéma, et quelques mots. Chaque texte a son
+ * entrée (animation, rejouée à chaque nouveau texte) ; tous sortent par un fondu. Les entrées partent de l'état caché,
+ * l'état de repos est l'état visible : un texte qui sort garde sa forme pendant son fondu.
+ */
+.show-mode .cluster,
+.show-mode .mission,
+.show-mode .banner,
+.show-mode .caption,
+.show-mode .chart,
+.show-mode .card,
+.show-mode .panel,
+.show-mode .timeline,
+.show-mode .shade-top,
+.show-mode .shade-bottom {
+  display: none;
+}
+
+.teaser {
+  inset: 0;
+  pointer-events: none;
+  /* hauteur d'une bande noire : image en 2,39:1 */
+  --band: max(0px, calc((100vh - 100vw / 2.39) / 2));
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--band);
+  background: #000;
+}
+
+.letterbox.top {
+  top: 0;
+}
+
+.letterbox.bottom {
+  bottom: 0;
+}
+
+.teaser-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 60%, #fff, rgba(255, 236, 214, 0.85) 60%, rgba(255, 220, 190, 0.6));
+  opacity: 0;
+}
+
+.teaser-slot {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.teaser-slot.visible {
+  opacity: 1;
+}
+
+.teaser-text,
+.teaser-sub,
+.teaser-foot,
+.teaser-figure-value,
+.teaser-figure-label {
+  white-space: nowrap;
+}
+
+.teaser-text {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.teaser-sub,
+.teaser-foot,
+.teaser-figure-label {
+  font-family: var(--display);
+  text-transform: uppercase;
+}
+
+@keyframes teaser-punch {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+    filter: blur(12px);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes teaser-track {
+  from {
+    opacity: 0;
+    letter-spacing: 0.7em;
+    margin-right: -0.7em;
+    filter: blur(8px);
+  }
+}
+
+@keyframes teaser-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes teaser-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes teaser-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes teaser-draw {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+/* --- mot frappé sur la mesure (le chaos) : entrée en force, sortie sèche */
+.teaser-word {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition: none;
+}
+
+.teaser-word .teaser-text {
+  font-size: clamp(64px, 12vw, 190px);
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+  text-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.45),
+    0 0 80px rgba(0, 0, 0, 0.35);
+}
+
+.teaser-word.bad .teaser-text {
+  color: var(--bad);
+  text-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.45),
+    0 0 70px rgba(255, 82, 70, 0.45);
+}
+
+.teaser-word.visible .teaser-text {
+  animation: teaser-punch 0.8s var(--ease) both;
+}
+
+/* --- phrase sur le noir du break : les lettres se resserrent, la seconde ligne suit */
+.teaser-line {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  transition: opacity 0.9s ease;
+}
+
+.teaser-line .teaser-text {
+  font-size: clamp(28px, 3.6vw, 58px);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
+}
+
+.teaser-line .teaser-sub {
+  margin-top: 26px;
+  font-size: clamp(14px, 1.45vw, 22px);
+  letter-spacing: 0.34em;
+  margin-right: -0.34em;
+  color: var(--muted);
+}
+
+.teaser-line.visible .teaser-text {
+  animation: teaser-track 2.6s var(--ease) both;
+}
+
+.teaser-line.visible .teaser-sub {
+  animation: teaser-rise 1.4s 1.5s var(--ease) both;
+}
+
+/* --- titre de plan, en bas à gauche : le trait monte, le texte glisse depuis lui */
+.teaser-lower {
+  left: 6vw;
+  bottom: calc(var(--band) + 6vh);
+  padding: 2px 0 2px 20px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+
+.teaser-lower::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(255, 154, 60, 0.6);
+  transform-origin: bottom;
+}
+
+.teaser-lower .teaser-text {
+  font-size: clamp(26px, 2.8vw, 44px);
+  letter-spacing: 0.12em;
+}
+
+.teaser-lower .teaser-sub {
+  margin-top: 10px;
+  font-size: clamp(13px, 1.2vw, 18px);
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.teaser-lower.visible::before {
+  animation: teaser-grow-y 0.5s var(--ease) both;
+}
+
+.teaser-lower.visible .teaser-text {
+  animation: teaser-slide 0.8s 0.15s var(--ease) both;
+}
+
+.teaser-lower.visible .teaser-sub {
+  animation: teaser-slide 0.8s 0.35s var(--ease) both;
+}
+
+/* --- verdict du vol principal, sur le drop : il s'écrase à l'image, dans le ciel (la fusée posée reste dégagée) */
+.teaser-verdict {
+  left: 50%;
+  top: calc(var(--band) + 5vh);
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.teaser-verdict .teaser-text {
+  font-size: clamp(64px, 9vw, 150px);
+  letter-spacing: 0.28em;
+  margin-right: -0.28em;
+  color: var(--good);
+  text-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(70, 224, 138, 0.35);
+}
+
+.teaser-verdict .teaser-sub {
+  margin-top: 14px;
+  font-size: clamp(14px, 1.4vw, 21px);
+  letter-spacing: 0.2em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+
+.teaser-verdict.visible .teaser-text {
+  animation: teaser-punch 0.7s var(--ease) both;
+}
+
+.teaser-verdict.visible .teaser-sub {
+  animation: teaser-rise 0.9s 0.4s var(--ease) both;
+}
+
+/* --- le chiffre : sur la mer, sous la barge ; la valeur compte (ui/teaser.ts) */
+.teaser-numbers {
+  left: 50%;
+  bottom: calc(var(--band) + 4vh);
+  transform: translateX(-50%);
+  padding: 28px 90px 20px;
+  text-align: center;
+  background: radial-gradient(closest-side, rgba(4, 8, 14, 0.5), rgba(4, 8, 14, 0.22) 60%, transparent);
+  transition: opacity 0.8s ease;
+}
+
+.teaser-numbers .teaser-text {
+  font-size: clamp(13px, 1.3vw, 19px);
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.teaser-figure-value {
+  margin-top: 12px;
+  font-family: var(--digits);
+  font-size: clamp(76px, 9.5vw, 150px);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.45);
+}
+
+.teaser-figure-label {
+  margin-top: 10px;
+  font-size: clamp(13px, 1.3vw, 19px);
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  color: var(--accent);
+}
+
+.teaser-numbers.visible .teaser-text {
+  animation: teaser-rise 0.9s var(--ease) both;
+}
+
+.teaser-numbers.visible .teaser-figure {
+  animation: teaser-rise 0.9s 0.15s var(--ease) both;
+}
+
+.teaser-numbers.visible .teaser-figure-label {
+  animation: teaser-rise 0.9s 0.9s var(--ease) both;
+}
+
+/* --- titre final : les lettres se resserrent, le trait se dessine, puis le sous-titre et les noms */
+.teaser-title {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  transition: opacity 1.2s ease;
+}
+
+.teaser-title .teaser-text {
+  font-size: clamp(44px, 6.8vw, 116px);
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
+  text-shadow: 0 4px 40px rgba(0, 0, 0, 0.5);
+}
+
+.teaser-rule {
+  width: min(620px, 52vw);
+  height: 2px;
+  margin: 30px auto 24px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+
+.teaser-title .teaser-sub {
+  font-size: clamp(14px, 1.45vw, 22px);
+  letter-spacing: 0.34em;
+  margin-right: -0.34em;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.teaser-title .teaser-foot {
+  margin-top: 16px;
+  font-size: clamp(13px, 1.2vw, 18px);
+  letter-spacing: 0.46em;
+  margin-right: -0.46em;
+  color: var(--muted);
+}
+
+.teaser-title.visible .teaser-text {
+  animation: teaser-track 3s var(--ease) both;
+}
+
+.teaser-title.visible .teaser-rule {
+  animation: teaser-draw 1.4s 0.7s var(--ease) both;
+}
+
+.teaser-title.visible .teaser-sub {
+  animation: teaser-rise 1.2s 1.2s var(--ease) both;
+}
+
+.teaser-title.visible .teaser-foot {
+  animation: teaser-rise 1.2s 1.7s var(--ease) both;
+}

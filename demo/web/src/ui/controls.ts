@@ -27,10 +27,10 @@ export interface ControlsHandlers {
   onTrajectory: (on: boolean) => void;
 }
 
-/** « show » : la démo calée sur la musique ; « present » : l'orateur avance ; « explore » : chaque vol. */
+/** « show » : le teaser en musique ; « present » : l'orateur avance ; « explore » : chaque vol. */
 export type ViewMode = "show" | "present" | "explore";
 const MODES: { mode: ViewMode; label: string }[] = [
-  { mode: "show", label: "Démo" },
+  { mode: "show", label: "Teaser" },
   { mode: "present", label: "Présentation" },
   { mode: "explore", label: "Explorer" },
 ];
@@ -114,7 +114,7 @@ export class Controls {
     // petit sélecteur de mode, discret (D le fait aussi au clavier)
     const modes = el("div", "tool-group mode-switch", top);
     this.modeButtons = MODES.map(({ mode, label }) => {
-      const b = button(modes, label, "Démo sur la musique, présentation pas à pas, ou explorateur des vols (D)", "btn");
+      const b = button(modes, label, "Teaser en musique, présentation pas à pas, ou explorateur des vols (D)", "btn");
       b.onclick = () => {
         b.blur(); // sinon espace ou Entrée « recliquerait » le bouton au lieu d'avancer
         if (mode !== this.mode) this.setMode(mode);

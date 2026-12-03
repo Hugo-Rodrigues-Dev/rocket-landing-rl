@@ -1,15 +1,20 @@
 """Étend les entrées grouped et les commandes sans perdre la politique apprise."""
 
+import gymnasium as gym
+import numpy as np
 import torch
 from torch import nn
 
-from rocket_mathis.networks import GroupedEncoder
+from rocket_mathis.rl.networks import GroupedEncoder
 from rocket_quentin.ppo.settling_env import BASE_OBSERVATIONS
 
 
 class SettlingEncoder(GroupedEncoder):
     def __init__(self, observation_space, group_dim=64, features_dim=256):
-        super().__init__(observation_space, group_dim, features_dim)
+        # groupes de l'observation v1 de base (26 valeurs), puis les colonnes ajoutées vont au contexte
+        base = gym.spaces.Box(-np.inf, np.inf, (BASE_OBSERVATIONS,), np.float32)
+        super().__init__(base, group_dim, features_dim, layout="v1")
+        self._observation_space = observation_space
         extras = torch.arange(BASE_OBSERVATIONS, observation_space.shape[0])
         self.idx_contexte = torch.cat((self.idx_contexte, extras))
         self.encoders["contexte"][0] = nn.Linear(len(self.idx_contexte), group_dim)

@@ -7,14 +7,16 @@ import mujoco
 import numpy as np
 from gymnasium import spaces
 
-from rocket_mathis.config import EnvConfig
-from rocket_mathis.env import LOG_ALTITUDE_SCALE, OBS_SCALES
+from rocket_mathis.env import EnvConfig
+from rocket_mathis.env.observation import LAYOUTS
+from rocket_mathis.env.observation.v1 import LOG_ALTITUDE_SCALE
 from rocket_quentin.common.env import RocketLandingEnv
 
-BASE_OBSERVATIONS = len(OBS_SCALES)
+BASE_OBSERVATIONS = 26  # observation v1 des phases 0 et 1
+OBS_SCALES = LAYOUTS["v1"].scales(BASE_OBSERVATIONS)
 DECK_OBSERVATIONS = 15
 WIND_OBSERVATIONS = 2
-GAMMA = EnvConfig().gamma
+GAMMA = EnvConfig().reward.gamma
 MUJOCO_STATE = mujoco.mjtState.mjSTATE_INTEGRATION
 
 

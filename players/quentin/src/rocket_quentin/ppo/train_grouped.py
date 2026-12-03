@@ -14,9 +14,9 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from rocket_common.tracking import RunInfo, start_trackers
-from rocket_mathis.config import EnvConfig
-from rocket_mathis.env import RocketLandingEnv
-from rocket_mathis.train import CurriculumCallback, make_model
+from rocket_mathis.env import EnvConfig, RocketLandingEnv
+from rocket_mathis.rl.callbacks import CurriculumCallback
+from rocket_mathis.rl.models import make_model
 from rocket_quentin.ppo.grouped_env import GroupedEnv
 from rocket_quentin.ppo.grouped_evaluation import evaluate
 from rocket_quentin.tracking import add_wandb_argument, configure_wandb, track_evaluation
@@ -33,7 +33,7 @@ def score(model, scene):
     return {
         f"phase{phase}": evaluate(
             lambda obs: model.predict(obs, deterministic=True)[0],
-            EnvConfig(phase=phase),
+            EnvConfig(phase=phase, observation="v1"),
             env_factory=scene,
         )
         for phase in (0, 1)
@@ -42,7 +42,7 @@ def score(model, scene):
 
 def train(args):
     args.out.mkdir(parents=True)
-    config = EnvConfig(phase=0)
+    config = EnvConfig(phase=0, observation="v1")
     scene = SCENES[args.scene]
     protocol = "contract-v2" if args.scene == "quentin-v2-suspended" else "pre-contract-v2"
     info = RunInfo(
@@ -73,7 +73,7 @@ def train(args):
         eval_env = DummyVecEnv([make_env])
         eval_env.seed(args.seed + 1000)
 
-        model = make_model("ppo", train_env, config.gamma, args.seed, "grouped", 0.005, "cpu")
+        model = make_model("ppo", train_env, config.reward.gamma, args.seed, "grouped", 0.005, "cpu")
         model.set_logger(
             Logger(
                 folder=None,

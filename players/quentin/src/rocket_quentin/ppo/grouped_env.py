@@ -6,9 +6,8 @@ from typing import override
 import mujoco
 import numpy as np
 
-from rocket_mathis.config import EnvConfig
-from rocket_mathis.env import BASE_DEPTH, DECK_HALF, RocketLandingEnv
-from rocket_mathis.scene import DECK_TOP_Z, FEET
+from rocket_mathis.env import EnvConfig, RocketLandingEnv
+from rocket_mathis.sim.scene import BASE_DEPTH, DECK_HALF, DECK_TOP_Z, FEET
 from rocket_quentin.common.env import LEG_NAMES, SCENE_PATH
 from rocket_quentin.ppo.contract_v2_env import add_suspension
 

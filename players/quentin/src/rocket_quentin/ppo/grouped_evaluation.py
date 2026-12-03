@@ -4,7 +4,7 @@ from collections import Counter
 
 import numpy as np
 
-from rocket_mathis.evaluate import EVAL_SEEDS
+from rocket_mathis.evaluation.evaluate import EVAL_SEEDS
 
 
 def evaluate(policy, config, *, env_factory, seeds=EVAL_SEEDS):
@@ -25,7 +25,7 @@ def evaluate(policy, config, *, env_factory, seeds=EVAL_SEEDS):
             returns.append(total)
             if info["is_success"]:
                 distances.append(info["distance_to_center"])
-                late_poses += env.data.time > config.max_time + 1e-6
+                late_poses += env.data.time > config.end.max_time + 1e-6
             if "impact_speed" in info:
                 speeds.append(info["impact_speed"])
                 tilts.append(info["impact_tilt_deg"])

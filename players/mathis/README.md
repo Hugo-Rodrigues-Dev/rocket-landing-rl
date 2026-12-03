@@ -796,3 +796,16 @@ Les 80 vols de référence des modèles PPO restent identiques au bit près. 153
 - Phase 0 : les deux graines font 100 % sur 500 vols jamais vus en phases 0 et 1.
 
 Les règles de choix sont dans [`selection.py`](src/rocket_mathis/experiments/selection.py), testées, et écrites avant de voir les résultats : la configuration (meilleure moyenne ; à moins de 2 points, la plus régulière ; puis la plus simple), puis le modèle (meilleure réussite sur 500 vols jamais vus par phase). Le contrat ne sert qu'au score final.
+
+### Étape 17 : une dernière campagne, et le modèle final reste le même
+
+**Campagne `derniere`** : ce que les campagnes avaient retenu, ensemble. Observation v1, bruit réduit sur la poussée (écart-type 0,2), 3 M de pas, **8 graines**, sélection sur 500 vols jamais vus par phase.
+
+| | Contrat, phase 2 (8 graines) | Meilleure graine, 1 500 vols jamais vus (phases 2 / 3 / 4) | Contact | Stabilisation |
+|---|---|---|---|---|
+| `derniere` | 92 % ± 2 % (89 à 94 %) | 95,3 % (95,8 / 95,0 / 95,0 %) | −1,18 m/s | 0,52 s |
+| Finale (modèle final) | 92 % ± 4 % (86 à 95 %) | **98,7 %** (98,8 / 99,0 / 98,4 %) | −1,30 m/s | 0,38 s |
+
+- Le bruit réduit sur la poussée fait **apprendre plus vite** (les départs du contrat vers 0,8 M de pas au lieu de 1,3 M) et **plus régulièrement** (aucune graine sous 89 %), et touche plus doucement. Il ne relève pas le plafond : 92 % en moyenne, comme toutes les configurations à un seul allumage.
+- Aucune des 8 graines n'atteint la meilleure graine de la finale : **le modèle final reste [`ppo-final-phase2.zip`](models/ppo-final-phase2.zip)**, comme prévu par la règle fixée avant la campagne.
+- Ce qui limite encore : les chutes à l'eau à côté du pont (départs très décalés, rattrapage latéral au moteur seul), qui sont la majorité des échecs restants.

@@ -150,8 +150,8 @@ En mode démo, la position dans le morceau est l'heure du spectacle ; en mode ex
 sauts), se tait aux vitesses autres que ×1 et alterne les drops d'un vol à l'autre. L'image suit le morceau : bandes cinéma qui se referment pendant les deux mesures
 avant le drop, éclair et secousse au drop, puis pulsation discrète de l'image et du HUD sur les temps.
 
-Le navigateur n'autorise le son qu'après un geste : premier clic ou première touche. Boutons « Son » et « Musique »
-(touches S et M).
+Le navigateur n'autorise le son qu'après un geste : premier clic ou première touche. Touches S (son) et M (musique) ;
+bouton « Son » dans l'explorateur.
 
 ## Contrat entre les modèles 3D et le visualiseur
 
@@ -222,8 +222,9 @@ npm run build    # vérifie les types puis produit dist/, statique, servable dep
 
 - **Lecture** : espace (lecture / pause), R (recommencer), ← → (±2 s), H (masquer l'interface), S (son), M (musique,
   démo seulement), D (mode suivant). En présentation, → ← avancent et reculent d'une étape. En explorateur seulement :
-  − + (vitesse 0,25× à 4×), N / P (départ suivant / précédent), T (trajectoire), 1 2 3 (caméras poursuite, pont,
-  libre) ; « Enchaîner » passe au départ suivant à la fin.
+  − + (vitesse 0,5× à 4×), N / P (départ suivant / précédent), T (trajectoire), 1 2 3 (caméras poursuite, pont,
+  libre) ; le départ suivant se lance à la fin du vol. Démo et présentation n'affichent aucune commande : tout se
+  fait au clavier (ou à la télécommande).
 - **Lien vers un moment** : démo `?t=48&pause` (heure du spectacle) ; présentation `?mode=presentation&etape=7` ;
   explorateur `?mode=explorer&scenario=phase3&pilote=final&graine=10001&t=11.5&camera=pont&pause` (scénarios :
   `phase0` à `phase3`, `bonus2`, `bonus3` ; pilotes : `final`, `etape2`, `etape1`, `hasard` ; caméras : `poursuite`,
@@ -267,4 +268,4 @@ npm run build    # vérifie les types puis produit dist/, statique, servable dep
 | `scene/` | rendu (HDR, MSAA, halo), ciel, mer et soleil, chargement des modèles, projecteurs de la barge, caméras |
 | `effects/` | flamme, fumée, RCS (particules instanciées) |
 | `audio/` | son synthétisé (moteur, RCS, contact, ambiance, spatialisation) et musique calée sur le vol |
-| `ui/` | HUD façon retransmission d'atterrissage (jauges en arc, horloge T+, frise de mission cliquable avec les événements du vol, issue), commandes et raccourcis |
+| `ui/` | HUD (jauges en arc, temps du vol, frise cliquable avec les événements du vol, issue), commandes de l'explorateur et raccourcis |

@@ -230,7 +230,8 @@ export interface Panel {
   section: number;
   title: string;
   lead?: string;
-  table?: { head: string[]; rows: string[][] };
+  /** `numeric` : colonnes de chiffres, jamais coupées. */
+  table?: { head: string[]; rows: string[][]; numeric?: boolean };
   /** Formules (MathML, voir math.ts), chacune avec une légende facultative. */
   formulas?: { math: string; note?: string }[];
   bullets?: string[];
@@ -337,12 +338,12 @@ export const PRESENTATION: PresentStep[] = [
       table: {
         head: ["Réglage", "Valeur", "Ce que ça change"],
         rows: [
-          ["Horizon γ", "0,998", "l'agent tient compte de ~50 s de futur : dès le départ, il « voit » l'atterrissage"],
-          ["Pas de mise à jour ε", "0,2", "chaque mise à jour reste petite : l'apprentissage ne s'effondre pas"],
-          ["Données par mise à jour", "8 × 1 024", "8 simulations en parallèle, soit ~8 000 décisions avant de corriger"],
-          ["Curriculum", "2 m → 120 m", "on commence par des départs bas ; on monte quand 80 % des vols réussissent"],
-          ["Critique séparé", "2 réseaux", "celui qui décide et celui qui juge n'apprennent plus l'un contre l'autre"],
-          ["Un seul allumage", "imposé", "allumé, le moteur ne coupe plus : l'agent doit choisir le bon moment, comme un Falcon 9"],
+          ["Horizon γ", "0,998", "~50 s de futur : dès le départ, l'atterrissage compte"],
+          ["Écrêtage ε", "0,2", "des mises à jour petites, un apprentissage stable"],
+          ["Lot de données", "8 × 1 024", "8 simulations en parallèle"],
+          ["Curriculum", "2 → 120 m", "départs bas d'abord, plus haut à 80 % de réussite"],
+          ["Critique séparé", "2 réseaux", "l'acteur et le critique n'apprennent plus l'un contre l'autre"],
+          ["Un seul allumage", "imposé", "le moteur ne coupe plus : choisir le bon moment"],
         ],
       },
     },
@@ -397,15 +398,16 @@ export const PRESENTATION: PresentStep[] = [
       section: 4,
       title: "Notre modèle final",
       table: {
+        numeric: true,
         head: ["", "Phase 2", "Phase 3", "Phase 4"],
         rows: [
-          [`Réussite sur ${MODEL.wide.flights} vols jamais vus`, MODEL.wide.phase2, MODEL.wide.phase3, MODEL.wide.phase4],
-          ["Réussite au contrat (100 vols)", MODEL.contract.phase2, MODEL.contract.phase3, MODEL.contract.phase4],
-          ["Distance au centre (médiane)", MODEL.contract.precision2, MODEL.contract.precision3, MODEL.contract.precision4],
-          ["Contrôleur écrit à la main, à titre de comparaison", "100 % · 2,65 m", "100 % · 2,19 m", "97 %"],
+          [`${MODEL.wide.flights} vols jamais vus`, MODEL.wide.phase2, MODEL.wide.phase3, MODEL.wide.phase4],
+          ["Contrat (100 vols)", MODEL.contract.phase2, MODEL.contract.phase3, MODEL.contract.phase4],
+          ["Distance au centre", MODEL.contract.precision2, MODEL.contract.precision3, MODEL.contract.precision4],
+          ["Contrôleur à la main", "100 % · 2,65 m", "100 % · 2,19 m", "97 %"],
         ],
       },
-      foot: `Un seul allumage, comme le contrôleur : presque aussi fiable, 2 à 3 fois plus précis, plus rapide (${MODEL.versusController.flight}) et plus économe (${MODEL.versusController.fuel} de carburant restant).`,
+      foot: `Un seul allumage, comme le contrôleur : 2 à 3 fois plus précis, plus rapide (${MODEL.versusController.flight}), plus économe (${MODEL.versusController.fuel} restants).`,
     },
   },
 

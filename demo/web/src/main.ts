@@ -229,7 +229,6 @@ async function main(): Promise<void> {
       0,
       program.duration,
     );
-    controls.setStatus("Démo");
     endedFor = 0;
   };
 
@@ -281,7 +280,6 @@ async function main(): Promise<void> {
       } else {
         document.body.classList.remove("intro-mode");
         cameras.setMode("chase");
-        controls.setStatus("Rejeu");
         picker.pick(exploreEntry);
       }
     },
@@ -296,7 +294,6 @@ async function main(): Promise<void> {
     },
     onTrajectory: (on) => (trajectory.enabled = on),
   });
-  controls.setMusicAvailable(music !== null);
 
   // explorateur : ?mode=explorer&scenario=phase3&pilote=final&graine=10001 (chaque paramètre facultatif)
   const exploreParam = params.has("graine") || params.has("scenario") || params.has("pilote");

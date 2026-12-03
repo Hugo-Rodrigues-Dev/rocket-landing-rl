@@ -1,14 +1,13 @@
 /**
- * Le tableau de bord, dans l'esprit des retransmissions d'atterrissage : texte blanc sur un dégradé sombre, filets
- * fins, chiffres condensés, jauges en arc. Aucun logo ni marque.
+ * Le tableau de bord : texte blanc sur un dégradé sombre, jauges en arc, le strict nécessaire pour suivre le vol.
  *
- *   haut gauche   mission, vol, sélecteur
- *   bas gauche    ÉTAGE 1 : jauges vitesse et altitude, vitesses verticale et horizontale
- *   bas droite    MOTEUR : jauges poussée et carburant, tuyère, RCS, allumages
+ *   haut gauche   chapitre et pilote (démo, présentation) ; listes de choix (explorateur)
+ *   bas gauche    vitesse et altitude, vitesses verticale et horizontale
+ *   bas droite    poussée et carburant, allumages
  *   centre        issue du vol, à la fin ; cartons de la démo et de la présentation
  *   gauche        panneau de la présentation              droite   graphique d'évolution du chapitre
  *   haut          sections de la présentation
- * L'horloge T+ et la frise de mission sont dans la barre de lecture (controls.ts).
+ * Le temps du vol et la frise sont dans la barre de lecture (controls.ts).
  */
 import { FlightState, type Flight, type Outcome } from "../flight/flight";
 import type { Segment } from "../show/show";
@@ -23,7 +22,6 @@ const OUTCOMES: Record<Outcome, { label: string; good: boolean }> = {
   out_of_bounds: { label: "PERDUE", good: false },
   timeout: { label: "TEMPS ÉCOULÉ", good: false },
 };
-const KICKER = "RL-01 · Atterrissage autonome";
 
 const f1 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const f0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
@@ -105,8 +103,6 @@ export class Hud {
   private readonly vh: HTMLElement;
   private readonly throttle: ArcGauge;
   private readonly fuel: ArcGauge;
-  private readonly gimbalDot: HTMLElement;
-  private readonly rcsBars: HTMLElement[];
   private readonly ignitions: HTMLElement;
   private readonly kicker: HTMLElement;
   private readonly card: HTMLElement;
@@ -115,7 +111,6 @@ export class Hud {
   private readonly cardNumbers: HTMLElement;
   private shownCard: Slide | null = null;
   private readonly caption: HTMLElement;
-  private readonly captionTitle: HTMLElement;
   private readonly captionLine: HTMLElement;
   private shownChapter: Chapter | null = null;
   private readonly panel: HTMLElement;
@@ -131,7 +126,6 @@ export class Hud {
   private unlimitedFuel = false;
   private flight: Flight | null = null;
   private fuelStart = 50;
-  private lit = false;
   private altitudeStart = 120;
 
   constructor(root: HTMLElement) {
@@ -139,41 +133,24 @@ export class Hud {
     el("div", "shade-bottom", root);
 
     const mission = (this.mission = el("section", "mission", root));
-    this.kicker = el("div", "kicker", mission, KICKER);
+    this.kicker = el("div", "kicker", mission);
     this.title = el("h1", "mission-title", mission, "Chargement…");
     this.subtitle = el("div", "mission-sub", mission);
 
     const stage = el("section", "cluster stage", root);
-    el("div", "cluster-title", stage, "Étage 1");
     const stageGauges = el("div", "gauges", stage);
     this.speed = new ArcGauge(stageGauges, "Vitesse", "m/s");
     this.altitude = new ArcGauge(stageGauges, "Altitude", "m");
     const stageLines = el("div", "tm-lines", stage);
-    this.vz = line(stageLines, "V. verticale", "m/s");
-    this.vh = line(stageLines, "V. horizontale", "m/s");
+    this.vz = line(stageLines, "Verticale", "m/s");
+    this.vh = line(stageLines, "Horizontale", "m/s");
 
     const engine = el("section", "cluster engine", root);
-    el("div", "cluster-title", engine, "Moteur");
     const engineGauges = el("div", "gauges", engine);
     this.throttle = new ArcGauge(engineGauges, "Poussée", "%");
     this.fuel = new ArcGauge(engineGauges, "Carburant", "kg");
-    const actuators = el("div", "actuators", engine);
-    const gimbal = el("div", "gimbal", actuators);
-    const reticle = el("div", "reticle", gimbal);
-    this.gimbalDot = el("div", "reticle-dot", reticle);
-    el("div", "mini-label", gimbal, "Tuyère");
-    const rcs = el("div", "rcs", actuators);
-    const bars = el("div", "rcs-bars", rcs);
-    this.rcsBars = ["x", "y", "z"].map((axis) => {
-      const bar = el("div", "rcs-bar", bars);
-      const fill = el("div", "rcs-fill", bar);
-      el("span", "rcs-axis", bar, axis);
-      return fill;
-    });
-    el("div", "mini-label", rcs, "RCS");
-    const count = el("div", "ignitions", actuators);
-    this.ignitions = el("div", "ignitions-value", count, "00");
-    el("div", "mini-label", count, "Allumages");
+    const engineLines = el("div", "tm-lines", engine);
+    this.ignitions = line(engineLines, "Allumages", "");
 
     this.card = el("section", "card", root);
     el("div", "banner-rule", this.card);
@@ -183,7 +160,6 @@ export class Hud {
     el("div", "banner-rule", this.card);
 
     this.caption = el("section", "caption", root);
-    this.captionTitle = el("div", "caption-title", this.caption);
     this.captionLine = el("div", "caption-line", this.caption);
 
     this.panel = el("section", "panel", root);
@@ -201,10 +177,10 @@ export class Hud {
 
   /** Explorateur : un vol, désigné par son scénario, son pilote et sa graine. */
   setFlight(flight: Flight, scenario: string, pilot: string): void {
-    this.load(flight);
-    this.kicker.textContent = `${KICKER} · ${scenario}`;
+    this.load(flight); // scénario, pilote et départ sont dans les listes de choix
+    this.kicker.textContent = scenario;
     this.title.textContent = pilot;
-    this.subtitle.textContent = `Graine ${flight.seed} · ${flight.policy}`;
+    this.subtitle.textContent = "";
     this.bannerWhy.textContent = "";
   }
 
@@ -249,11 +225,10 @@ export class Hud {
     this.card.classList.toggle("visible", card !== null);
   }
 
-  /** Grand titre du chapitre, en bas à gauche, au début de son premier vol. */
+  /** Résumé du chapitre, en bas à gauche, au début de son premier vol (le titre est déjà en haut à gauche). */
   showChapterTitle(chapter: Chapter | null): void {
     if (chapter) {
       this.shownChapter = chapter;
-      setText(this.captionTitle, `${chapter.kicker} · ${chapter.title}`);
       setText(this.captionLine, chapter.summary);
     }
     this.caption.classList.toggle("visible", chapter !== null && chapter === this.shownChapter);
@@ -269,7 +244,7 @@ export class Hud {
       ];
       if (panel.lead) parts.push(el("p", "panel-lead", undefined, panel.lead));
       if (panel.table) {
-        const table = el("table", "panel-table");
+        const table = el("table", `panel-table${panel.table.numeric ? " numeric" : ""}`);
         const head = el("tr", "", el("thead", "", table));
         for (const h of panel.table.head) el("th", "", head, h);
         const body = el("tbody", "", table);
@@ -349,12 +324,7 @@ export class Hud {
     if (this.unlimitedFuel) this.fuel.set(1, "∞");
     else this.fuel.set(state.fuel / this.fuelStart, f1.format(state.fuel));
 
-    // tuyère : rotation autour de x (gimbal_x) et de y (gimbal_y), ±10° ; transformations seulement (pas de mise en page)
-    this.gimbalDot.style.transform = `translate(${state.gimbal[1] * 18}px, ${state.gimbal[0] * 18}px)`;
-    if (lit !== this.lit) this.gimbalDot.classList.toggle("lit", (this.lit = lit));
-    for (let i = 0; i < 3; i++) this.rcsBars[i].style.transform = `scaleY(${state.rcs[i]})`;
-    const n = this.flight ? this.flight.ignitionsUntil(state.t) : 0;
-    setText(this.ignitions, String(n).padStart(2, "0"));
+    setText(this.ignitions, String(this.flight ? this.flight.ignitionsUntil(state.t) : 0));
   }
 }
 

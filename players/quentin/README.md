@@ -41,11 +41,11 @@ foreach ($phase in 0..4) {
 ## Suivi des entraînements dans W&B
 
 La [vue Quentin – Entraînements](https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl?nw=f1b6u69zqpo)
-affiche les entraînements avec le tag `quentin-training`. Elle donne accès aux
-courbes et aux poids du relais de référence. Sur les nouveaux PPO du relais,
+affiche les entraînements avec le tag `quentin-training` et leurs courbes de
+curriculum, de développement et d’optimisation. Sur les nouveaux PPO du relais,
 les sondes de développement alimentent `eval/` au nombre réel de décisions.
 `rollout/` suit les épisodes vus par l’agent et `train/` les mises à jour du PPO.
-Les entrées historiques conservent leurs données d’origine.
+Les journaux historiques récupérés sont dans l’onglet Files du run d’origine.
 
 Après `wandb login`, les commandes d’entraînement utilisent par défaut
 `--wandb auto` et publient les checkpoints sélectionnés et les poids finaux

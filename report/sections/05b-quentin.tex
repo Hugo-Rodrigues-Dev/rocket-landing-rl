@@ -1,21 +1,224 @@
-\subsection{Quentin : relais de deux agents et SAC résiduel}
+\subsection{Quentin — Du curriculum SAC au relais de deux agents PPO}
 \label{sec:exp-quentin}
 \auteur{Quentin}
 
 \subsubsection{Approche et hypothèse}
-\afaire{}
+
+J’ai d’abord entraîné un agent \algo{sac} en commande directe sur
+barge fixe. L’idée était de lui apprendre à stabiliser la fusée près du
+pont, puis d’élargir progressivement les conditions de départ. Le
+curriculum a permis quelques progrès près du pont, mais l’agent ne les a
+pas transférés de façon fiable à des départs plus difficiles.
+
+J’ai ensuite testé l’apprentissage résiduel. Un pilote
+mathématique assurait la commande de base et le réseau apprenait une
+correction par renforcement. Cette démarche m’a permis de mesurer ce
+que l’agent ajoutait à un pilote déjà performant. J’ai choisi de
+ne pas la poursuivre, car je voulais que l’agent apprenne à piloter
+l’ensemble du vol et que sa performance soit attribuable à ses propres
+commandes.
+
+Pour revenir à une commande entièrement apprise, j’ai repris le
+\textbf{protocole PPO grouped de Mathis}, associé au modèle historique
+\href{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/commit/1782e8f}{\texttt{ppo-grouped-phase0.zip}}.
+Ce modèle avait été entraîné sur barge fixe et obtenait 100 poses sur
+100 en phase 0 et 99 sur 100 en phase 1 dans le protocole de l’époque.
+J’ai réentraîné ce PPO sur ma scène. Les premiers vols m’ont
+ensuite conduits à distinguer deux tâches : rejoindre le pont, puis
+stabiliser la fusée au contact. J’ai testé l’hypothèse qu’un agent
+spécialisé sur les derniers mètres pouvait améliorer la seconde tâche
+en conservant un agent d’approche pour le début du vol.
 
 \subsubsection{Mise en place}
-\afaire{algorithme, réseau, hyperparamètres et leurs bornes.}
+
+\paragraph{SAC direct et curriculum.}
+SAC \citep{haarnoja2018} produit la poussée et les deux commandes de
+tuyère, bornées dans \([-1,1]\). Le réseau possède deux couches cachées
+de 64 unités. Le taux d’apprentissage vaut \num{0.0003}, le facteur
+d’actualisation \num{0.995}, la taille du mini-lot 128 et la capacité
+du tampon de rejeu \num{100000} transitions. La difficulté va de 0 à 1.
+Le niveau 0 place la fusée à \SIrange{4}{9}{\centi\metre} du pont dans
+les premiers essais retenus. Le niveau augmente de \num{0.1} après au
+moins 16 poses sur 20. J’ai comparé une récompense d’issue
+(+100 pour une pose, \(-100\) pour un échec physique) et une version
+qui récompense aussi les progrès en hauteur et en distance horizontale.
+
+\paragraph{Commande résiduelle.}
+SAC et PPO utilisent chacun deux couches de 32 unités pour produire
+une correction. En phase 4, la poussée peut varier de \(\pm0{,}12\)
+autour de la commande normalisée du pilote, et chacun des axes de
+tuyère et de RCS de \(\pm0{,}22\). La somme est bornée à \([-1,1]\).
+Les deux entraînements retenus utilisent un taux d’apprentissage de
+\num{0.0003}, \(\gamma=\num{0.995}\) et des mini-lots de 128
+transitions. PPO collecte 512 décisions par lot avant cinq passes
+d’optimisation. SAC commence ses mises à jour après \num{1024}
+décisions, à raison d’une mise à jour toutes les quatre décisions.
+
+\paragraph{PPO grouped et relais.}
+L’architecture de Mathis encode séparément le guidage, l’attitude et
+le contexte. Chaque groupe passe dans une couche de 64 unités, suivie
+d’une normalisation et d’une activation SiLU. La représentation
+commune a 256 composantes et chaque tête PPO possède une couche
+cachée de 256 unités. L’approche conserve les 26 observations de base
+et partage l’encodeur entre acteur et critique. Le spécialiste utilise
+43 observations, avec davantage d’informations sur le pont, les
+appuis et le moteur, et des encodeurs séparés.
+
+J’ai repris le checkpoint issu de mon réentraînement à la graine 0
+pour l’agent d’approche de référence. J’y ai ajouté les trois sorties
+RCS avant de l’affiner en vol complet. À \SI{2}{\metre} du plan du pont, mesurés
+depuis le pied le plus bas et avant contact, le spécialiste reçoit
+toutes les commandes jusqu’à la fin du vol. Les deux agents décident
+à \SI{10}{\hertz}. La spécialisation utilise des états simulés
+enregistrés à \SI{2}{\metre} et \SI{0.8}{\metre}. Ces états fixent les
+conditions initiales des épisodes. PPO \citep{schulman2017} choisit
+ensuite ses actions et les optimise avec les récompenses du simulateur,
+sans étiquette d’action ni imitation. La récompense terminale favorise
+un contact doux et aligné, une pose centrée et le moteur éteint, et
+pénalise la poussée en appui. Les agents commandent eux-mêmes la coupure.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Principaux réglages PPO des deux agents du relais de référence.}
+\label{tab:quentin-ppo}
+\begin{tabular}{lrr}
+\toprule
+Réglage & Approche & Spécialiste \\
+\midrule
+Taux d’apprentissage & \num{0.00010} & \num{0.00016} \\
+Décisions par collecte et par environnement & \num{1024} & 512 \\
+Environnements parallèles & 8 & 2 \\
+Taille du mini-lot & 256 & 256 \\
+Passes d’optimisation & 10 & 6 \\
+Facteur d’actualisation \(\gamma\) & \num{0.998} & \num{0.998} \\
+Écrêtage PPO & \num{0.20} & \num{0.15} \\
+Coefficient d’entropie & \num{0.005} & \num{0.0005} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsubsection{Protocole}
-\afaire{graines, budget, conditions (version du contrat).}
+
+Les premiers essais SAC comparent les graines d’entraînement 0 et 1
+pour les deux récompenses, à \num{6000} décisions par essai. Les
+promotions utilisent 20 départs de développement toutes les \num{1000}
+décisions. Les mesures à difficulté fixe utilisent 20 autres
+départs. Pour le résiduel, je retiens ici les candidats SAC
+(graine 0) et PPO (graine 2), chacun entraîné pendant \num{32768}
+décisions en phase 4. Ils sont rejoués en mode déterministe sur les
+mêmes 100 départs officiels que le pilote seul, dans l’environnement
+historique de cette campagne.
+
+La première reproduction de PPO grouped utilise \num{1500000}
+décisions demandées et quatre environnements sur chaque scène. La
+graine 0 de Quentin sert ensuite de point de départ à l’affinage
+d’approche en phase 2 sur pieds amortis. Ce dernier exécute
+\num{1302528} décisions et retient les poids à \num{131072}, sur 40
+vols de développement (graines 5400 à 5439). Le spécialiste provient
+d’un agent de phase 3. Son dernier transfert, graine 1, dure
+\num{98304} décisions sur des départs près du pont en phase 4
+historique. Les sorties de poussée et de tuyère sont gelées pendant
+ce transfert, tandis que les sorties RCS et le critique apprennent.
+Le checkpoint retenu à \num{65536} décisions est choisi sur 40
+départs de développement (graines 5100 à 5139).
+
+Le relais assemblé est évalué en mode déterministe sous le
+\textbf{contrat v2 avec pieds amortis}, sur les graines 10000 à 10099
+pour chaque phase. La fenêtre est de \SI{30}{\second} avec jusqu’à
+\SI{2}{\second} supplémentaires si un pied a touché le pont. Ces
+départs d’évaluation sont réservés au rejeu final.
 
 \subsubsection{Résultats}
-\afaire{tableaux et figures.}
+
+\paragraph{Curriculum SAC.}
+Dans les premiers essais à 6000 décisions, aucune combinaison de
+graine et de récompense ne dépasse 4 poses sur 20 à la difficulté
+\num{0.2} sur le lot de comparaison. Le façonnage de la récompense
+améliore cette mesure, mais les résultats restent loin d’un départ
+complet. La figure~\ref{fig:quentin-progression} montre la progression
+du premier SAC, puis celle des deux entraînements PPO retenus pour
+le relais. Les courbes PPO proviennent de sondes distinctes, en vol
+complet pour l’approche et près du pont pour le spécialiste.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{fig-quentin-progression.pdf}
+\caption{Mesures de développement exportées de W\&B.
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/55rlm633}{SAC direct},
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/zanr29or}{PPO d’approche}
+et \href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/dt9gg00a}{PPO spécialiste}. Les pointillés indiquent les checkpoints retenus.}
+\label{fig:quentin-progression}
+\end{figure}
+
+\paragraph{RL résiduel.}
+Le pilote seul réussit 98 vols sur 100. PPO résiduel conserve ces
+98 poses et ramène la distance médiane au centre de \SI{0.724}{\metre}
+à \SI{0.700}{\metre}. SAC la réduit à \SI{0.672}{\metre}, avec
+97 poses. Les deux agents touchent le pont plus vite que le pilote
+seul, qui arrive à \SI{0.804}{\metre\per\second}, contre
+\SI{0.906}{\metre\per\second} pour PPO et
+\SI{0.952}{\metre\per\second} pour SAC. Les
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/ebsdxe0i}{runs SAC}
+et \href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/5zcdkboa}{PPO}
+documentent les entraînements.
+
+\paragraph{Relais de référence.}
+Le modèle valide les cinq phases du contrat v2
+(tableau~\ref{tab:quentin-relais}). En phase 4, l’approche jouée
+seule réussit 92 vols sur 100. Avec le spécialiste, le score passe à
+96 sur les mêmes départs. Le spécialiste prend la main sur les 500
+vols des cinq phases, et le moteur est éteint à la fin des 491 poses.
+Les \href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/runs/quentin-reference-2m-rcs}{résultats par phase}
+et les \href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/artifacts/model/ppo-terminal-p4-rcs-approach/v0}{poids des deux agents}
+sont disponibles sur W\&B.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Relais à 2 m sur 100 départs officiels par phase. La précision et le carburant portent sur les poses réussies.}
+\label{tab:quentin-relais}
+\begin{tabular}{lrrrr}
+\toprule
+Phase & Poses & Écart médian (m) & Vitesse au contact (m/s) & Carburant (kg) \\
+\midrule
+0 — Barge fixe & 100/100 & \num{0.49} & \num{1.41} & — \\
+1 — Barge mobile & 100/100 & \num{0.69} & \num{1.19} & — \\
+2 — Carburant et RCS & 100/100 & \num{0.88} & \num{1.17} & \num{13.10} \\
+3 — Vagues & 95/100 & \num{0.83} & \num{1.22} & \num{11.37} \\
+4 — Vent & 96/100 & \num{1.14} & \num{1.30} & \num{12.51} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsubsection{Analyse}
-\afaire{}
+
+Le curriculum SAC révèle une difficulté de transfert. L’agent apprend
+sur des départs où il suffit de stabiliser une fusée déjà très proche
+du pont. Lorsque j’élargis ces départs, il doit apprendre à freiner et à
+se recentrer dans une gamme de situations beaucoup plus large. Les
+résultats des premiers essais indiquent que les paliers testés et le
+budget choisi ne suffisaient pas à franchir cette transition.
+
+Le résiduel donne de petites améliorations de précision autour d’un
+pilote qui réussit déjà 98 vols sur 100. Ces gains mesurent la qualité
+de la correction apprise autour de ce pilote. Le relais répond à un
+autre objectif : la politique qui approche et celle qui stabilise
+choisissent elles-mêmes toutes les actions. Sur la même évaluation
+v2 de phase 4, les quatre poses supplémentaires par rapport à
+l’approche seule donnent une mesure du gain apporté par la
+spécialisation dans cette configuration.
 
 \subsubsection{Limites}
-\afaire{}
+
+Les premières campagnes et le relais final utilisent des versions
+différentes du simulateur. Le carburant, les amortisseurs et les
+règles de pose limitent la comparaison directe de leurs scores.
+Les 100 départs par phase estiment la robustesse d’un couple de
+checkpoints sélectionnés. Il faudrait reproduire l’assemblage sur
+plusieurs graines d’entraînement pour estimer sa variance. En phase
+4, les quatre échecs du relais se répartissent entre un impact dur
+et trois sorties de zone. Il reste en moyenne \SI{12.51}{\kilogram}
+de carburant après une pose réussie, avec environ 12,4 allumages :
+l’extinction finale est acquise sur ce lot, mais l’économie de
+propulsion reste à améliorer.

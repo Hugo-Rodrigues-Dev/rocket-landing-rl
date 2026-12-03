@@ -28,6 +28,12 @@ RESIDUAL = {
     "ppo-residuel": ("p4-transfer/ppo-p4.json", "5zcdkboa"),
 }
 RELAY_PHASES = ["y3xw77va", "b34vbj23", "s1u7fyb6", "bpkd869i", "t09y558h"]
+SAC_COMPARISONS = {
+    "4fq4gmoy": ("sparse", 0),
+    "mwxirkzw": ("sparse", 1),
+    "cm5d5393": ("progress", 0),
+    "88fndylx": ("progress", 1),
+}
 
 
 def run_json(api, run_id, filename, directory):
@@ -43,6 +49,70 @@ def write_csv(name, fields, rows):
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
+
+
+def export_inventory(api):
+    config_keys = (
+        "algo",
+        "phase",
+        "seed",
+        "reward",
+        "steps",
+        "steps_requested",
+        "n_envs",
+        "learning_rate",
+        "batch_size",
+        "n_steps",
+        "n_epochs",
+        "gamma",
+        "gae_lambda",
+        "ent_coef",
+        "clip_range",
+        "target_kl",
+        "policy_kwargs",
+    )
+    rows = []
+    for run in api.runs(PROJECT, filters={"group": "quentin"}, order="+created_at", per_page=100, lazy=False):
+        config = run.config
+        summary = dict(run.summary)
+        rows.append(
+            {
+                "run_wandb": run.id,
+                "nom": run.name,
+                "type": run.job_type or "entrainement-historique",
+                "etat": run.state,
+                "historique_visible": "quentin-training" in run.tags,
+                "configuration": json.dumps({key: config[key] for key in config_keys if key in config}),
+                "metriques": json.dumps(
+                    {
+                        key: value
+                        for key, value in summary.items()
+                        if not key.startswith("_") and type(value) in (int, float, bool)
+                    }
+                ),
+            }
+        )
+    write_csv("inventaire", list(rows[0]), rows)
+
+
+def export_sac_comparisons(api, directory):
+    rows = []
+    for run_id, (reward, seed) in SAC_COMPARISONS.items():
+        report = run_json(api, run_id, "comparison.json", directory)
+        for difficulty in ("0.0", "0.1", "0.2"):
+            result = report[difficulty]
+            rows.append(
+                {
+                    "run_wandb": run_id,
+                    "recompense": reward,
+                    "graine": seed,
+                    "difficulte": difficulty,
+                    "episodes": result["episodes"],
+                    "poses": result["outcomes"].get("landed", 0),
+                    "precision_mediane_m": result["precision_median_m"],
+                }
+            )
+    write_csv("sac-difficultes-fixes", list(rows[0]), rows)
 
 
 def export_curves(series, checkpoints):
@@ -91,6 +161,11 @@ def export_curves(series, checkpoints):
         )
         if key in checkpoints:
             axis.axvline(checkpoints[key] / 1000, color="#555555", linestyle=":", linewidth=1.2)
+        if key == "sac-direct":
+            first_higher_level = next(row for row in rows if row["difficulty"] > rows[0]["difficulty"])
+            step = first_higher_level["steps"] / 1000
+            axis.axvline(step, color="#777777", linestyle=":", linewidth=1.2)
+            axis.text(step + 0.1, 0.25, "Difficulté 0,1", fontsize=8, color="#555555")
         axis.set(title=title, xlabel="Décisions (milliers)", ylim=(-0.04, 1.04))
         axis.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}".replace(".", ",")))
         axis.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
@@ -126,25 +201,31 @@ def export_results(api, directory):
                     "carburant_restant_kg": mean(
                         episode["fuel_remaining_kg"] for episode in episodes if episode["outcome"] == "landed"
                     ),
+                    "allumages_moyens": None,
                 }
             )
 
-    for phase, run_id in enumerate(RELAY_PHASES):
+    runs = [
+        ("relais-2m-rcs", phase, run_id, "zanr29or + dt9gg00a") for phase, run_id in enumerate(RELAY_PHASES)
+    ]
+    runs.append(("approche-seule", 4, "otxxrqsf", "zanr29or"))
+    for policy, phase, run_id, training in runs:
         summary = api.run(f"{PROJECT}/{run_id}").summary
         assert summary["evaluation/phase"] == phase
         episodes = summary["evaluation/episodes"]
         rows.append(
             {
-                "politique": "relais-2m-rcs",
+                "politique": policy,
                 "phase": phase,
                 "protocole": "contrat v2, pieds amortis",
                 "source_wandb": run_id,
-                "entrainement_wandb": "zanr29or + dt9gg00a",
+                "entrainement_wandb": training,
                 "episodes": episodes,
                 "poses": round(episodes * summary["evaluation/success_rate"]),
                 "precision_mediane_m": summary["evaluation/precision_median_m"],
                 "vitesse_contact_m_s": summary["evaluation/impact_speed_mean_m_s"],
                 "carburant_restant_kg": summary.get("evaluation/fuel_remaining_mean_kg"),
+                "allumages_moyens": summary.get("evaluation/ignitions_mean"),
             }
         )
 
@@ -166,7 +247,9 @@ def main():
             for name in ("ppo-approche", "ppo-specialiste")
         }
         export_results(api, directory)
+        export_sac_comparisons(api, directory)
         export_curves(series, checkpoints)
+        export_inventory(api)
 
 
 if __name__ == "__main__":

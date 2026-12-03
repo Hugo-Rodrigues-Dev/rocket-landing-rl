@@ -1,9 +1,10 @@
-politique,phase,protocole,source_wandb,entrainement_wandb,episodes,poses,precision_mediane_m,vitesse_contact_m_s,carburant_restant_kg
-pilote,4,historique du résiduel,quentin-experiment-reports:v0:rp-all/pilot-p4.json,,100,98,0.7237209929256707,0.8039531174307949,40.38531955463076
-sac-residuel,4,historique du résiduel,quentin-experiment-reports:v0:p4-transfer/sac-p4.json,ebsdxe0i,100,97,0.6719663625647035,0.9520076403961637,40.78788032728167
-ppo-residuel,4,historique du résiduel,quentin-experiment-reports:v0:p4-transfer/ppo-p4.json,5zcdkboa,100,98,0.6995918043560264,0.9062398288660583,40.605790564315086
-relais-2m-rcs,0,"contrat v2, pieds amortis",y3xw77va,zanr29or + dt9gg00a,100,100,0.489192932181841,1.4102991273801075,
-relais-2m-rcs,1,"contrat v2, pieds amortis",b34vbj23,zanr29or + dt9gg00a,100,100,0.685224416843669,1.1863419566655091,
-relais-2m-rcs,2,"contrat v2, pieds amortis",s1u7fyb6,zanr29or + dt9gg00a,100,100,0.8750254034467911,1.1734508475299763,13.098535219966744
-relais-2m-rcs,3,"contrat v2, pieds amortis",bpkd869i,zanr29or + dt9gg00a,100,95,0.83005509080503,1.2233162016235042,11.365052075665101
-relais-2m-rcs,4,"contrat v2, pieds amortis",t09y558h,zanr29or + dt9gg00a,100,96,1.1411957612337797,1.3039709473300451,12.510139319466639
+politique,phase,protocole,source_wandb,entrainement_wandb,episodes,poses,precision_mediane_m,vitesse_contact_m_s,carburant_restant_kg,allumages_moyens
+pilote,4,historique du résiduel,quentin-experiment-reports:v0:rp-all/pilot-p4.json,,100,98,0.7237209929256707,0.8039531174307949,40.38531955463076,
+sac-residuel,4,historique du résiduel,quentin-experiment-reports:v0:p4-transfer/sac-p4.json,ebsdxe0i,100,97,0.6719663625647035,0.9520076403961637,40.78788032728167,
+ppo-residuel,4,historique du résiduel,quentin-experiment-reports:v0:p4-transfer/ppo-p4.json,5zcdkboa,100,98,0.6995918043560264,0.9062398288660583,40.605790564315086,
+relais-2m-rcs,0,"contrat v2, pieds amortis",y3xw77va,zanr29or + dt9gg00a,100,100,0.489192932181841,1.4102991273801075,,
+relais-2m-rcs,1,"contrat v2, pieds amortis",b34vbj23,zanr29or + dt9gg00a,100,100,0.685224416843669,1.1863419566655091,,
+relais-2m-rcs,2,"contrat v2, pieds amortis",s1u7fyb6,zanr29or + dt9gg00a,100,100,0.8750254034467911,1.1734508475299763,13.098535219966744,8.95
+relais-2m-rcs,3,"contrat v2, pieds amortis",bpkd869i,zanr29or + dt9gg00a,100,95,0.83005509080503,1.2233162016235042,11.365052075665101,10.073684210526316
+relais-2m-rcs,4,"contrat v2, pieds amortis",t09y558h,zanr29or + dt9gg00a,100,96,1.1411957612337797,1.3039709473300451,12.510139319466639,12.385416666666666
+approche-seule,4,"contrat v2, pieds amortis",otxxrqsf,zanr29or,100,92,1.0929723200485009,1.3335295526165758,12.154644363924268,14.043478260869565

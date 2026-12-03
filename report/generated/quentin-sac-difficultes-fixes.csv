@@ -1,0 +1,13 @@
+run_wandb,recompense,graine,difficulte,episodes,poses,precision_mediane_m
+4fq4gmoy,sparse,0,0.0,20,15,0.13787689805030823
+4fq4gmoy,sparse,0,0.1,20,11,0.38272571563720703
+4fq4gmoy,sparse,0,0.2,20,0,
+mwxirkzw,sparse,1,0.0,20,7,0.14120949804782867
+mwxirkzw,sparse,1,0.1,20,9,0.19963914155960083
+mwxirkzw,sparse,1,0.2,20,0,
+cm5d5393,progress,0,0.0,20,20,0.13810494542121887
+cm5d5393,progress,0,0.1,20,18,0.15584605932235718
+cm5d5393,progress,0,0.2,20,3,0.7300976514816284
+88fndylx,progress,1,0.0,20,14,0.14528849720954895
+88fndylx,progress,1,0.1,20,13,0.22489646077156067
+88fndylx,progress,1,0.2,20,4,0.5466006398200989

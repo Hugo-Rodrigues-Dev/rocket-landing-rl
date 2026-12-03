@@ -15,15 +15,15 @@ installer : importer le dossier `report/` sur Overleaf, compilateur XeLaTeX.
 
 ## Les fichiers
 
-| Fichier | Contenu |
-|---|---|
-| `main.tex` | le document : sections, bibliographie, annexes |
-| `preamble.tex` | mise en page et macros (`\modele`, `\campagne`, `\moy`, `\bande`, `\afaire`…) |
-| `sections/`, `annexes/` | un fichier par section ; la partie de chacun : `sections/05a-hugo.tex`, `05b-quentin.tex`, `05c-mathis.tex` |
-| `references.bib` | bibliographie |
-| `figures/` | images faites à la main (rendus de la démo, bandes d'images des vols) |
-| `experiences.toml` | les campagnes retenues pour l'annexe A : une question, une réponse ; ce qui n'apporte rien va dans `[[ecartee]]` |
-| `donnees.py` | W&B → `generated/` : l'annexe A et les figures (versionnés : compiler ne demande pas W&B) |
+| Fichier                     | Contenu                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `main.tex`                | le document : sections, bibliographie, annexes                                                                      |
+| `preamble.tex`            | mise en page et macros (`\modele`, `\campagne`, `\moy`, `\bande`, `\afaire`…)                            |
+| `sections/`, `annexes/` | un fichier par section ; la partie de chacun : `sections/05a-hugo.tex`, `05b-quentin.tex`, `05c-mathis.tex`   |
+| `references.bib`          | bibliographie                                                                                                       |
+| `figures/`                | images faites à la main (rendus de la démo, bandes d'images des vols)                                             |
+| `experiences.toml`        | les campagnes retenues pour l'annexe A : une question, une réponse ; ce qui n'apporte rien va dans `[[ecartee]]` |
+| `donnees.py`              | W&B → `generated/` : l'annexe A et les figures (versionnés : compiler ne demande pas W&B)                       |
 | `scene.py` | les rendus MuJoCo de la scène (`figures/scene-*.png`) : `uv run python report/scene.py` |
 
 ```

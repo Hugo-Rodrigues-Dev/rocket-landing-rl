@@ -115,10 +115,7 @@ def export_sac_comparisons(api, directory):
     write_csv("sac-difficultes-fixes", list(rows[0]), rows)
 
 
-def export_curves(series, checkpoints):
-    from matplotlib import pyplot as plt
-    from matplotlib.ticker import FuncFormatter, PercentFormatter
-
+def export_curves(series):
     metrics = [
         "success_rate",
         "episodes",
@@ -143,35 +140,75 @@ def export_curves(series, checkpoints):
             for row in rows
         ),
     )
-    fig, axes = plt.subplots(1, 3, figsize=(7.1, 2.45), sharey=True, layout="constrained")
-    styles = [
-        ("sac-direct", "SAC direct", "#A45B16"),
-        ("ppo-approche", "PPO d’approche", "#256184"),
-        ("ppo-specialiste", "PPO spécialiste", "#387255"),
-    ]
-    for axis, (key, title, color) in zip(axes, styles, strict=True):
-        rows = series[key]
-        axis.plot(
-            [row["steps"] / 1000 for row in rows],
-            [row["success_rate"] for row in rows],
-            marker="o",
-            markersize=3,
-            linewidth=1.5,
-            color=color,
-        )
-        if key in checkpoints:
-            axis.axvline(checkpoints[key] / 1000, color="#555555", linestyle=":", linewidth=1.2)
-        if key == "sac-direct":
-            first_higher_level = next(row for row in rows if row["difficulty"] > rows[0]["difficulty"])
-            step = first_higher_level["steps"] / 1000
-            axis.axvline(step, color="#777777", linestyle=":", linewidth=1.2)
-            axis.text(step + 0.1, 0.25, "Difficulté 0,1", fontsize=8, color="#555555")
-        axis.set(title=title, xlabel="Décisions (milliers)", ylim=(-0.04, 1.04))
-        axis.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}".replace(".", ",")))
+
+
+def plot_experiments(series, checkpoints, results):
+    from matplotlib import pyplot as plt
+    from matplotlib.ticker import PercentFormatter
+
+    fig, (sac, residual, relay) = plt.subplots(1, 3, figsize=(7.2, 2.55), sharey=True, layout="constrained")
+    for axis in (sac, residual, relay):
+        axis.set_ylim(0, 1.105)
+        axis.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1])
         axis.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-        axis.grid(axis="y", alpha=0.22)
+        axis.grid(axis="y", alpha=0.22, zorder=0)
+        axis.set_axisbelow(True)
         axis.spines[["top", "right"]].set_visible(False)
-    axes[0].set_ylabel("Taux de réussite")
+
+    curriculum = series["sac-direct"]
+    sac.plot(
+        [row["steps"] / 1000 for row in curriculum],
+        [row["success_rate"] for row in curriculum],
+        color="#A45B16",
+        marker="o",
+        markersize=3,
+        linewidth=1.5,
+    )
+    step = next(row["steps"] for row in curriculum if row["difficulty"] > curriculum[0]["difficulty"])
+    sac.axvline(step / 1000, color="#777777", linestyle=":", linewidth=1.2)
+    sac.text(step / 1000 + 0.1, 0.24, "Difficulté 0,1", fontsize=8, color="#555555")
+    sac.set(title="SAC direct", xlabel="Décisions (milliers)", ylabel="Taux de réussite")
+
+    policies = ("pilote", "sac-residuel", "ppo-residuel")
+    by_policy = {row["politique"]: row for row in results if row["politique"] in policies}
+    rates = [by_policy[name]["poses"] / by_policy[name]["episodes"] for name in policies]
+    bars = residual.bar(range(3), rates, width=0.62, color=["#82878C", "#A45B16", "#256184"])
+    residual.bar_label(bars, labels=[f"{rate:.0%}" for rate in rates], padding=3, fontsize=9)
+    residual.set_xticks(range(3), ["Pilote\nseul", "Pilote\n+ SAC", "Pilote\n+ PPO"], fontsize=8)
+    residual.set(title="RL résiduel", xlabel="Phase 4 · 100 vols par variante")
+
+    for key, label, color, marker in (
+        ("ppo-approche", "Approche", "#256184", "o"),
+        ("ppo-specialiste", "Spécialiste", "#387255", "s"),
+    ):
+        rows = series[key]
+        budget = rows[-1]["steps"]
+        selected = next(row for row in rows if row["steps"] == checkpoints[key])
+        relay.plot(
+            [row["steps"] / budget for row in rows],
+            [row["success_rate"] for row in rows],
+            color=color,
+            linestyle="-" if key == "ppo-approche" else "--",
+            marker=marker,
+            markersize=2.8,
+            linewidth=1.5,
+            label=label,
+        )
+        relay.plot(
+            selected["steps"] / budget,
+            selected["success_rate"],
+            marker=marker,
+            markerfacecolor="white",
+            markeredgecolor=color,
+            markeredgewidth=1.4,
+            markersize=5.5,
+            linestyle="none",
+        )
+    relay.set(title="Relais PPO grouped", xlabel="Budget de chaque agent")
+    relay.set_xticks([0, 0.5, 1])
+    relay.xaxis.set_major_formatter(PercentFormatter(1))
+    relay.legend(loc="lower right", fontsize=8, frameon=False)
+
     fig.savefig(OUTPUT / "fig-quentin-progression.pdf", metadata={"CreationDate": None, "ModDate": None})
     plt.close(fig)
 
@@ -230,6 +267,7 @@ def export_results(api, directory):
         )
 
     write_csv("resultats", list(rows[0]), rows)
+    return rows
 
 
 def main():
@@ -246,9 +284,10 @@ def main():
             name: run_json(api, CURVES[name][0], "best_development.json", directory)["steps"]
             for name in ("ppo-approche", "ppo-specialiste")
         }
-        export_results(api, directory)
+        results = export_results(api, directory)
         export_sac_comparisons(api, directory)
-        export_curves(series, checkpoints)
+        export_curves(series)
+        plot_experiments(series, checkpoints, results)
         export_inventory(api)
 
 

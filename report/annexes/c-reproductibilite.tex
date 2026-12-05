@@ -5,7 +5,8 @@ Cette annexe donne ce qu'il faut pour refaire les entraînements et les mesures 
 
 \paragraph{Logiciels.} Python~3.12, PyTorch~2.15, Stable-Baselines3~2.9, Gymnasium~1.4 et MuJoCo~4.0. Les versions
 de toutes les dépendances sont verrouillées avec le code : une installation neuve retrouve exactement les mêmes.
-La machine d'entraînement est décrite en \cref{sec:exp-mathis}.
+Les entraînements de la solution retenue ont tourné sur un PC sous Windows~11 (AMD Ryzen~5 9600X, 32\,Go de mémoire,
+NVIDIA GeForce RTX~4070 SUPER).
 
 \paragraph{Graines.} Chaque usage a sa propre plage de graines, pour qu'aucun vol de mesure ne serve à
 l'entraînement ni au choix d'un modèle (\cref{tab:graines}).
@@ -34,14 +35,14 @@ parallèles.
 
 \paragraph{Procédure.} Refaire la solution retenue demande trois étapes :
 \begin{enumerate}
-  \item entraîner la configuration du \cref{tab:fiche}, avec les hyperparamètres du \cref{tab:hyperparametres} :
+  \item entraîner le modèle décrit en \cref{sec:solution}, avec les hyperparamètres du \cref{tab:hyperparametres} :
         6 millions de décisions en phase~2, un seul allumage, sur les graines 0 à 3 ; 1,5 million de décisions en
         phase~0, sur les graines 0 et 1 ;
   \item rejouer le meilleur modèle de chaque entraînement sur les 500 vols de sélection de chaque phase, et garder
         celui qui en réussit le plus (\cref{sec:selection}) ;
   \item rejouer le modèle retenu sur les 100 vols du contrat de chaque phase.
 \end{enumerate}
-Sur la machine décrite plus haut, un entraînement de 6 millions de décisions prend environ 80 minutes. Chaque
+Sur cette machine, un entraînement de 6 millions de décisions prend environ 80 minutes. Chaque
 entraînement enregistre sa configuration complète et ses courbes dans W\&B.
 
 \paragraph{Données du rapport.} Les tableaux et figures de résultats sont produits par des scripts, à partir des

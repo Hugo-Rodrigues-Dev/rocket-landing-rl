@@ -1,25 +1,11 @@
-% Résumé et contributions : lisibles sans connaître la suite du rapport.
 \begin{abstract}
-Une fusée réutilisable doit revenir se poser sur une barge en mer. Nous avons appris cette manœuvre à un agent,
-par apprentissage par renforcement, dans un simulateur en trois dimensions que nous avons écrit avec MuJoCo. La
-fusée part d'une centaine de mètres d'altitude, à côté de la barge, et doit s'y poser debout et en douceur en
-pilotant son moteur et de petits propulseurs d'orientation. Le problème se durcit par étapes : la barge dérive,
-le carburant est limité, puis viennent les vagues et le vent.
-
-Nous avons comparé trois algorithmes, \algo{ppo}, \algo{sac} et \algo{td3}, ainsi que plusieurs réseaux de
-neurones ; \algo{ppo} est celui qui apprend le plus régulièrement. Notre agent final se pose en n'allumant son
-moteur qu'une seule fois, comme le premier étage d'un Falcon~9. Bien qu'entraîné par temps calme, l'agent réussit tout de même
-95\,\% de ses atterrissages dans des conditions plus difficiles notamment avec des vagues et du vent.
+Nous apprenons à une fusée à se poser sur une barge en mer, par apprentissage par renforcement, dans un simulateur
+3D écrit avec MuJoCo et compatible Gymnasium. La fusée part d'une centaine de mètres d'altitude et pilote son
+moteur orientable et ses propulseurs d'attitude. Le problème se durcit en cinq phases : barge mobile, carburant
+limité, vagues, puis vent. Nous avons comparé \algo{ppo}, \algo{sac} et \algo{td3} et plusieurs réseaux ;
+\algo{ppo} est le plus fiable. L'agent retenu, entraîné au calme avec un réseau par groupes, se pose en un seul
+allumage du moteur dans 95 à 96\,\% des vols des phases 2 à 4, vagues et vent compris.
 \end{abstract}
-
-\paragraph{Contributions.}
-\begin{itemize}
-  \item un simulateur d'atterrissage en 3D, compatible avec Gymnasium, réglable par niveau de difficulté et
-        testé ;
-  \item une comparaison de \algo{ppo}, \algo{sac} et \algo{td3}, et de plusieurs réseaux de neurones ;
-  \item un agent qui se pose en un seul allumage, y compris dans des conditions qu'il n'a jamais rencontrées ;
-  \item une démo 3D qui rejoue ses vols dans un navigateur.
-\end{itemize}
 
 \paragraph{Liens.} Code : \url{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl} ·
 Démo : \url{https://rocket-landing.mathislambert.fr} · Rapport W\&B : \afaire{lien}

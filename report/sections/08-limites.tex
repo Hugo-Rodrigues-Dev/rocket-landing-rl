@@ -1,59 +1,26 @@
 \section{Limites et perspectives}
 \label{sec:limites}
 
-\subsection{Modélisation physique}
+\paragraph{Le problème.} Le simulateur n'a pas d'aérodynamique : sans traînée, la fusée n'a pas de vitesse limite,
+d'où des départs à 100\,m au lieu de plusieurs kilomètres, et seul le moteur la déplace sur le côté. La poussée, la
+tuyère et le RCS répondent instantanément. Le vent pousse la fusée sans la faire tourner, et le carburant ne
+déplace pas le centre de masse. L'agent reçoit un état exact, sans bruit ni retard, et ne voit pas le mouvement du
+pont : il ne peut pas attendre que le pont soit à plat pour se poser.
 
-Le simulateur garde l'essentiel d'un atterrissage, mais en simplifie plusieurs aspects.
-\begin{itemize}
-  \item \textbf{Pas d'aérodynamique.} Sans traînée, la fusée n'a pas de vitesse limite : partie de plus haut,
-        elle arriverait trop vite pour être freinée. C'est pourquoi les départs se font à 100\,m, au lieu de
-        plusieurs kilomètres pour un vrai booster, et seul le moteur peut déplacer la fusée sur le côté.
-  \item \textbf{Des actionneurs instantanés.} La poussée, la tuyère et le RCS prennent la valeur commandée
-        immédiatement, sans délai ni limite de variation. Un vrai moteur met du temps à monter en poussée.
-  \item \textbf{Un vent et un carburant simplifiés.} Le vent pousse la fusée sans la faire tourner. Le carburant
-        allège la fusée sans déplacer son centre de masse ni ballotter.
-  \item \textbf{Pas d'effet de sol}, alors que le jet qui frappe le pont modifie la poussée dans les derniers mètres.
-\end{itemize}
+\paragraph{Les réseaux et les algorithmes.} Nous n'avons comparé que deux familles de réseaux, sans mémoire, et
+réglé les hyperparamètres un à un plutôt que par balayage. Les budgets des algorithmes ont été inégaux, et
+\algo{sac}, \algo{td3} et \algo{tqc} ont reçu bien moins de réglages que \algo{ppo} : notre comparaison justifie un
+choix, sans établir un classement général.
 
-\subsection{Perception}
+\paragraph{Les expériences.} 100 vols au contrat et 2 à 4 graines par configuration suffisent à voir les grands
+écarts, pas à départager des configurations proches. La récompense, écrite à la main, fixe un compromis entre
+réussite, carburant et douceur que d'autres poids changeraient. Toutes nos configurations à un seul allumage
+plafonnent vers 92\,\% en moyenne sur les graines. Nos trois environnements diffèrent dans le détail, ce qui rend les comparaisons approximatives. La robustesse à une
+fusée différente (masse, poussée) n'a pas été testée.
 
-L'agent reçoit l'état exact de la fusée et du pont, sans bruit, sans retard et sans estimateur. Un vrai booster
-reconstruit son état à partir de capteurs imparfaits (centrale inertielle, GPS, radar altimètre), et ses erreurs
-se propagent jusqu'au contact. Le modèle n'a jamais été testé avec une observation bruitée. Il ne voit pas non plus
-le mouvement du pont : il ne peut donc pas attendre que le pont soit à plat pour se poser.
-
-\subsection{Méthode et évaluation}
-
-\begin{itemize}
-  \item \textbf{Peu de vols et peu de graines.} 100 vols au contrat et 2 à 4 graines par configuration
-        suffisent à voir les grands écarts, pas à départager des configurations proches
-        (\cref{sec:statistiques}).
-  \item \textbf{Une récompense écrite à la main.} L'agent optimise ce que nous avons récompensé. Les bonus de vol
-        court et de toucher doux expriment nos préférences ; d'autres poids donneraient un autre compromis entre
-        rapidité, carburant et douceur.
-  \item \textbf{Le plafond du seul allumage.} Toutes nos configurations à un seul allumage plafonnent vers 92\,\%
-        en moyenne sur les graines, et les échecs restants ont une cause physique (\cref{sec:echecs}).
-  \item \textbf{Aucune robustesse testée aux paramètres.} La masse, la poussée maximale ou la taille de la fusée
-        sont fixes. Nous ne savons pas comment le modèle réagirait à une fusée un peu différente.
-  \item \textbf{Trois environnements.} Chacun a écrit le sien à partir du même contrat ; les comparaisons entre
-        nos approches restent donc approximatives (\cref{sec:comparaison}).
-\end{itemize}
-
-\subsection{Perspectives}
-
-\begin{itemize}
-  \item \textbf{Viser les départs difficiles.} Les échecs se concentrent sur 8\,\% des départs. Les tirer plus
-        souvent à l'entraînement, ou laisser l'agent couper brièvement le moteur pendant la traversée, sont les
-        pistes les plus directes pour dépasser le plafond.
-  \item \textbf{Ajouter la traînée.} Avec la résistance de l'air, on pourrait partir de plus haut, avec un
-        premier freinage en altitude (\emph{entry burn}) avant l'allumage d'atterrissage, comme un vrai booster.
-  \item \textbf{Rendre l'agent robuste.} Donner une dynamique aux actionneurs, bruiter l'observation et faire
-        varier la masse, la poussée et le vent à chaque vol (randomisation de domaine) pour préparer un
-        transfert hors du simulateur.
-  \item \textbf{Voir le pont bouger.} Ajouter l'inclinaison et la vitesse du pont à l'observation, une fois le
-        pilote appris au calme, pour qu'il choisisse son moment.
-  \item \textbf{Comparer à l'optimum.} Les méthodes de guidage par optimisation convexe calculent la trajectoire
-        de consommation minimale \citep{acikmese2007,blackmore2016}. Elles donneraient une référence plus
-        exigeante que notre PD, et un point de comparaison direct avec l'apprentissage
-        \citep{gaudet2020}.
-\end{itemize}
+\paragraph{Perspectives.} Les pistes les plus directes visent les départs difficiles : les tirer plus souvent à
+l'entraînement, ou autoriser une brève coupure du moteur pendant la traversée. Ajouter la traînée permettrait de
+partir de plus haut, avec un freinage en altitude avant l'allumage d'atterrissage. Une dynamique des actionneurs,
+une observation bruitée et une randomisation de la masse, de la poussée et du vent prépareraient un transfert hors
+du simulateur. Enfin, un guidage par optimisation convexe \citep{acikmese2007,blackmore2016} donnerait une référence
+plus exigeante que notre PD \citep{gaudet2020}.

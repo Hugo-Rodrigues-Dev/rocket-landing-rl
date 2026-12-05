@@ -1,29 +1,15 @@
 \section{Méthodes}
 \label{sec:methodes}
 
-Cette section présente ce que nos trois parties ont en commun : les algorithmes, la façon d'explorer, les réseaux
-et les outils. Les choix propres à chacun sont détaillés avec ses expériences (\cref{sec:experiences}).
-
-\subsection{Algorithmes étudiés}
+\subsection{Algorithmes}
 \label{sec:algorithmes}
 
-Nous avons comparé trois algorithmes acteur-critique pour actions continues. Tous apprennent deux fonctions : une
-\emph{politique} (l'acteur), qui choisit l'action, et une estimation de valeur (le critique), qui dit si la
-situation ou l'action est bonne et sert à corriger l'acteur.
-
-\paragraph{PPO} \citep{schulman2017} apprend \emph{sur politique} : il joue un lot de vols avec la politique
-actuelle, calcule l'avantage de chaque action avec l'estimateur GAE \citep{schulman2015}, fait quelques passes
-de descente de gradient sur ce lot, puis le jette. Pour que la nouvelle politique ne s'éloigne pas trop de celle
-qui a produit les données, le rapport de leurs probabilités est écrêté.
-
-\paragraph{SAC} \citep{haarnoja2018} apprend \emph{hors politique} : chaque transition est gardée dans une mémoire
-et réutilisée de nombreuses fois. Il maximise la récompense plus l'entropie de la politique, ce qui l'oblige à
-garder de la variété dans ses actions, avec un poids réglé automatiquement. Deux critiques, dont on prend le
-minimum, limitent la surestimation de la valeur.
-
-\paragraph{TD3} \citep{fujimoto2018} apprend aussi hors politique, mais avec une politique déterministe, à laquelle
-on ajoute un bruit fixe pour explorer. Il reprend les deux critiques, met à jour l'acteur deux fois moins souvent
-qu'eux, et lisse l'action cible par un petit bruit.
+Nous avons comparé trois algorithmes acteur-critique pour actions continues, implémentés dans Stable-Baselines3
+\citep{raffin2021} (\cref{tab:algorithmes}). \algo{ppo} \citep{schulman2017} apprend sur politique : il joue un
+lot de vols, estime l'avantage de chaque action avec GAE \citep{schulman2015}, fait quelques passes de gradient
+en écrêtant l'écart à l'ancienne politique, puis jette le lot. \algo{sac} \citep{haarnoja2018} et \algo{td3}
+\citep{fujimoto2018} apprennent hors politique, en réutilisant une mémoire de transitions ; \algo{sac} maximise en
+plus l'entropie de sa politique, \algo{td3} explore avec un bruit fixe ajouté à une politique déterministe.
 
 \begin{table}[htbp]
   \centering\small
@@ -31,73 +17,47 @@ qu'eux, et lisse l'action cible par un petit bruit.
     \toprule
     & \algo{ppo} & \algo{sac} & \algo{td3} \\
     \midrule
-    Données & sur politique, jetées après chaque mise à jour & hors politique, mémoire de transitions
-      & hors politique, mémoire de transitions \\
-    \addlinespace
+    Données & sur politique, jetées après usage & mémoire de transitions & mémoire de transitions \\
     Politique & gaussienne & gaussienne, entropie maximale & déterministe \\
-    \addlinespace
-    Exploration & bruit de la politique, appris & bruit de la politique, appris & bruit ajouté, fixe \\
-    \addlinespace
-    En parallèle & plusieurs simulations (8 chez Mathis) & une simulation & une simulation \\
-    \addlinespace
-    Points forts & stable, peu sensible aux réglages & réutilise chaque transition
-      & réutilise chaque transition \\
-    \addlinespace
-    Points faibles & demande beaucoup de transitions & lent par transition, sensible à l'échelle de la récompense
-      & instable, sensible au bruit choisi \\
+    Exploration & bruit appris & bruit appris & bruit fixe \\
+    Atout & stabilité & réutilise les transitions & réutilise les transitions \\
+    Faiblesse & beaucoup de transitions & sensible à l'échelle de la récompense & instable \\
     \bottomrule
   \end{tabularx}
-  \caption{Les trois algorithmes, tels que nous les avons utilisés (Stable-Baselines3).}
+  \caption{Les trois algorithmes comparés.}
   \label{tab:algorithmes}
 \end{table}
 
-\paragraph{Ce que le problème leur demande.} Un vol compte jusqu'à 300 décisions, et l'atterrissage, qui rapporte
-l'essentiel de la récompense, n'arrive qu'à la fin. Avec \(\gamma = 0{,}998\), l'horizon effectif est d'environ
-500 décisions, soit 50\,s : le critique doit estimer des valeurs lointaines et bruitées. Les transitions, en
-revanche, coûtent peu : l'environnement en joue environ 3\,500 par seconde sur un cœur. L'avantage habituel des
-méthodes hors politique, apprendre avec moins de transitions, compte donc moins ici que la stabilité. Nous
-attendions \algo{sac} et \algo{td3} plus rapides au début, et \algo{ppo} plus régulier sur la durée ; c'est ce que
-montrent nos expériences (\cref{sec:commun}).
+Un vol compte jusqu'à 300 décisions et l'atterrissage, qui porte l'essentiel de la récompense, n'arrive qu'à la
+fin ; avec \(\gamma = 0{,}998\), l'horizon effectif est de 50\,s. Le critique doit donc estimer des valeurs
+lointaines et bruitées, alors que les transitions coûtent peu (3\,500 par seconde). L'économie de transitions des
+méthodes hors politique compte moins ici que la stabilité de \algo{ppo}.
 
-\subsection{Exploration et exploitation}
+\subsection{Exploration}
 \label{sec:exploration}
 
-\paragraph{Le bruit des actions.} Pour découvrir de meilleures actions, l'agent doit en essayer d'autres que
-celles qu'il croit bonnes. Chez \algo{ppo} et \algo{sac}, la politique est une loi gaussienne dont l'écart-type est
-appris. Nous le faisons démarrer à 0,6 au lieu de 1 pour \algo{ppo}, ce qui évite des commandes au hasard au
-début, et ajoutons un petit bonus d'entropie (0,005) : sans lui, l'écart-type s'effondrait avant que l'agent ait
-appris à se poser. \algo{td3} explore avec un bruit gaussien fixe d'écart-type 0,1.
+Chez \algo{ppo} et \algo{sac}, la politique est gaussienne et son écart-type est appris. Pour \algo{ppo}, nous le
+faisons démarrer à 0,6 au lieu de 1 et ajoutons un bonus d'entropie de 0,005, sans lequel l'écart-type
+s'effondrait avant que l'agent sache se poser. Le bruit est délicat sur la poussée : près du seuil d'allumage, il
+fait clignoter le moteur, et avec un seul allumage, un allumage trop tôt est définitif. Nous avons testé un bruit
+réduit sur la poussée et gSDE \citep{raffin2022}. À l'évaluation, l'agent joue l'action moyenne : à un même moment
+de l'entraînement, la politique sans bruit se posait 9 fois sur 10, la politique bruitée 6 à 7 fois. Le
+curriculum et le choix du meilleur modèle jugent donc aussi l'agent sans bruit.
 
-\paragraph{Pourquoi c'est délicat ici.} La poussée a un seuil : sous 0, le moteur s'éteint. Un bruit centré
-près de ce seuil fait clignoter le moteur, et avec un seul allumage, un allumage trop tôt ne se rattrape plus.
-Deux remèdes sont possibles : moins de bruit sur la poussée que sur les autres commandes, ou gSDE
-\citep{raffin2022}, un bruit qui dépend de l'état et ne change que tous les 4 pas. Nous avons testé les deux
-(\cref{sec:exp-mathis}).
-
-\paragraph{Exploiter sans bruit.} Une fois l'agent entraîné, nous jouons l'action moyenne de sa politique, sans
-tirage. L'écart entre les deux est grand : à un même moment de l'entraînement, la politique sans bruit se posait 9
-fois sur 10, la politique bruitée 6 à 7 fois. Tout ce qui juge l'agent pendant l'entraînement, comme le
-curriculum ou le choix du meilleur modèle, se fait donc sans bruit, comme l'évaluation finale.
-
-\paragraph{Commencer facile.} Depuis les départs du contrat, à 100\,m, un agent au hasard ne se pose jamais et
-n'apprend rien de l'atterrissage. Nous utilisons un curriculum \citep{bengio2009} : une difficulté \(d\), de 0 à
-1, fait passer les départs d'une position facile (2 à 6\,m au-dessus du pont, droite et lente) à ceux du contrat.
-La moitié des départs est tirée près du niveau atteint, l'autre entre 0 et ce niveau, pour ne pas oublier les
-départs faciles. Tous les \num{20000} pas, l'agent joue 20 vols sans bruit au niveau atteint ; s'il en réussit
-80\,\%, la difficulté monte de 0,1. Les vagues et le vent grandissent avec elle.
-
-\paragraph{Se faire guider.} Une autre façon de commencer facile est de laisser un contrôleur piloter le début de
-chaque vol, puis de passer la main à l'agent, de plus en plus haut au fil de l'entraînement : c'est le
-\emph{jump start} \citep{uchendu2023}, déjà essayé sur l'atterrissage de fusée par \citet{jiang2024}. Nous l'avons
-testé en phase~3, avec notre PD comme guide (\cref{sec:exp-mathis}).
+Depuis les départs du contrat, un agent au hasard ne se pose jamais. Un curriculum \citep{bengio2009} fait passer
+les départs d'une position facile, 2 à 6\,m au-dessus du pont, à ceux du contrat : tous les \num{20000} pas,
+l'agent joue 20 vols sans bruit, et s'il en réussit 80\,\%, la difficulté monte de 0,1. La moitié des départs reste
+tirée sous le niveau atteint, pour ne pas oublier les cas faciles. Nous avons aussi essayé le \emph{jump start}
+\citep{uchendu2023,jiang2024}, où le PD pilote le début des vols et passe la main de plus en plus haut.
 
 \subsection{Réseaux}
 \label{sec:reseaux}
 
-\paragraph{Le réseau de base.} Par défaut, Stable-Baselines3 donne à l'acteur et au critique deux perceptrons
-indépendants, qui reçoivent toute l'observation d'un bloc. Hugo en utilise de deux couches de 64 neurones, Mathis
-a commencé avec deux couches de 256. Le relais de Quentin et l'agent de Mathis utilisent ensuite notre réseau par
-groupes.
+Par défaut, Stable-Baselines3 donne à l'acteur et au critique des perceptrons qui lisent toute l'observation d'un
+bloc : deux couches de 64 neurones chez Hugo, de 256 au départ chez Mathis. Le relais de Quentin et l'agent de
+Mathis utilisent ensuite un réseau par groupes (\cref{fig:reseau}). Chaque groupe de l'observation (guidage,
+attitude, contexte) passe dans son propre encodeur, une couche de 64 neurones suivie de LayerNorm et de SiLU,
+avant fusion et tête de 256 neurones. La normalisation garde des échelles comparables d'un groupe à l'autre.
 
 \begin{figure}[htbp]
   \centering
@@ -111,24 +71,19 @@ groupes.
       res/.style={rounded corners=2pt, minimum width=2.2cm, minimum height=1.0cm, align=center},
       lane/.style={draw=gris!50, dashed, rounded corners=4pt, inner sep=6pt},
       arr/.style={->, gris}]
-    % observations
     \node[obs] (g) at (0, 1.0)  {\textbf{Guidage}\\10 valeurs};
     \node[obs] (a) at (0, 0)     {\textbf{Attitude}\\9 valeurs};
     \node[obs] (c) at (0, -1.0) {\textbf{Contexte}\\8 valeurs};
-    % acteur
     \foreach \n/\y in {ga/3.0, aa/2.35, ca/1.7} \node[enc] (\n) at (3.4, \y) {\(\to 64\)};
     \node[fus] (fa) at (5.4, 2.35) {fusion\\\(192 \to 256\)};
     \node[fus] (ta) at (7.2, 2.35) {tête\\256};
     \node[res, draw=accent, fill=accent!10] (oa) at (9.55, 2.35) {\textbf{6 actions}\\moyenne de la gaussienne};
-    % critique
     \foreach \n/\y in {gc/-1.7, ac/-2.35, cc/-3.0} \node[enc] (\n) at (3.4, \y) {\(\to 64\)};
     \node[fus] (fc) at (5.4, -2.35) {fusion\\\(192 \to 256\)};
     \node[fus] (tc) at (7.2, -2.35) {tête\\256};
     \node[res, draw=gris] (oc) at (9.55, -2.35) {\textbf{Valeur}\\de l'état};
-    % voies
     \node[lane, fit=(ga)(ca)(fa)(ta), label={[gris]above:Acteur}] {};
     \node[lane, fit=(gc)(cc)(fc)(tc), label={[gris]below:Critique}] {};
-    % flèches
     \foreach \o/\e in {g/ga, a/aa, c/ca, g/gc, a/ac, c/cc}
       \draw[arr] (\o.east) to[out=0, in=180] (\e.west);
     \foreach \e in {ga, aa, ca} \draw[arr] (\e.east) -- (\e.east -| fa.west);
@@ -136,47 +91,20 @@ groupes.
     \draw[arr] (fa) -- (ta); \draw[arr] (ta) -- (oa);
     \draw[arr] (fc) -- (tc); \draw[arr] (tc) -- (oc);
   \end{tikzpicture}
-  \caption{Le réseau du modèle final, en phase~2. Chaque encodeur est une couche linéaire suivie de LayerNorm et
-    de SiLU ; l'acteur et le critique ont chacun les leurs. L'acteur apprend en plus l'écart-type de son bruit
-    d'exploration. \num{237837} paramètres en tout.}
+  \caption{Le réseau du modèle final, en phase~2 (\num{237837} paramètres). Chaque encodeur est une couche
+    linéaire suivie de LayerNorm et de SiLU ; l'acteur et le critique ont chacun les leurs.}
   \label{fig:reseau}
 \end{figure}
 
-\paragraph{Un encodeur par groupe.} L'observation mélange des grandeurs de natures différentes : où est le pont,
-comment la fusée est orientée, le contexte de l'épisode. Notre réseau les traite d'abord séparément
-(\cref{fig:reseau}). Chaque groupe du \cref{tab:observation} passe dans son propre encodeur, une couche de
-64 neurones suivie d'une normalisation (LayerNorm) et d'une activation SiLU. Les trois sorties sont fusionnées en
-256 valeurs, puis une tête de 256 neurones donne l'action ou la valeur. La normalisation garde des échelles
-comparables d'un groupe à l'autre, et chaque encodeur apprend une représentation de son groupe au lieu de tout
-mélanger dès la première couche.
+Deux réglages s'ajoutent dans le modèle final. Stable-Baselines3 fait partager les encodeurs par l'acteur et le
+critique ; or le critique se trompe ici de plusieurs centaines de points, et ses gradients déforment les
+représentations de l'acteur. Séparer les deux réseaux est l'un des choix les plus influents pour les méthodes sur
+politique \citep{andrychowicz2021}. Diviser les récompenses par l'écart-type courant des retours, pendant
+l'entraînement seulement, rend aussi les erreurs du critique plus régulières \citep{engstrom2020}.
 
-\paragraph{Séparer l'acteur et le critique.} Dans \algo{ppo}, Stable-Baselines3 fait partager les encodeurs par
-l'acteur et le critique. Or le critique se trompe beaucoup sur ce problème, de plusieurs centaines de points, et
-ses gradients déforment aussi les représentations de l'acteur. Donner à chacun ses propres encodeurs est l'un des
-choix qui comptent le plus pour les méthodes sur politique \citep{andrychowicz2021}.
-
-\paragraph{Mettre les retours à l'échelle.} Un vol réussi rapporte plus de 140 points, et l'erreur du critique se
-compte en centaines. Diviser les récompenses par l'écart-type courant des retours, pendant l'entraînement
-seulement, rend ces erreurs et les avantages plus réguliers \citep{engstrom2020}. Le modèle final combine les deux :
-encodeurs séparés et retours mis à l'échelle.
-
-\subsection{Outils et pratique expérimentale}
+\subsection{Suivi des expériences}
 \label{sec:outils}
 
-\paragraph{Outils.} Les trois parties utilisent Stable-Baselines3 \citep{raffin2021} pour les algorithmes,
-Gymnasium \citep{towers2024} pour l'interface des environnements, MuJoCo pour la physique et PyTorch pour les
-réseaux.
-
-\paragraph{Suivi.} Chaque entraînement est enregistré dans un projet Weights \& Biases commun, un groupe par
-membre : la configuration complète, les courbes d'apprentissage et les mesures du contrat (\cref{tab:mesures}). Les
-tableaux de l'\cref{ann:experiences} et plusieurs figures en sont tirés directement.
-
-\paragraph{Plusieurs graines.} Deux entraînements identiques ne donnent pas le même agent
-\citep{henderson2018}. Chaque configuration est donc entraînée sur 2 à 8 graines, et nous donnons la moyenne,
-l'écart-type et, quand la place le permet, le score de chaque graine. Avec si peu de graines, un intervalle de
-confiance serait très large : montrer chaque graine dit mieux ce que l'on sait \citep{agarwal2021}.
-
-\paragraph{Des règles fixées à l'avance.} Le contrat ne sert qu'au score final (\cref{sec:protocole}). Pour choisir
-une configuration puis un modèle, nous avons écrit les règles avant de voir les résultats : la meilleure moyenne
-sur les graines, puis, dans cette configuration, le meilleur modèle sur 500 vols jamais vus par phase. Le modèle
-final a été choisi ainsi (\cref{sec:solution}).
+Les trois parties utilisent Stable-Baselines3, Gymnasium, MuJoCo et PyTorch. Chaque entraînement est enregistré
+dans un projet Weights \& Biases commun, avec sa configuration, ses courbes d'apprentissage et ses mesures au
+contrat. L'\cref{ann:experiences} et plusieurs figures en sont tirées.

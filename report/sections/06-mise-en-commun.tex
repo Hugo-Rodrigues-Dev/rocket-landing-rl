@@ -1,13 +1,10 @@
-\section{Mise en commun}
+\section{Comparaison des approches}
 \label{sec:commun}
-
-\subsection{Comparaison dans les mêmes conditions}
 \label{sec:comparaison}
 
-Chacun a évalué ses modèles dans son propre environnement, mais sur les mêmes 100 départs du contrat et avec les
-mêmes conditions de succès. Le \cref{tab:comparaison} reprend le meilleur résultat de chacun dans chaque phase.
-Les environnements suivent le même contrat sans être identiques au détail près : un écart de un ou deux points
-d'une ligne à l'autre ne départage personne.
+Chacun a évalué ses modèles dans son propre environnement, sur les mêmes 100 vols du contrat et avec les mêmes
+conditions de succès (\cref{tab:comparaison}). Les environnements diffèrent dans le détail : un ou deux points
+d'écart d'une ligne à l'autre ne départagent personne.
 
 \begin{table}[htbp]
   \centering\small
@@ -31,72 +28,40 @@ d'une ligne à l'autre ne départage personne.
     \bottomrule
   \end{tabular}
   \caption{Meilleur résultat de chaque approche sur les 100 vols du contrat. En rouge, sous le seuil ; « -- » :
-    non évalué. Le PD rallume librement en phases 0 et 1, où le carburant n'est pas limité, et n'allume qu'une
-    fois ensuite. Allumages : moyenne par vol en phase~4. En phases 0 et 1, le modèle final est un second modèle,
-    entraîné de la même façon en phase~0.}
+    non évalué. Allumages : moyenne par vol en phase~4. Le PD rallume librement en phases 0 et 1, sans limite de
+    carburant ; en phases 0 et 1, le modèle final est un second modèle entraîné en phase~0.}
   \label{tab:comparaison}
 \end{table}
 
-Deux approches valident les cinq phases : le relais de Quentin et le modèle final. Leurs réussites sont
-équivalentes en phases 3 et 4, et leurs précisions aussi, à environ 1,1 à 1,3\,m du centre du pont. Elles diffèrent
-par la conduite du moteur : le relais l'allume en moyenne 12 fois par vol et finit avec 12,5\,kg de carburant en
-phase~4, le modèle final l'allume une fois et en garde 17,6\,kg. C'est ce qui nous a fait retenir le modèle final :
-à réussite égale, il respecte une contrainte plus stricte, plus proche d'un vrai booster.
-
-Aucun agent ne bat nettement le PD. Le modèle final fait aussi bien que lui en phases 3 et 4, un peu moins bien en
-phase~2, avec des vols plus courts et plus économes (\cref{sec:resultats}).
-
-\subsection{Ce que chaque approche apporte}
-
-\begin{itemize}
-  \item \textbf{La comparaison des algorithmes (Hugo).} En commandant directement les actionneurs, \algo{ppo}
-        apprend la phase~0 avec environ 7 fois moins de décisions que \algo{sac}, et \algo{td3} plafonne à
-        40\,\%. Ces agents se transfèrent mal aux vagues et au vent : le réservoir est vide dans 433 des 495
-        atterrissages durs.
-  \item \textbf{Le pilote corrigé et le relais (Quentin).} Ajouter une correction apprise à un pilote qui réussit
-        déjà 98 vols sur 100 ne change pas son score (97 à 98\,\%) : il reste trop peu à apprendre. Découper le
-        vol en deux, avec un agent d'approche et un spécialiste des deux derniers mètres, valide en revanche les
-        cinq phases.
-  \item \textbf{Le cadrage et l'architecture (Mathis).} Une récompense qui ne laisse aucune stratégie plus
-        rentable que l'atterrissage, un acteur protégé des erreurs du critique, et la contrainte d'un seul
-        allumage. Le relais part de ce réseau, et le modèle final en est l'aboutissement.
-\end{itemize}
+Le relais de Quentin et le modèle final valident les cinq phases, avec des réussites et des précisions
+équivalentes en phases 3 et 4. Le relais allume le moteur 12 fois par vol et finit avec 12,5\,kg de carburant en
+phase~4 ; le modèle final l'allume une fois et en garde 17,6\,kg. Nous avons retenu le modèle final pour cette
+raison. Aucun agent ne bat nettement le PD ; le modèle final fait jeu égal avec lui en phases 3 et 4, et vole plus
+vite et plus économiquement.
 
 \subsection{Leçons communes}
 
-\begin{itemize}
-  \item \textbf{\algo{ppo} est le plus fiable ici.} Nous y sommes arrivés chacun de notre côté : \algo{sac} et
-        \algo{td3} apprennent plus lentement, ou se bloquent sur un comportement stable mais inutile, comme
-        planer.
-  \item \textbf{Le problème compte plus que l'algorithme.} Les plus grands gains viennent de la récompense, du
-        curriculum, de la fréquence de décision et de l'horizon, pas du changement d'algorithme.
-  \item \textbf{Le carburant est la vraie difficulté.} Il limite le transfert des agents d'Hugo, il motive le
-        relais de Quentin, et il explique la plupart des échecs du modèle final (\cref{sec:echecs}).
-  \item \textbf{Les perturbations s'encaissent mieux qu'elles ne s'apprennent.} Un pilote entraîné au calme
-        passe mieux les vagues et le vent qu'un pilote entraîné dans ces conditions.
-\end{itemize}
+Nous sommes arrivés séparément à la même conclusion sur les algorithmes : \algo{ppo} est le plus fiable ici.
+\algo{sac} a demandé 7 fois plus de décisions pour la phase~0 chez Hugo et n'a pas dépassé la difficulté 0,2 du
+curriculum chez Quentin ; \algo{td3} s'est bloqué sur un comportement stable mais inutile, planer ou sortir de la
+zone, chez Hugo comme chez Mathis. Les plus grands gains sont venus du cadrage du problème, récompense, horizon et
+curriculum, plutôt que du choix de l'algorithme. Le carburant est la principale contrainte : il limite le transfert
+des agents d'Hugo, motive le spécialiste de Quentin et explique la plupart des échecs du modèle final
+(\cref{sec:echecs}). Un pilote entraîné au calme passe mieux les vagues et le vent qu'un pilote entraîné dans
+ces conditions.
 
 \subsection{Analyse statistique}
 \label{sec:statistiques}
 
-Plusieurs sources d'incertitude pèsent sur nos chiffres.
+Un taux mesuré sur 100 vols est imprécis : 95\,\% correspond à un intervalle de confiance à 95\,\% d'environ 89 à
+98\,\% (intervalle de Wilson), et 98,8\,\% sur 500 vols à 97 à 99,5\,\%. Deux pilotes à moins de 5 points l'un de
+l'autre sur 100 vols ne se départagent donc pas. Sur les mêmes départs, un test de McNemar, qui ne compte que les
+vols où un seul des deux pilotes réussit, est plus sensible. Le modèle final et le PD à un seul allumage ne diffèrent
+que sur 4, 3 et 4 vols en phases 2, 3 et 4, sans différence significative (\(p \geq 0{,}12\)) ; le gain du
+spécialiste de Quentin en phase~4 donne \(p \approx 0{,}34\).
 
-\paragraph{Le nombre de vols.} Un taux mesuré sur 100 vols est imprécis : 95\,\% correspond à un intervalle de
-confiance à 95\,\% d'environ 89 à 98\,\% (intervalle de Wilson), et 100\,\% à 96 à 100\,\%. Sur 500 vols,
-98,8\,\% donne 97 à 99,5\,\%. Deux pilotes à moins de 5 points l'un de l'autre sur 100 vols ne se départagent
-donc pas.
-
-\paragraph{Les vols appariés.} Deux pilotes joués sur les mêmes départs se comparent mieux vol par vol, avec un test
-de McNemar, qui ne compte que les vols où un seul des deux réussit. Le modèle final et le PD à un seul allumage ne
-diffèrent que sur 4, 3 et 4 vols en phases 2, 3 et 4 : aucune différence n'est significative (\(p \geq 0{,}12\)).
-Le même test donne \(p \approx 0{,}34\) pour le gain du spécialiste de Quentin en phase~4.
-
-\paragraph{La graine.} À configuration égale, la réussite varie de 86 à 95\,\% d'une graine à l'autre
-(\cref{sec:exp-mathis}). Nous donnons donc moyenne et écart-type sur plusieurs graines dès que possible, comme le
-recommandent \citet{henderson2018} et \citet{agarwal2021}. Retenir la meilleure de quatre graines favorise un
-résultat chanceux : le choix se fait donc sur des vols distincts de ceux du contrat (\cref{sec:selection}), qui
-reste ainsi une mesure non biaisée.
-
-Enfin, les calculs ne sont pas identiques d'une machine à l'autre. Rejoué sur un autre ordinateur, le modèle final
-réussit 96, 96 et 96\,\% des vols du contrat au lieu de 95, 96 et 95\,\% : quelques vols sont à la limite, et une
-différence d'arrondi suffit à les faire basculer. L'écart reste dans l'intervalle de confiance.
+La graine d'entraînement pèse autant : à configuration égale, la réussite varie de 86 à 95\,\%. Nous donnons donc
+moyenne et écart-type sur plusieurs graines \citep{henderson2018,agarwal2021}, et choisissons le modèle final sur
+des vols distincts du contrat, qui reste une mesure non biaisée. Enfin, rejoué sur une autre machine, le modèle
+final fait 96, 96 et 96\,\% au lieu de 95, 96 et 95\,\% : quelques vols limites basculent avec les arrondis du
+calcul, un écart compris dans l'intervalle de confiance.

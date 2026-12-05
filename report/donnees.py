@@ -117,7 +117,7 @@ def annexe(liste: list[dict], tous: list[dict]) -> None:
     t += [r"\end{longtable}", r"\endgroup", r"\paragraph{Campagnes écartées.}", r"\begin{itemize}"]
     for e in EXPERIENCES.get("ecartee", []):
         n = sum(r["nom"].startswith(e["prefixe"]) for r in tous)
-        t.append(rf"  \item {latex(e['motif'])} ({n} runs terminés)")
+        t.append(rf"  \item {latex(e['motif'])} ({n} entraînements)")
     t.append(r"\end{itemize}")
     (SORTIE / "annexe-experiences.tex").write_text(
         "% Généré par donnees.py.\n" + "\n".join(t) + "\n", encoding="utf-8"

@@ -1,4 +1,48 @@
 \section{Reproductibilité}
 \label{ann:reproductibilite}
-% Commandes pour réentraîner et réévaluer, graines, versions (uv.lock), machine.
-\afaire{}
+
+Cette annexe donne ce qu'il faut pour refaire les entraînements et les mesures de la solution retenue.
+
+\paragraph{Logiciels.} Python~3.12, PyTorch~2.15, Stable-Baselines3~2.9, Gymnasium~1.4 et MuJoCo~4.0. Les versions
+de toutes les dépendances sont verrouillées avec le code : une installation neuve retrouve exactement les mêmes.
+La machine d'entraînement est décrite en \cref{sec:exp-mathis}.
+
+\paragraph{Graines.} Chaque usage a sa propre plage de graines, pour qu'aucun vol de mesure ne serve à
+l'entraînement ni au choix d'un modèle (\cref{tab:graines}).
+
+\begin{table}[htbp]
+  \centering\small
+  \begin{tabular}{@{}l l l@{}}
+    \toprule
+    Usage & Graines & Vols \\
+    \midrule
+    Entraînement (réseau, départs, bruit) & 0 à 3, une par entraînement & tirés au fil de l'eau \\
+    Contrôle pendant l'entraînement & \num{1000000} + \num{100000} \(\times\) graine & 40, toujours les mêmes \\
+    Choix du modèle final & \num{30000} à \num{30499} & 500 par phase \\
+    Contrat & \num{10000} à \num{10099} & 100 par phase \\
+    \bottomrule
+  \end{tabular}
+  \caption{Les plages de graines.}
+  \label{tab:graines}
+\end{table}
+
+\paragraph{Déterminisme.} Une même graine redonne le même départ, les mêmes vagues et le même vent. À l'évaluation,
+l'agent joue son action moyenne, sans tirage : sur une même machine, un modèle rejoué sur un vol donne toujours la
+même issue. D'une machine à l'autre, les arrondis du calcul peuvent faire basculer quelques vols limites
+(\cref{sec:statistiques}). L'entraînement, lui, n'est pas garanti identique au bit près, à cause des calculs
+parallèles.
+
+\paragraph{Procédure.} Refaire la solution retenue demande trois étapes :
+\begin{enumerate}
+  \item entraîner la configuration du \cref{tab:fiche}, avec les hyperparamètres du \cref{tab:hyperparametres} :
+        6 millions de décisions en phase~2, un seul allumage, sur les graines 0 à 3 ; 1,5 million de décisions en
+        phase~0, sur les graines 0 et 1 ;
+  \item rejouer le meilleur modèle de chaque entraînement sur les 500 vols de sélection de chaque phase, et garder
+        celui qui en réussit le plus (\cref{sec:selection}) ;
+  \item rejouer le modèle retenu sur les 100 vols du contrat de chaque phase.
+\end{enumerate}
+Sur la machine décrite plus haut, un entraînement de 6 millions de décisions prend environ 80 minutes. Chaque
+entraînement enregistre sa configuration complète et ses courbes dans W\&B.
+
+\paragraph{Données du rapport.} Les tableaux et figures de résultats sont produits par des scripts, à partir des
+entraînements enregistrés et des modèles finaux, et non recopiés à la main.

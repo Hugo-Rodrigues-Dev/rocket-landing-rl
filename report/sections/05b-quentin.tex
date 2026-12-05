@@ -19,8 +19,7 @@ au pilote. Pour la suite, je voulais confier à des politiques apprises
 toutes les décisions du vol.
 
 J’ai donc repris le \textbf{protocole PPO grouped de Mathis}, associé
-au modèle historique
-\href{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/commit/1782e8f}{\texttt{ppo-grouped-phase0.zip}}.
+à son premier modèle entraîné en phase~0.
 Ce modèle, entraîné sur barge fixe, a donné 100 poses sur 100 en
 phase 0 et 99 sur 100 en phase 1 lors du rejeu sur ma scène avec le
 protocole de l’époque. J’ai ensuite reproduit l’entraînement sur ma
@@ -33,8 +32,8 @@ médiane atteint
 coupure automatique, contre \SI{1.27}{\metre\per\second} dans les
 vols réussis. Cette différence m’a donné une piste : garder l’agent
 qui amène la fusée au pont et entraîner un spécialiste à corriger la
-vitesse et l’attitude pendant les derniers mètres. Le
-\href{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/blob/main/players/quentin/README.md#départs-terminaux-mesurés-et-apprentissage-de-la-coupure}{diagnostic}
+vitesse et l’attitude pendant les derniers mètres. Ce
+diagnostic
 repose sur 256 paires de vols depuis les graines 6000 à 6255, en
 phase 3 historique.
 

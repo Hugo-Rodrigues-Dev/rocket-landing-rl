@@ -1,8 +1,8 @@
 \section{Expériences retenues}
 \label{ann:experiences}
-% generated/annexe-experiences.tex : généré par donnees.py à partir de experiences.toml et des runs W&B.
-Chaque campagne pose une question ; chaque ligne est une configuration, résumée sur ses graines (moyenne ± écart-type).
-Les campagnes écartées (essais de démarrage, versions abandonnées de l'environnement, doublons) sont listées avec
-leur raison dans \fichier{report/experiences.toml}.
+% Le tableau (generated/annexe-experiences.tex) est généré par donnees.py à partir des runs W&B.
+Les campagnes d'expériences de Mathis, dans l'ordre où elles ont été menées. Chaque campagne pose une question ;
+chaque ligne est une configuration, résumée sur ses graines (moyenne ± écart-type) et mesurée sur les 100 vols du
+contrat. Précision : écart médian au centre du pont ; durée : temps d'entraînement d'une graine.
 
-\IfFileExists{generated/annexe-experiences.tex}{\input{generated/annexe-experiences}}{\afaire{uv run report/donnees.py}}
+\IfFileExists{generated/annexe-experiences.tex}{\input{generated/annexe-experiences}}{}

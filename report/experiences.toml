@@ -130,8 +130,8 @@ reponse = "Non : 68 % pour la nouvelle observation, 37 % avec gSDE ; seul le bru
 nom = "finale"
 groupe = "mathis"
 prefixe = "finale-v1-"
-etiquettes = { "phase2" = "phase 2, 6 M de pas", "phase0" = "phase 0, 1,5 M de pas" }
-question = "Le modèle final : 6 M de pas, choisi sur 1 500 vols jamais vus."
+etiquettes = { "phase2" = "phase 2, 6 M de décisions", "phase0" = "phase 0, 1,5 M de décisions" }
+question = "Le modèle final : 6 M de décisions, choisi sur 1 500 vols jamais vus."
 reponse = "Doubler l'entraînement ne change pas la moyenne ; la meilleure graine fait 98,7 % sur 1 500 vols jamais vus."
 
 [[campagne]]
@@ -145,11 +145,11 @@ reponse = "Plus régulier (92 % ± 2 %), mais la meilleure graine (95,3 %) reste
 
 # Écartées : présentes dans W&B, mais elles n'apportent rien au rapport.
 [[ecartee]]
-motif = "essais de démarrage (quelques milliers de pas, pour vérifier que l'entraînement tourne)"
+motif = "essais de démarrage (quelques milliers de décisions, pour vérifier que l'entraînement tourne)"
 prefixe = "essai-"
 
 [[ecartee]]
-motif = "versions abandonnées de l'environnement (étape 5), racontées dans la section 2"
+motif = "versions abandonnées de l'environnement, décrites dans la section 2"
 prefixe = "mathis-phase0-"
 
 [[ecartee]]

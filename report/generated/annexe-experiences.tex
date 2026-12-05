@@ -77,9 +77,9 @@ observation v2 & 2 & 4 & 68 \(\pm\) 7 & 2,40 \(\pm\) 0,20 & 1,0 \(\pm\) 0,0 & 15
 v2 + gSDE & 2 & 4 & 36 \(\pm\) 18 & 3,55 \(\pm\) 0,49 & 1,0 \(\pm\) 0,0 & 13,7 \(\pm\) 2,2 & 45 \(\pm\) 3 \\*
 \multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Non : 68 \% pour la nouvelle observation, 37 \% avec gSDE ; seul le bruit réduit sur la poussée aide (+11 points).}} \\
 \addlinespace[6pt]
-\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\texttt{finale}} · Le modèle final : 6 M de pas, choisi sur 1 500 vols jamais vus.} \\*
-phase 0, 1,5 M de pas & 0 & 2 & 100 \(\pm\) 0 & 0,26 \(\pm\) 0,03 & — & — & 20 \(\pm\) 0 \\*
-phase 2, 6 M de pas & 2 & 4 & 92 \(\pm\) 4 & 1,12 \(\pm\) 0,22 & 1,0 \(\pm\) 0,0 & 17,0 \(\pm\) 0,8 & 82 \(\pm\) 3 \\*
+\multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\texttt{finale}} · Le modèle final : 6 M de décisions, choisi sur 1 500 vols jamais vus.} \\*
+phase 0, 1,5 M de décisions & 0 & 2 & 100 \(\pm\) 0 & 0,26 \(\pm\) 0,03 & — & — & 20 \(\pm\) 0 \\*
+phase 2, 6 M de décisions & 2 & 4 & 92 \(\pm\) 4 & 1,12 \(\pm\) 0,22 & 1,0 \(\pm\) 0,0 & 17,0 \(\pm\) 0,8 & 82 \(\pm\) 3 \\*
 \multicolumn{8}{@{}p{\textwidth}@{}}{\leftskip=1em\color{gris}\emph{Doubler l'entraînement ne change pas la moyenne ; la meilleure graine fait 98,7 \% sur 1 500 vols jamais vus.}} \\
 \addlinespace[6pt]
 \multicolumn{8}{@{}p{\textwidth}@{}}{\textbf{\texttt{derniere}} · Bruit réduit sur la poussée et 8 graines : un meilleur modèle ?} \\*
@@ -90,9 +90,9 @@ bruit réduit sur la poussée, 8 graines & 2 & 8 & 92 \(\pm\) 2 & 1,22 \(\pm\) 0
 \endgroup
 \paragraph{Campagnes écartées.}
 \begin{itemize}
-  \item essais de démarrage (quelques milliers de pas, pour vérifier que l'entraînement tourne) (12 runs terminés)
-  \item versions abandonnées de l'environnement (étape 5), racontées dans la section 2 (4 runs terminés)
-  \item essais courts de la campagne phase2-carburant (4 runs terminés)
-  \item même conclusion que phase3-transfert (le curriculum n'est pas la cause de l'oubli) (4 runs terminés)
-  \item même conclusion que phase3-transfert (le jump start n'empêche pas l'oubli) (4 runs terminés)
+  \item essais de démarrage (quelques milliers de décisions, pour vérifier que l'entraînement tourne) (12 entraînements)
+  \item versions abandonnées de l'environnement, décrites dans la section 2 (4 entraînements)
+  \item essais courts de la campagne phase2-carburant (4 entraînements)
+  \item même conclusion que phase3-transfert (le curriculum n'est pas la cause de l'oubli) (4 entraînements)
+  \item même conclusion que phase3-transfert (le jump start n'empêche pas l'oubli) (4 entraînements)
 \end{itemize}

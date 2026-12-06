@@ -2,17 +2,22 @@
 \label{sec:conclusion}
 
 Le modèle retenu, un agent \algo{ppo} à réseau par groupes, valide les cinq phases du contrat en n'allumant son
-moteur qu'une fois : 100\,\% des vols en phases 0 et 1, 95 à 96\,\% en phases 2 à 4, vagues et vent compris. Il fait
-jeu égal avec un contrôleur écrit à la main, en se posant plus vite et avec 40\,\% de carburant en plus.
+moteur qu'une fois : 100\,\% des vols en phases 0 et 1, 95 à 96\,\% en phases 2 à 4, vagues et vent compris.
+En phase~2, il conserve environ 40\,\% de carburant de plus que le contrôleur écrit à la main et se pose
+plus vite. Le contrôleur réussit tous les vols de cette phase et touche le pont plus doucement.
 
 Le problème s'est révélé adapté à l'apprentissage par renforcement, à condition d'être bien posé. Tant que la
 récompense laissait une stratégie plus rentable que l'atterrissage et que l'horizon de l'agent était plus court
-qu'un vol, aucun algorithme ne se posait. Il reste difficile aux limites : avec un seul allumage, les départs très
-décalés et bas épuisent le réservoir, et apprendre directement dans les vagues n'a jamais fonctionné.
+qu'un vol, les premiers agents ne se posaient pas. Avec un seul allumage, les départs très décalés et bas
+épuisent le réservoir. L'entraînement direct dans les vagues est resté en dessous des scores du modèle
+entraîné au calme.
 
 Nous avons surmonté la plupart des difficultés en mesurant avant de changer : des agents qui planaient nous ont fait
 revoir la récompense, un critique qui perturbait l'acteur nous a fait séparer leurs réseaux, et la variance entre
-graines nous a imposé plusieurs graines et des règles de choix fixées à l'avance. La comparaison menée par Hugo
+graines nous a imposé des répétitions et des règles de choix fixées à l'avance. Une configuration mesurée à
+96\,\% sur une graine atteint \moy{84}{9} sur quatre. Cet écart illustre l'incertitude des comparaisons en
+apprentissage par renforcement lorsque peu d'entraînements sont disponibles \citep{henderson2018,agarwal2021}.
+La comparaison menée par Hugo
 a donné des raisons de privilégier \algo{ppo} avec les réglages et budgets testés. Le relais de Quentin a montré
 qu'une politique spécialisée pouvait rattraper une partie des échecs en fin de vol. La solution de Mathis a été
 retenue pour ses résultats sur les cinq phases avec un seul allumage et davantage de carburant à l'arrivée.

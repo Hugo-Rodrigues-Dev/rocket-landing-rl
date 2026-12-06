@@ -33,11 +33,11 @@ d'écart d'une ligne à l'autre ne départagent personne.
   \label{tab:comparaison}
 \end{table}
 
-Le relais de Quentin et le modèle final valident les cinq phases, avec des réussites et des précisions
-équivalentes en phases 3 et 4. Le relais allume le moteur 12 fois par vol et finit avec 12,5\,kg de carburant en
+Le relais de Quentin et le modèle final valident les cinq phases. En phases 3 et 4, leurs taux de réussite
+diffèrent d'un point. Le relais allume le moteur 12 fois par vol et finit avec 12,5\,kg de carburant en
 phase~4 ; le modèle final l'allume une fois et en garde 17,6\,kg. Nous avons retenu le modèle final pour cette
-raison. Aucun agent ne bat nettement le PD ; le modèle final fait jeu égal avec lui en phases 3 et 4, et vole plus
-vite et plus économiquement.
+raison. Le PD conserve un taux de réussite légèrement supérieur en phases 3 et 4. En phase~2, le modèle final
+se pose en moyenne plus vite et conserve davantage de carburant (\cref{sec:resultats}).
 
 \subsection{Leçons communes}
 
@@ -58,15 +58,16 @@ entraîné au calme a mieux supporté les vagues et le vent que celui entraîné
 \subsection{Analyse statistique}
 \label{sec:statistiques}
 
-Un taux mesuré sur 100 vols est imprécis : 95\,\% correspond à un intervalle de confiance à 95\,\% d'environ 89 à
-98\,\% (intervalle de Wilson), et 98,8\,\% sur 500 vols à 97 à 99,5\,\%. Deux pilotes à moins de 5 points l'un de
-l'autre sur 100 vols ne se départagent donc pas. Sur les mêmes départs, un test de McNemar, qui ne compte que les
-vols où un seul des deux pilotes réussit, est plus sensible. Le modèle final et le PD à un seul allumage ne diffèrent
-que sur 4, 3 et 4 vols en phases 2, 3 et 4, sans différence significative (\(p \geq 0{,}12\)) ; le gain du
-spécialiste de Quentin en phase~4 donne \(p \approx 0{,}34\).
+Pour le modèle a posteriori fixé, 95 réussites sur 100 donnent un intervalle de Wilson à 95\,\% d'environ
+89 à 98\,\%. Cet intervalle décrit l'incertitude liée aux départs pour un modèle donné. Sur les 100 départs
+appariés de phase~2, le PD réussit tous les vols et le modèle final en manque cinq
+(\cref{tab:resultats}). Le test exact bilatéral de McNemar donne \(p = 0{,}0625\), calculé sur cinq discordances
+en faveur du PD et zéro en faveur du modèle. En phases 3 et 4, les résultats diffèrent d'une pose sur 100.
+Ces écarts décrivent les scores observés. Démontrer une équivalence demanderait une marge fixée à l'avance
+et un protocole conçu pour la vérifier.
 
-La graine d'entraînement pèse autant : à configuration égale, la réussite varie de 86 à 95\,\%. Nous donnons donc
-moyenne et écart-type sur plusieurs graines \citep{henderson2018,agarwal2021}, et choisissons le modèle final sur
-des vols distincts du contrat, qui reste une mesure non biaisée. Enfin, rejoué sur une autre machine, le modèle
-final fait 96, 96 et 96\,\% au lieu de 95, 96 et 95\,\% : quelques vols limites basculent avec les arrondis du
-calcul, un écart compris dans l'intervalle de confiance.
+La variabilité entre entraînements est une seconde source d'incertitude : à configuration égale, la réussite
+varie de 86 à 95\,\%. Nous donnons la moyenne et l'écart-type entre graines
+\citep{henderson2018,agarwal2021}. Les taux de réussite du contrat et du lot de sélection doivent être lus
+avec le protocole de la \cref{sec:selection}, puisque ces lots ont servi à des décisions différentes.
+Sur une autre machine, le modèle final obtient 96, 96 et 96\,\% au lieu de 95, 96 et 95\,\%.

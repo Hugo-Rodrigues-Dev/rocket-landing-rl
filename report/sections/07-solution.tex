@@ -34,18 +34,21 @@ réglages ont été fixés tôt et modifiés un à un, sans balayage systématiq
 \label{sec:selection}
 
 Pendant l'entraînement, l'agent joue tous les \num{25000} pas 40 vols sans bruit sur des départs réservés à ce
-contrôle, et le modèle qui en réussit le plus est gardé. Le choix final suit des règles écrites avant la campagne :
-la configuration qui réussit le mieux en moyenne sur ses quatre graines, puis, parmi ces graines, le modèle qui
-réussit le mieux sur 500 vols jamais vus par phase. Le contrat n'a servi à aucun choix.
+contrôle, et le modèle qui en réussit le plus est gardé. Pour choisir la configuration de la finale en
+phase~2, nous avons comparé la réussite moyenne des configurations sur le contrat. Parmi celles dont la
+moyenne était à deux points ou moins de la meilleure, nous avons privilégié celle qui obtenait le meilleur
+score sur sa moins bonne graine. Après les entraînements finaux, les modèles ont été départagés sur 500 autres départs par phase,
+selon leur réussite moyenne sur les phases qu'ils pilotent. Les scores du contrat sont les résultats
+officiels, avec une sélection de configuration préalable en phase~2. Les 500 départs constituent un lot de
+sélection du modèle (\cref{tab:graines}).
 
 \subsection{Résultats}
 \label{sec:resultats}
 
-Le modèle de phase~0 se pose dans 100\,\% des vols du contrat en phases 0 et 1. Celui de phase~2 garde la même
-réussite sous les vagues et le vent (\cref{tab:resultats}) ; seules la précision et la stabilisation se dégradent,
-parce que le pont bouge sous la fusée. Par rapport au PD, il se pose en 8,2\,s au lieu de 9,9\,s et garde 17,5\,kg
-de carburant au lieu de 12,2\,kg, mais touche le pont plus vite (1,2 à 1,4\,m/s contre 1,0\,m/s). L'écart entre le
-contrat et les vols jamais vus n'est pas significatif (\cref{sec:statistiques}).
+Le modèle de phase~0 se pose dans 100\,\% des vols du contrat en phases 0 et 1. Celui de phase~2 réussit entre
+95 et 96\,\% des vols sous les différentes conditions. La précision et le temps de stabilisation se dégradent
+quand le pont bouge (\cref{tab:resultats}). En phase~2, il se pose en moyenne en 8,2\,s contre 9,9\,s pour le PD
+et garde 17,5\,kg de carburant contre 12,2\,kg. Sa vitesse au contact est de 1,30\,m/s contre 1,0\,m/s pour le PD.
 
 \begin{table}[H]
   \centering\small
@@ -55,7 +58,7 @@ contrat et les vols jamais vus n'est pas significatif (\cref{sec:statistiques}).
     \midrule
     Réussite, 100 vols du contrat & \textbf{95\,\%} & \textbf{96\,\%} & \textbf{95\,\%} \\
     \quad PD à un seul allumage, mêmes vols & 100\,\% & 97\,\% & 96\,\% \\
-    Réussite, 500 vols jamais vus & 98,8\,\% & 99,0\,\% & 98,4\,\% \\
+    Réussite, 500 vols de sélection & 98,8\,\% & 99,0\,\% & 98,4\,\% \\
     \addlinespace
     Précision & 0,94\,m & 1,05\,m & 1,27\,m \\
     Vitesse verticale au contact & 1,30\,m/s & 1,21\,m/s & 1,39\,m/s \\
@@ -74,13 +77,13 @@ contrat et les vols jamais vus n'est pas significatif (\cref{sec:statistiques}).
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{figures/echecs-departs.pdf}
-  \caption{Départ des 1\,500 vols jamais vus des phases 2 à 4, selon l'issue (les mêmes départs reviennent dans
+  \caption{Départ des 1\,500 vols de sélection des phases 2 à 4, selon l'issue (les mêmes départs reviennent dans
     chaque phase). Zone rose : plus de 27\,m du pont et moins de 95\,m d'altitude. Rejoué sur une autre machine que
     celle de la sélection, le modèle échoue ici 23 fois au lieu de 19.}
   \label{fig:echecs}
 \end{figure}
 
-Rejoué sur les 1\,500 vols jamais vus, le modèle échoue surtout depuis les départs à la fois très décalés et bas
+Rejoué sur les 1\,500 vols de sélection, le modèle échoue surtout depuis les départs à la fois très décalés et bas
 (\cref{fig:echecs}). Ils ne font que 8\,\% des vols mais la moitié des échecs, soit un taux d'échec de 10\,\% contre
 moins de 1\,\% ailleurs. Dans 18 échecs sur 23, le réservoir est vide ; la plupart finissent en atterrissage dur
 (11) ou dans la mer à côté du pont (6). Sans aérodynamique, seul le moteur déplace la fusée sur le côté : pour

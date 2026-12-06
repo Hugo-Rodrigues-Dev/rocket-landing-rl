@@ -1,11 +1,14 @@
 \begin{abstract}
 Nous apprenons à une fusée à se poser sur une barge en mer, par apprentissage par renforcement, dans un simulateur
 3D écrit avec MuJoCo et compatible Gymnasium. La fusée part d'une centaine de mètres d'altitude et pilote son
-moteur orientable et ses propulseurs d'attitude. Le problème se durcit en cinq phases : barge mobile, carburant
-limité, vagues, puis vent. Nous avons comparé \algo{ppo}, \algo{sac} et \algo{td3} et plusieurs réseaux ;
-\algo{ppo} est le plus fiable. L'agent retenu, entraîné au calme avec un réseau par groupes, se pose en un seul
+moteur orientable et ses propulseurs d'attitude. Le problème se durcit en cinq phases : barge fixe, barge mobile,
+carburant limité, vagues, puis vent. Nous avons évalué \algo{ppo}, \algo{sac}, \algo{td3}, \algo{trpo} et, lors
+d'un essai court, \algo{tqc}. Les résultats ont motivé le choix de \algo{ppo}. L'agent retenu, entraîné au calme
+avec un réseau par groupes, se pose en un seul
 allumage du moteur dans 95 à 96\,\% des vols des phases 2 à 4, vagues et vent compris.
 \end{abstract}
 
-\paragraph{Liens.} Code : \url{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl} ·
-Démo : \url{https://rocket-landing.mathislambert.fr} · Rapport W\&B : \afaire{lien}
+\paragraph{Liens.}
+\href{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl}{Code source} ·
+\href{https://rocket-landing.mathislambert.fr}{Démo 3D} ·
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/table}{Projet W\&B}

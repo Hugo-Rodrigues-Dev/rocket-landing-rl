@@ -55,10 +55,11 @@ Un agent est évalué sur 100 vols fixes, les graines 10\,000 à 10\,099, jamais
 jouant l'action moyenne de sa politique. Un vol réussi finit avec les quatre pieds sur le pont, une vitesse
 relative sous 0,2\,m/s et une rotation sous 0,1\,rad/s. Sur les vols réussis, nous mesurons aussi la précision
 (distance médiane au centre du pont), la vitesse verticale au contact (au-delà de 2\,m/s, l'atterrissage est dur
-et compte comme un échec), le carburant restant et le nombre d'allumages. Pour choisir un modèle, nous utilisons
-d'autres vols, les graines 30\,000 à 30\,499, appelés \emph{vols jamais vus}. Deux entraînements identiques lancés
-avec deux graines différentes ne donnent pas le même agent \citep{henderson2018} : chaque configuration est
-entraînée plusieurs fois, et « \moy{92}{4} » désigne la moyenne et l'écart-type sur ces graines.
+et compte comme un échec), le carburant restant et le nombre d'allumages. Le choix du modèle final utilise un
+lot distinct, les graines 30\,000 à 30\,499, que nous appelons \emph{vols de sélection} (\cref{sec:selection}).
+Deux entraînements identiques lancés avec deux graines différentes peuvent donner des agents différents
+\citep{henderson2018}. Quand une configuration est répétée, « \moy{92}{4} » désigne la moyenne et l'écart-type
+entre graines d'entraînement.
 
 \subsection{Ce qui a changé en cours de projet}
 \label{sec:cadrage}
@@ -108,5 +109,9 @@ Chacun a écrit son environnement à partir du contrat ; nous décrivons celui d
 retenue. Il respecte l'API Gymnasium \citep{towers2024} et passe son vérificateur. Une même graine redonne le même
 épisode, et la phase se choisit par un simple numéro. Les réglages de l'agent (récompense, fréquence de décision,
 observation) sont séparés de ceux de la tâche, que l'évaluation remet toujours à l'identique. L'environnement joue
-environ 3\,500 décisions par seconde sur un cœur, et des tests automatiques vérifient la physique, les fins
-d'épisode, la récompense et les mesures.
+environ 3\,500 décisions par seconde sur un cœur. Les tests vérifient notamment qu'une graine reproduit le même
+épisode, qu'un contact trop rapide compte comme un échec, qu'une fusée posée suit le pont et que le vent est
+activé à partir de la phase~4. La démo 3D permet de choisir le pilote, la phase et le départ puis de rejouer les
+trajectoires enregistrées par MuJoCo. Le
+\href{https://github.com/Hugo-Rodrigues-Dev/rocket-landing-rl/blob/main/players/mathis/README.md}{guide du simulateur}
+donne les commandes de rendu et de test.

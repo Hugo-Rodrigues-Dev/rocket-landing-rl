@@ -4,10 +4,13 @@
 \subsection{Algorithmes}
 \label{sec:algorithmes}
 
-Nous avons comparé trois algorithmes acteur-critique pour actions continues, implémentés dans Stable-Baselines3
-\citep{raffin2021} (\cref{tab:algorithmes}). \algo{ppo} \citep{schulman2017} apprend sur politique : il joue un
-lot de vols, estime l'avantage de chaque action avec GAE \citep{schulman2015}, fait quelques passes de gradient
-en écrêtant l'écart à l'ancienne politique, puis jette le lot. \algo{sac} \citep{haarnoja2018} et \algo{td3}
+Les trois algorithmes principaux sont \algo{ppo}, \algo{sac} et \algo{td3}, implémentés dans Stable-Baselines3
+\citep{raffin2021} (\cref{tab:algorithmes}). Hugo a élargi la comparaison à \algo{trpo} sur barge mobile et à
+\algo{tqc} dans un essai exploratoire sur barge fixe (\cref{sec:exp-hugo}).
+
+\algo{ppo} \citep{schulman2017} apprend sur politique : il joue un
+lot de trajectoires, estime l'avantage de chaque action avec GAE \citep{schulman2016gae}, fait quelques passes de
+gradient avec un objectif écrêté sur le rapport des probabilités d'action, puis jette le lot. \algo{sac} \citep{haarnoja2018} et \algo{td3}
 \citep{fujimoto2018} apprennent hors politique, en réutilisant une mémoire de transitions ; \algo{sac} maximise en
 plus l'entropie de sa politique, \algo{td3} explore avec un bruit fixe ajouté à une politique déterministe.
 
@@ -24,9 +27,17 @@ plus l'entropie de sa politique, \algo{td3} explore avec un bruit fixe ajouté �
     Faiblesse & beaucoup de transitions & sensible à l'échelle de la récompense & instable \\
     \bottomrule
   \end{tabularx}
-  \caption{Les trois algorithmes comparés.}
+  \caption{Les trois algorithmes principaux.}
   \label{tab:algorithmes}
 \end{table}
+
+\algo{trpo} \citep{schulman2015} réutilise des trajectoires récentes comme \algo{ppo}, mais impose une
+contrainte sur la divergence KL pour limiter le changement de politique. Hugo l'a essayé en reprenant des
+poids \algo{ppo} sur barge mobile, où les mises à jour successives dégradaient parfois les poses. Du côté des
+méthodes à mémoire de transitions, \algo{td3} s'appuie sur le minimum de deux critiques et retarde les mises
+à jour de l'acteur. \algo{tqc} \citep{kuznetsov2020} estime une distribution de retours et en retire les
+quantiles supérieurs pour limiter la surestimation. Ces mécanismes motivent les essais en commande directe
+de la \cref{sec:exp-hugo}.
 
 Un vol compte jusqu'à 300 décisions et l'atterrissage, qui porte l'essentiel de la récompense, n'arrive qu'à la
 fin ; avec \(\gamma = 0{,}998\), l'horizon effectif est de 50\,s. Le critique doit donc estimer des valeurs
@@ -58,6 +69,14 @@ bloc : deux couches de 64 neurones chez Hugo, de 256 au départ chez Mathis. Le 
 Mathis utilisent ensuite un réseau par groupes (\cref{fig:reseau}). Chaque groupe de l'observation (guidage,
 attitude, contexte) passe dans son propre encodeur, une couche de 64 neurones suivie de LayerNorm et de SiLU,
 avant fusion et tête de 256 neurones. La normalisation garde des échelles comparables d'un groupe à l'autre.
+
+Ce découpage permet de traiter séparément l'écart au pont, l'attitude de la fusée et les contraintes du vol avant
+de les combiner pour décider. En phase~0, à budget et graine identiques, le réseau par groupes atteint les départs
+complets après \num{316000} décisions contre \num{881000} pour le perceptron et réduit l'écart médian au centre
+de 0,64 à 0,22\,m. Les deux réseaux atteignent 100\,\% de réussite. Ce duel porte sur une graine et les réseaux
+diffèrent aussi en nombre de paramètres (\cref{tab:mathis-reseau}). En phase~2, l'ablation sur quatre graines
+donne \moy{98}{1} avec la tête de 256 neurones comme avec le réseau élargi, pour 38 contre 60 minutes
+d'entraînement en moyenne (\cref{fig:mathis-concepts}).
 
 \begin{figure}[htbp]
   \centering
@@ -107,4 +126,10 @@ l'entraînement seulement, rend aussi les erreurs du critique plus régulières 
 
 Les trois parties utilisent Stable-Baselines3, Gymnasium, MuJoCo et PyTorch. Chaque entraînement est enregistré
 dans un projet Weights \& Biases commun, avec sa configuration, ses courbes d'apprentissage et ses mesures au
-contrat. L'\cref{ann:experiences} et plusieurs figures en sont tirées.
+contrat. Les courbes de développement servent à lire la progression, et les mesures sur vols complets permettent
+de comparer réussite, précision, vitesse au contact et carburant. L'\cref{ann:experiences} détaille les campagnes
+de Mathis. Le
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/reports/Hugo-R-sultats-des-agents-en-commande-directe--VmlldzoxODM5NTkxMw}{rapport W\&B de Hugo}
+présente les courbes de commande directe et
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/artifacts/experiment-reports/quentin-experiment-reports/v0}{l'archive W\&B de Quentin}
+contient les résultats du relais.

@@ -3,14 +3,17 @@
 \auteur{Hugo}
 
 \subsubsection{Approche}
-J'ai comparé plusieurs algorithmes qui commandent directement la poussée et la tuyère : \algo{ppo}, \algo{sac} et
-\algo{td3} de Stable-Baselines3, et \algo{tqc} et \algo{trpo} de son extension. \algo{tqc} est une variante de
-\algo{sac} qui tronque les estimations de valeur les plus élevées ; \algo{trpo} limite le changement de politique
-par une contrainte sur la divergence KL, là où \algo{ppo} l'écrête. Le réseau est un perceptron de deux couches de
-64 neurones, qui lit 15 mesures dans le repère de la fusée ; l'agent décide à 20\,Hz avec \(\gamma = 0{,}995\). Un
-curriculum part de près du pont et élargit les départs jusqu'à ceux du contrat. Les sauvegardes sont classées sur
-des départs de développement distincts du contrat, et les budgets ont été ajustés aux progrès observés
-(\cref{tab:hugo-reglages}).
+J'ai comparé cinq algorithmes pour déterminer lequel privilégier avec une commande directe de la poussée et de
+la tuyère. Sur barge fixe, j'ai testé si la réutilisation des transitions par \algo{sac} et \algo{td3} permettait
+d'atteindre le seuil de réussite avec moins de décisions que \algo{ppo}. J'ai aussi essayé brièvement \algo{tqc},
+une variante proche de \algo{sac} qui tronque les estimations de valeur les plus élevées. Sur barge mobile,
+j'ai repris un \algo{ppo} entraîné avec \algo{trpo} pour tester une autre façon de limiter les mises à jour de la
+politique, par une contrainte sur la divergence KL.
+
+Le réseau est un perceptron de deux couches de 64 neurones qui lit 15 mesures dans le repère de la fusée.
+L'agent décide à 20\,Hz avec \(\gamma = 0{,}995\). Un curriculum part de près du pont et élargit les départs
+jusqu'à ceux du contrat. J'ai ajusté les budgets aux progrès observés et classé les sauvegardes sur des départs
+de développement distincts du contrat (\cref{tab:hugo-reglages}).
 
 \begin{table}[htbp]
   \centering\small
@@ -54,20 +57,17 @@ des départs de développement distincts du contrat, et les budgets ont été aj
   \label{tab:hugo-resultats}
 \end{table}
 
-\algo{ppo} et \algo{sac} valident la phase~0 (\cref{tab:hugo-resultats}), mais \algo{sac} demande 7,4 fois plus de
-décisions, et seulement après une forte baisse du taux de son acteur. \algo{td3} finit 57 vols hors zone ;
-\algo{tqc}, prometteur près du pont, ne touche jamais le pont depuis les départs complets, et je l'ai arrêté tôt. En
-phase~1, \algo{ppo} se pose 9 fois de plus que \algo{trpo}, plus précisément, bien que tous deux touchent le pont
-sur les 100 vols. Transféré aux vagues et au vent, \algo{ppo} plafonne à 21 et 20\,\%.
+\paragraph{Barge fixe.} \algo{ppo} et \algo{sac} atteignent le seuil de 95\,\% (\cref{tab:hugo-resultats}). Le
+candidat \algo{sac} demande 7,4 fois plus de décisions et atteint ce seuil après une forte réduction du taux
+d'apprentissage de l'acteur. \algo{td3} réussit 40 poses et termine 57 vols hors zone malgré un taux
+d'apprentissage de l'acteur réduit. \algo{tqc} donne des résultats encourageants près du pont, mais son
+candidat ne touche jamais le pont depuis les départs complets. J'ai arrêté cet essai après 32\,768 décisions.
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\linewidth]{fig-hugo-progression.pdf}
-  \caption{Réussite au fil de l'entraînement, sur 20 départs complets de développement par contrôle. Traits
-    verticaux : checkpoints retenus ; lignes horizontales : seuils. Une reprise par candidat, sans lissage ;
-    \algo{sac} commence après 5 millions de décisions déjà apprises.}
-  \label{fig:hugo-progression}
-\end{figure}
+\paragraph{Barge mobile.} Les deux candidats touchent le pont sur les 100 vols, mais \algo{ppo} réussit neuf
+poses de plus que \algo{trpo} et se pose plus près du centre (écart médian de 2,05\,m contre 3,04\,m). Le
+compteur de \algo{trpo} commence à la reprise du modèle source, ce qui empêche de comparer directement le
+coût des deux entraînements. Après transfert aux vagues et au vent, les meilleurs candidats \algo{ppo}
+atteignent 21 et 20\,\% de réussite.
 
 \subsubsection{Analyse}
 
@@ -78,5 +78,16 @@ donc garder le meilleur checkpoint ; les journaux ne suffisent pas à expliquer 
 En phases 3 et 4, le réservoir est vide dans 433 des 495 atterrissages durs : l'agent n'a pas appris à garder du
 carburant pour le freinage final. J'ai consacré peu de budget à ce transfert (16\,384 puis 65\,536 décisions par
 phase), et il aurait fallu entraîner sur des états réellement rencontrés en descente, avec leur vitesse et leur
-carburant. Ces essais justifient de poursuivre avec \algo{ppo}, sans établir un classement général : les budgets
-sont inégaux, et récompense, curriculum et taux ont varié en même temps.
+carburant. J'ai privilégié \algo{ppo} pour la suite du projet, car il a atteint le seuil de la phase~0 avec le
+plus petit nombre de décisions parmi les candidats qui l'ont validée et a obtenu le meilleur résultat sur barge
+mobile. Cette comparaison guide le choix pour notre projet. Pour isoler l'effet de chaque algorithme, il
+faudrait aligner les budgets et contrôler les variations de récompense, de curriculum et de taux d'apprentissage.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig-hugo-progression.pdf}
+  \caption{Réussite au fil de l'entraînement, sur 20 départs complets de développement par contrôle. Traits
+    verticaux : checkpoints retenus ; lignes horizontales : seuils. Une reprise par candidat, sans lissage ;
+    \algo{sac} commence après 5 millions de décisions déjà apprises.}
+  \label{fig:hugo-progression}
+\end{figure}

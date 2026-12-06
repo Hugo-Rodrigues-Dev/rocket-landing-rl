@@ -4,8 +4,11 @@
 \subsection{Algorithmes}
 \label{sec:algorithmes}
 
-Nous avons comparé trois algorithmes acteur-critique pour actions continues, implémentés dans Stable-Baselines3
-\citep{raffin2021} (\cref{tab:algorithmes}). \algo{ppo} \citep{schulman2017} apprend sur politique : il joue un
+Les trois algorithmes principaux sont \algo{ppo}, \algo{sac} et \algo{td3}, implémentés dans Stable-Baselines3
+\citep{raffin2021} (\cref{tab:algorithmes}). Hugo a élargi la comparaison à \algo{trpo} sur barge mobile et à
+\algo{tqc} dans un essai exploratoire sur barge fixe (\cref{sec:exp-hugo}).
+
+\algo{ppo} \citep{schulman2017} apprend sur politique : il joue un
 lot de vols, estime l'avantage de chaque action avec GAE \citep{schulman2015}, fait quelques passes de gradient
 en écrêtant l'écart à l'ancienne politique, puis jette le lot. \algo{sac} \citep{haarnoja2018} et \algo{td3}
 \citep{fujimoto2018} apprennent hors politique, en réutilisant une mémoire de transitions ; \algo{sac} maximise en
@@ -24,7 +27,7 @@ plus l'entropie de sa politique, \algo{td3} explore avec un bruit fixe ajouté �
     Faiblesse & beaucoup de transitions & sensible à l'échelle de la récompense & instable \\
     \bottomrule
   \end{tabularx}
-  \caption{Les trois algorithmes comparés.}
+  \caption{Les trois algorithmes principaux.}
   \label{tab:algorithmes}
 \end{table}
 

@@ -24,6 +24,7 @@ installer : importer le dossier `report/` sur Overleaf, compilateur XeLaTeX.
 | `figures/`                | images faites à la main (rendus de la démo, bandes d'images des vols)                                             |
 | `experiences.toml`        | les campagnes retenues pour l'annexe A : une question, une réponse ; ce qui n'apporte rien va dans `[[ecartee]]` |
 | `donnees.py`              | W&B → `generated/` : l'annexe A et les figures (versionnés : compiler ne demande pas W&B)                       |
+| `wandb_rapport.py` | le rapport W&B publié (annexe W&B), depuis `experiences.toml` : `WANDB_BASE_URL=https://api.forge.coreweave.com uv run report/wandb_rapport.py` |
 | `scene.py` | les rendus MuJoCo de la scène (`figures/scene-*.png`) : `uv run python report/scene.py` |
 | `vols.py` | la poussée de trois pilotes sur un même vol (`figures/vol-allumages.pdf`) : `uv run python report/vols.py` |
 | `echecs.py` | `figures/echecs-departs.pdf` : départ des vols jamais vus du modèle final, selon l'issue (section 7) |

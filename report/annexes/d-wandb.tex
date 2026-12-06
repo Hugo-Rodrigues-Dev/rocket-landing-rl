@@ -1,49 +1,11 @@
 \clearpage
-\section{Export du rapport Weights \& Biases}
+\section{Le rapport Weights \& Biases}
 \label{ann:wandb}
 
-Cette annexe reprend les 18 graphiques de l’export LaTeX natif de Weights \& Biases,
-dans l’ordre fourni par la plateforme. L’export mêle des expériences présentées au
-chapitre~\ref{sec:experiences} et des essais exploratoires. Certains panneaux affichent
-au plus dix exécutions. Les résultats retenus et leur protocole sont détaillés dans le chapitre.
-
-\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/reports/Untitled-Report--VmlldzoxODQxMzg1MA}{\underline{Consulter le rapport source sur Weights \& Biases}}
-(accès selon les droits sur le projet).
-
-\subsection{Évaluations et essais historiques}
-Les panneaux couvrent le nombre d’entraînements importés, les contacts, les poses, l’écart au centre, le retour moyen et l’angle moyen à l’impact. Ils rassemblent plusieurs séries d’essais.
-
-\begin{center}
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-4-Panel-0-7op2gip6m.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-4-Panel-1-i0v2a8ac0.png}\par\medskip
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-4-Panel-2-yv44p8dq4.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-4-Panel-3-wvdepdr8m.png}\par\medskip
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-4-Panel-4-xex7xy5cy.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-4-Panel-5-ydpwspahc.png}
-\end{center}
-
-\clearpage
-\subsection{Progression dans le curriculum}
-Les panneaux montrent le taux de réussite dans la tranche de difficulté la plus élevée, le taux de réussite du curriculum, le nombre de décisions, la précision médiane et deux issues d’échec.
-
-\begin{center}
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-6-Panel-0-jpmgp081e.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-6-Panel-1-ie3tl7id7.png}\par\medskip
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-6-Panel-2-pc3dh7ufe.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-6-Panel-3-8nsmo1rsh.png}\par\medskip
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-6-Panel-4-iglx2mfbl.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-6-Panel-5-a4zm43ov4.png}
-\end{center}
-
-\clearpage
-\subsection{Suivi de l’entraînement}
-Les panneaux montrent la perte du critique, la dispersion des actions, la perte de politique, le nombre de mises à jour, la perte totale et le taux d’apprentissage.
-
-\begin{center}
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-8-Panel-0-4tdc5n9sb.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-8-Panel-1-ocs5qsdjp.png}\par\medskip
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-8-Panel-2-iym0lgbj9.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-8-Panel-3-vhl0z13fi.png}\par\medskip
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-8-Panel-4-pu27vfwb0.png}\hspace{.035\linewidth}%
-  \includegraphics[width=.425\linewidth]{annexes/wandb-charts/Section-8-Panel-5-rw5cem7t1.png}
-\end{center}
+Toutes les expériences sont suivies dans Weights \& Biases. Le
+\href{https://forge.coreweave.com/wandb/quentin-bouchot-cpe-lyon-formation-continue/rocket-landing-rl/reports/Atterrissage-autonome-d-une-fus-e-par-apprentissage-par-renforcement--VmlldzoxODQxNTA4OQ?accessToken=f6aucn2b8u5zd9ovy2enn3tqqder3q9nmhy64rhjo5093skemxkrw08vlu84ppec}{rapport W\&B du projet} reprend le problème, le MDP, les méthodes, la
+comparaison et le modèle final de cet article. Il ajoute, pour chaque campagne de Mathis, trois graphiques :
+la réussite pendant l'entraînement, la réussite au contrat et une seconde mesure (carburant, allumages ou
+précision), en moyenne et écart-type entre graines, avec la liste des runs. Les parties d'Hugo et de Quentin y
+reprennent leurs propres graphiques. Le rapport est construit par \texttt{report/wandb\_rapport.py} à partir de
+\texttt{experiences.toml}, la même sélection que l'annexe~A.

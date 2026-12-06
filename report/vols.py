@@ -61,7 +61,9 @@ def main() -> None:
         v = vol(pilote, un)
         i = v["info"]
         n = i["ignitions"]
-        resume = f"{n} allumage{'s' if n > 1 else ''} · {i['fuel_remaining']:.1f} kg restants".replace(".", ",")
+        resume = f"{n} allumage{'s' if n > 1 else ''} · {i['fuel_remaining']:.1f} kg restants".replace(
+            ".", ","
+        )
         print(nom, resume, i["outcome"])
         ax.fill_between(v["t"], v["poussee"], step="post", color=couleur, alpha=0.25, linewidth=0)
         ax.step(v["t"], v["poussee"], where="post", color=couleur, linewidth=1.0)
@@ -69,7 +71,9 @@ def main() -> None:
         ax.axvline(contact, color="#111827", linewidth=0.8)
         ax.text(contact + 0.1, 80, "contact", fontsize=7, color="#111827")
         ax.axhline(60, color=GRIS, linewidth=0.6, linestyle=":")
-        ax.text(0.02, 1.02, nom, transform=ax.transAxes, fontsize=8.5, color=couleur, weight="bold", va="bottom")
+        ax.text(
+            0.02, 1.02, nom, transform=ax.transAxes, fontsize=8.5, color=couleur, weight="bold", va="bottom"
+        )
         ax.text(0.99, 1.02, resume, transform=ax.transAxes, fontsize=8, color=GRIS, ha="right", va="bottom")
         ax.set_ylim(0, 105)
         ax.set_yticks([0, 60, 100])

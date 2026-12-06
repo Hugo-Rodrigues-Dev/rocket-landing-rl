@@ -2,9 +2,9 @@
 
     uv run python report/echecs.py
 
-Rejoue le modèle final (un seul allumage) sur 500 vols par phase, graines 30 000 à 30 499, et place chaque départ
-selon son décalage au pont et son altitude, coloré selon l'issue. Sortie : figures/echecs-departs.pdf, et un
-résumé des échecs dans le terminal.
+Rejoue le modèle final (un seul allumage) sur 500 vols par phase, graines 30 000 à 30 499.
+Place chaque départ selon son décalage au pont et son altitude, coloré selon l'issue.
+Sortie : figures/echecs-departs.pdf et un résumé des échecs dans le terminal.
 """
 
 from collections import Counter
@@ -24,9 +24,20 @@ ICI = Path(__file__).resolve().parent
 MODELE = str(ICI.parent / "players" / "mathis" / "models" / "ppo-final-phase2.zip")
 GRAINES = range(30_000, 30_500)
 # Les réglages d'entraînement du modèle final, comme à la sélection.
-REGLAGES = ["single_burn=true", "reward.w_quick=10", "reward.w_settle=10", "reward.w_touch=30", "observation=v1"]
-NOMS = {"hard_landing": "atterrissage dur", "water": "à l'eau", "crash": "crash", "out_of_bounds": "hors zone",
-        "timeout": "temps écoulé"}  # fmt: skip
+REGLAGES = [
+    "single_burn=true",
+    "reward.w_quick=10",
+    "reward.w_settle=10",
+    "reward.w_touch=30",
+    "observation=v1",
+]
+NOMS = {
+    "hard_landing": "atterrissage dur",
+    "water": "à l'eau",
+    "crash": "crash",
+    "out_of_bounds": "hors zone",
+    "timeout": "temps écoulé",
+}
 
 
 def vols(phase: int) -> list[dict]:

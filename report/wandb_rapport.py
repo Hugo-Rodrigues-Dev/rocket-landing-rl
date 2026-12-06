@@ -10,8 +10,8 @@ met à jour le rapport publié (RAPPORT) ; son lien de partage, dans l'article, 
 la
 place un brouillon séparé, pour essayer des changements sans toucher au rapport publié.
 
-Chaque campagne de Mathis devient une question, trois graphiques (courbe d'apprentissage, réussite au contrat,
-une seconde mesure), tous en moyenne ± écart-type entre graines, et la réponse de experiences.toml. Les
+La partie de Mathis (PARTIE_MATHIS) suit le format de celles de Hugo et de Quentin : quatre questions, chacune
+avec une courbe d'apprentissage et la réussite au contrat, en moyenne ± écart-type entre graines. Les
 parties de
 Hugo et de Quentin sont reprises telles quelles du rapport de Quentin (SOURCE_EQUIPE). Le texte résume
 l'article :
@@ -43,19 +43,49 @@ LIENS = [
     ("Démo 3D", "https://rocket-landing.mathislambert.fr"),
 ]
 
-# La seconde mesure de chaque campagne, selon ce qu'elle étudie (par défaut : la précision).
-CARBURANT = ("contract/fuel_remaining_mean_kg", "Carburant restant (kg), vols réussis du contrat")
-ALLUMAGES = ("contract/ignitions_mean", "Allumages par vol, contrat")
-PRECISION = ("contract/precision_median_m", "Précision médiane (m), vols réussis du contrat")
-SECONDE = {
-    "phase2-debuts": CARBURANT,
-    "phase2-carburant": CARBURANT,
-    "phase2-graines": CARBURANT,
-    "un-allumage": ALLUMAGES,
-    "observation": ALLUMAGES,
-    "finale": CARBURANT,
-    "derniere": CARBURANT,
-}
+# La partie de Mathis, au même format que celles de Hugo et de Quentin : quatre questions, un groupe de
+# graphiques chacune. Une question réunit des configurations de plusieurs campagnes de experiences.toml :
+# (campagne, None) les prend toutes ; (campagne, {étiquette: nouveau nom}) seulement celles-là, renommées.
+PARTIE_MATHIS = [
+    (
+        "Le coût du carburant dans la récompense (phase 2)",
+        [("phase2-carburant", None), ("phase2-graines", {"1 par kg": "1 par kg, 4 graines"})],
+        "Sans coût, l'agent gaspille ; avec un coût fort, il n'ose plus allumer. 1 par kg donne 96 % "
+        "sur une graine, mais 84 % ± 9 sur quatre : la première graine était favorable.",
+    ),
+    (
+        "Ce qui fait apprendre PPO (phase 2)",
+        [
+            ("jambes", {"phase 2 depuis zéro": "référence"}),
+            ("concepts", {"critique séparé": "critique séparé", "réseau large": "réseau large",
+                          "retours normalisés": "retours normalisés"}),
+            ("combinee", None),
+        ],
+        "Partant de 90 % ± 4, le critique séparé, le réseau large et les retours normalisés montent "
+        "chacun vers 98 à 99,5 %. Les trois ensemble font 98 % ± 1 : plus régulier, pas meilleur. "
+        "L'ablation montre que le réseau large ne sert à rien et ralentit l'entraînement de 40 à 55 "
+        "%.",
+    ),
+    (
+        "Les vagues : entraîner dedans ou transférer ? (phase 3)",
+        [
+            ("phase3-direct", {"vagues du contrat d'emblée": "entraîné dans les vagues"}),
+            ("phase3-transfert", None),
+            ("jambes", {"phase 3, repris du modèle de phase 2": "repris, pont à ±2,1° et jambes amorties"}),
+        ],
+        "Entraîné d'emblée dans les vagues, l'agent plafonne vers 17 %. Repris du modèle de phase 2, "
+        "il oublie (de 71 % à environ 40 %). Avec le pont à ±2,1° et des jambes amorties, le "
+        "transfert n'apporte toujours rien : le meilleur modèle reste celui de phase 2, rejoué tel "
+        "quel (91 %).",
+    ),
+    (
+        "Un seul allumage (phase 2)",
+        [("un-allumage", None), ("derniere", None)],
+        "Le moteur ne s'allume qu'une fois, comme sur un Falcon 9 : 86 % ± 10, puis 91 % ± 2 avec des"
+        " bonus d'efficacité, et 92 % ± 2 sur 8 graines avec un bruit réduit sur la poussée. Le "
+        "modèle final en est issu (section 6).",
+    ),
+]  # fmt: skip
 
 
 _vers_modele = wr.BarPlot._to_model
@@ -111,8 +141,7 @@ def runset(nom: str, runs: list) -> wr.Runset:
     )
 
 
-def grille(campagne: dict, confs: dict[str, list]) -> wr.PanelGrid:
-    mesure, titre = SECONDE.get(campagne["nom"], PRECISION)
+def grille(confs: dict[str, list]) -> wr.PanelGrid:
     # légende : le nom de la configuration (le runset), sans le « group: mathis » du regroupement
     moyenne = {"groupby_aggfunc": "mean", "groupby_rangefunc": "stddev", "legend_template": "${runsetName}"}
     return wr.PanelGrid(
@@ -127,16 +156,15 @@ def grille(campagne: dict, confs: dict[str, list]) -> wr.PanelGrid:
                 smoothing_type="exponential",
                 title_x="décisions",
                 **moyenne,
-                layout=wr.Layout(x=0, y=0, w=12, h=8),
+                layout=wr.Layout(x=0, y=0, w=14, h=8),
             ),
             wr.BarPlot(
                 title="Réussite au contrat (100 vols)",
                 metrics=["contract/success_rate"],
                 range_x=(0, 1),
                 **moyenne,
-                layout=wr.Layout(x=12, y=0, w=6, h=8),
+                layout=wr.Layout(x=14, y=0, w=10, h=8),
             ),
-            wr.BarPlot(title=titre, metrics=[mesure], **moyenne, layout=wr.Layout(x=18, y=0, w=6, h=8)),
         ],
     )
 
@@ -253,17 +281,18 @@ s'effondrer. Le bruit est délicat sur la poussée : près du seuil d'allumage, 
 avec un seul allumage, allumer trop tôt est définitif. Un curriculum fait passer les départs d'une position
 facile (2 à 6 m au-dessus du pont) à ceux du contrat dès que l'agent réussit 80 % de 20 vols sans bruit.
 
-**Réseaux** : le perceptron par défaut de SB3 lit toute l'observation d'un bloc. Notre réseau par groupes
-passe chaque groupe (guidage, attitude, contexte) dans son propre encodeur de 64 neurones (LayerNorm, SiLU)
-avant une fusion et une tête de 256 neurones. En phase 0, à budget égal, il atteint les départs complets en
-316 000 décisions contre 881 000 pour le perceptron, et divise par trois l'écart au centre (0,22 m contre 0,64
-m).
+**Réseaux** : le perceptron par défaut de SB3 lit toute l'observation d'un bloc. Le relais de Quentin et
+l'agent de Mathis utilisent un réseau par groupes, qui passe chaque groupe (guidage, attitude, contexte) dans
+son propre encodeur de 64 neurones (LayerNorm, SiLU) avant une fusion et une tête de 256 neurones. En phase 0,
+à budget égal, il atteint les départs complets en 316 000 décisions contre 881 000 pour le perceptron, et
+divise par trois l'écart au centre (0,22 m contre 0,64 m).
 """
 
 MATHIS = """
-Chaque question est une campagne : une ou plusieurs configurations, chacune répétée sur plusieurs graines. Les
-trois graphiques montrent la moyenne et l'écart-type entre graines : la réussite pendant l'entraînement, la
-réussite au contrat, et une seconde mesure. Le tableau sous chaque graphique liste les runs.
+Mathis a gardé PPO avec un réseau par groupes, entraîné en phase 2 puis rejoué tel quel en phases 3 et 4, et a
+contraint le moteur à un seul allumage. Chaque configuration est répétée sur 1 à 8 graines : courbes et barres
+montrent la moyenne et l'écart-type entre graines. Les quinze campagnes sont détaillées dans l'annexe A de
+l'article.
 """
 
 COMPARAISON = """
@@ -359,61 +388,19 @@ def parties_equipe() -> list:
 
 
 def blocs_mathis(runs: list) -> list:
-    blocs = [wr.H2("Mathis — PPO par groupes et modèle final"), md(MATHIS)]
-    for c in EXPERIENCES["campagne"]:
-        if c.get("groupe") != "mathis":
-            continue
-        confs = configurations(c, runs)
-        if not confs:
-            print(f"  ! {c['nom']} : aucun run")
-            continue
+    campagnes = {
+        c["nom"]: configurations(c, runs) for c in EXPERIENCES["campagne"] if c.get("groupe") == "mathis"
+    }
+    blocs = [wr.H2("Mathis — PPO par groupes et un seul allumage"), md(MATHIS)]
+    for titre, choix, reponse in PARTIE_MATHIS:
+        confs = {}
+        for nom, noms in choix:
+            for etiquette, r in campagnes[nom].items():
+                if noms is None or etiquette in noms:
+                    confs[etiquette if noms is None else noms[etiquette]] = r
         chiffres = " · ".join(f"{nom} : {pourcent(r)}" for nom, r in confs.items())
-        blocs += [wr.H3(c["question"]), grille(c, confs), md(f"{chiffres}\n\n**{c['reponse']}**")]
+        blocs += [wr.H3(titre), md(reponse), grille(confs), md(chiffres)]
     return blocs
-
-
-def annexe(runs: list) -> list:
-    retenus = [
-        r
-        for c in EXPERIENCES["campagne"]
-        if c.get("groupe") == "mathis"
-        for v in configurations(c, runs).values()
-        for r in v
-    ]
-    ecartees = "\n".join(f"- `{e['prefixe']}…` : {e['motif']}" for e in EXPERIENCES.get("ecartee", []))
-    return [
-        wr.H1("Annexe — toutes les expériences retenues de Mathis"),
-        md(
-            f"{len(retenus)} entraînements, un par ligne du tableau ci-dessous (configuration, durée et "
-            "mesures au contrat). Le tableau complet, avec l'écart-type entre graines, est l'annexe A de "
-            "l'article."
-        ),
-        wr.PanelGrid(
-            runsets=[
-                wr.Runset(
-                    entity=ENTITE,
-                    project=PROJET,
-                    name="retenues",
-                    filters=f'Metric("ID") in {[r.id for r in retenus]!r}',
-                )
-            ],
-            panels=[
-                wr.ScatterPlot(
-                    title="Réussite au contrat selon le carburant restant",
-                    x=wr.SummaryMetric("contract/fuel_remaining_mean_kg"),
-                    y=wr.SummaryMetric("contract/success_rate"),
-                    layout=wr.Layout(x=0, y=0, w=12, h=8),
-                ),
-                wr.ScatterPlot(
-                    title="Réussite au contrat selon la durée d'entraînement (min)",
-                    x=wr.SummaryMetric("train/minutes"),
-                    y=wr.SummaryMetric("contract/success_rate"),
-                    layout=wr.Layout(x=12, y=0, w=12, h=8),
-                ),
-            ],
-        ),
-        md("**Campagnes écartées**, présentes dans W&B mais qui n'apportent rien :\n\n" + ecartees),
-    ]
 
 
 def rapport() -> wr.Report:
@@ -447,7 +434,6 @@ def rapport() -> wr.Report:
         md(LIMITES),
         wr.H1("8. Conclusion"),
         md(CONCLUSION),
-        *annexe(runs),
     ]
     return wr.Report(
         entity=ENTITE,
